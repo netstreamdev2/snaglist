@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { me, today } from "@/lib/mock-data";
+import { Suspense } from "react";
+import { today } from "@/lib/mock-data";
+import { getViewer } from "@/lib/viewer";
 import { AiAvatar } from "@/components/brand/ai-mark";
 import { ActivityFeed } from "@/components/dashboard/activity-feed";
 import { FieldToday } from "@/components/dashboard/field-today";
@@ -13,13 +15,21 @@ export const metadata: Metadata = {
   title: "Overview",
 };
 
+/** Reads the session, so it streams in behind its own boundary. */
+async function ViewerGreeting() {
+  const viewer = await getViewer();
+  return <Greeting name={viewer.name.split(" ")[0] ?? viewer.name} />;
+}
+
 export default function DashboardPage() {
   return (
     <div className="mx-auto max-w-[1480px] space-y-6 lg:space-y-7">
       <header className="rise grid gap-5 xl:grid-cols-[1fr_minmax(0,440px)] xl:items-end">
         <div>
           <p className="eyebrow mb-3 text-ink-3">{today.long}</p>
-          <Greeting name={me.name.split(" ")[0]} />
+          <Suspense fallback={<Greeting />}>
+            <ViewerGreeting />
+          </Suspense>
           <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-ink-2">
             Three tickets need you, and Marula Hotel&rsquo;s SLA runs out in{" "}
             <span className="font-semibold text-ink">41 minutes</span>.

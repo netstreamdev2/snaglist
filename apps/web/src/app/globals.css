@@ -331,6 +331,393 @@
   animation-delay: var(--d, 0s);
 }
 
+/* ─────────────────────────────────────────────────────────────
+   Signature motion. Strokes draw like a pen, marks wipe in,
+   stamps land, and the whole brand panel leans toward the
+   pointer. Timing knobs: --d (delay), --dur (duration),
+   --i (stagger index).
+   ───────────────────────────────────────────────────────────── */
+
+/* Pointer position over the brand panel, -1…1. Registered so it can transition smoothly. */
+@property --px {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --py {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes wipe-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes pop {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes letter-in {
+  from {
+    opacity: 0;
+    transform: translateY(55%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes word-in {
+  from {
+    transform: translateY(108%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes slam {
+  0% {
+    opacity: 0;
+    transform: scale(2.1) rotate(var(--stamp-r, -12deg));
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.93) rotate(var(--stamp-r, -12deg));
+  }
+  78% {
+    transform: scale(1.04) rotate(var(--stamp-r, -12deg));
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(var(--stamp-r, -12deg));
+  }
+}
+
+@keyframes ring-out {
+  from {
+    opacity: 0.75;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+
+@keyframes ring-phone {
+  0%,
+  50%,
+  100% {
+    rotate: 0deg;
+  }
+  10%,
+  30% {
+    rotate: -14deg;
+  }
+  20%,
+  40% {
+    rotate: 14deg;
+  }
+}
+
+@keyframes fly-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(64px, -24px, 0) scale(0.45) rotate(10deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes chip-in {
+  from {
+    transform: translateY(105%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes fill-in {
+  to {
+    background-color: var(--color-forest-700);
+    border-color: var(--color-forest-700);
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translate3d(56px, 14px, 0) rotate(2.5deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes card-out {
+  to {
+    opacity: 0;
+    transform: translate3d(-72px, 30px, 0) rotate(-5deg) scale(0.92);
+  }
+}
+
+@keyframes ticker-out {
+  to {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@keyframes glint {
+  from {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(420%) skewX(-18deg);
+  }
+}
+
+@keyframes aurora {
+  0%,
+  100% {
+    transform: translate3d(-6%, -4%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(8%, 6%, 0) scale(1.12);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* After sign-in: the green screen folds into the sidebar (desktop) or lifts away (phone) */
+@keyframes curtain-side {
+  from {
+    clip-path: inset(0 0 0 0);
+  }
+  to {
+    clip-path: inset(0 calc(100% - 272px) 0 0);
+  }
+}
+
+@keyframes curtain-up {
+  from {
+    clip-path: inset(0 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+/* Needs pathLength="1" on the path */
+@utility draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw var(--dur, 0.6s) var(--ease-soft) var(--d, 0s) forwards;
+}
+
+@utility wipe-x {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: wipe-x var(--dur, 0.75s) var(--ease-soft) var(--d, 0s) both;
+}
+
+@utility pop-once {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop 0.45s var(--ease-soft) var(--d, 0s) both;
+}
+
+@utility pop-in {
+  animation: pop-in 0.5s var(--ease-soft) var(--d, 0s) both;
+}
+
+@utility letter-in {
+  transform-box: fill-box;
+  animation: letter-in 0.6s var(--ease-soft) both;
+  animation-delay: calc(var(--d, 0s) + var(--i, 0) * 45ms);
+}
+
+@utility word-in {
+  display: inline-block;
+  animation: word-in 0.85s var(--ease-soft) both;
+  animation-delay: calc(var(--d, 0s) + var(--i, 0) * 90ms);
+}
+
+@utility slam {
+  animation: slam 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) var(--d, 0s) both;
+}
+
+@utility ring-out {
+  animation: ring-out 1.5s ease-out var(--d, 0s) infinite;
+}
+
+@utility ring-phone {
+  animation: ring-phone 1.2s ease-in-out var(--d, 0s) 3;
+}
+
+@utility fly-in {
+  animation: fly-in 0.65s var(--ease-soft) var(--d, 0s) both;
+}
+
+@utility panel-in {
+  animation: panel-in 0.45s var(--ease-soft) var(--d, 0s) both;
+}
+
+@utility chip-in {
+  animation: chip-in 0.4s var(--ease-soft) both;
+}
+
+@utility check-fill {
+  animation: fill-in 0.2s ease-out var(--d, 0s) forwards;
+}
+
+@utility story-in {
+  animation: card-in 0.75s var(--ease-soft) var(--d, 0s) both;
+}
+
+@utility story-out {
+  animation: card-out 0.6s cubic-bezier(0.6, 0, 0.8, 0.4) forwards;
+}
+
+@utility ticker-out {
+  animation: ticker-out 0.45s ease-in forwards;
+}
+
+@utility sweep {
+  animation: sweep 1.1s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+}
+
+@utility glint {
+  animation: glint 1.1s var(--ease-soft) var(--d, 0s) both;
+}
+
+@utility aurora {
+  animation: aurora 22s ease-in-out infinite;
+}
+
+/* The current step on a timeline: a square ring breathing out of it */
+@utility live-node {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border: 1.5px solid var(--color-forest-600);
+    animation: ring-out 1.4s ease-out infinite;
+  }
+}
+
+/* Brand panel: a soft light that follows the pointer */
+@utility spotlight {
+  background: radial-gradient(
+    560px circle at calc(50% + var(--px) * 42%) calc(42% + var(--py) * 42%),
+    rgb(236 228 211 / 0.08),
+    transparent 65%
+  );
+}
+
+@utility pointer-panel {
+  transition:
+    --px 0.6s var(--ease-soft),
+    --py 0.6s var(--ease-soft);
+}
+
+/* The live story leans toward the pointer; children use translateZ for depth */
+@utility story-stage {
+  perspective: 1100px;
+}
+
+@utility story-tilt {
+  transform-style: preserve-3d;
+  transform: rotateX(calc(var(--py) * -5deg)) rotateY(calc(var(--px) * 6deg));
+}
+
+@utility entry-curtain {
+  animation: curtain-up 0.8s cubic-bezier(0.7, 0, 0.2, 1) 0.25s both;
+  @media (width >= 64rem) {
+    animation:
+      curtain-side 0.95s cubic-bezier(0.7, 0, 0.2, 1) 0.25s both,
+      fade-out 0.35s ease 1.15s forwards;
+  }
+}
+
+@utility fade-away {
+  animation: fade-out 0.3s ease var(--d, 0s) forwards;
+}
+
+/* While the entrance curtain plays, the page rises in behind it */
+:root[data-entrance] .rise {
+  animation-delay: calc(var(--i, 0) * 70ms + 0.6s);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -339,5 +726,9 @@
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .story-tilt {
+    transform: none !important;
   }
 }

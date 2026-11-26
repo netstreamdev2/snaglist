@@ -40,9 +40,9 @@ export type Ticket = {
 };
 
 export const tenant = {
-  name: "Halden Systems",
+  name: "Netstream Integrated Solutions",
   plan: "Business",
-  subdomain: "halden",
+  subdomain: "netstream",
 };
 
 export const me: Person = {
@@ -58,14 +58,14 @@ export const people: Record<string, Person> = {
   "u-sipho": { id: "u-sipho", name: "Sipho Ndlovu", initials: "SN", role: "Field technician", tint: "sand" },
   "u-anika": { id: "u-anika", name: "Anika Venter", initials: "AV", role: "Developer", tint: "moss" },
   "u-tom": { id: "u-tom", name: "Tom Barker", initials: "TB", role: "Field technician", tint: "clay" },
-  "u-priya": { id: "u-priya", name: "Priya Raman", initials: "PR", role: "Support engineer", tint: "forest" },
+  "u-thandi": { id: "u-thandi", name: "Thandi Nkosi", initials: "TN", role: "Support engineer", tint: "forest" },
   "u-jonah": { id: "u-jonah", name: "Jonah Keller", initials: "JK", role: "Field technician", tint: "moss" },
   "u-mpho": { id: "u-mpho", name: "Mpho Dube", initials: "MD", role: "Field technician", tint: "sand" },
   "u-ruth": { id: "u-ruth", name: "Ruth Okafor", initials: "RO", role: "Field technician", tint: "clay" },
 };
 
 export const deskMeta: Record<Desk, { label: string; noun: string; color: string }> = {
-  support: { label: "Support", noun: "Customer reports", color: "var(--color-desk-support)" },
+  support: { label: "Support", noun: "Customer calls", color: "var(--color-desk-support)" },
   field: { label: "Field", noun: "Site visits", color: "var(--color-desk-field)" },
   dev: { label: "Dev", noun: "Bugs & releases", color: "var(--color-desk-dev)" },
 };
@@ -91,7 +91,7 @@ export const tickets: Ticket[] = [
     site: "Main St practice",
     asset: "Line 3 · PBX",
     status: "in_progress",
-    assignee: "u-priya",
+    assignee: "u-thandi",
     slaMinutesLeft: 72,
     slaTotal: 240,
     openedAgo: "48m",
@@ -152,7 +152,7 @@ export const tickets: Ticket[] = [
     client: "Larch Medical Centre",
     site: "Consulting rooms",
     status: "in_progress",
-    assignee: "u-priya",
+    assignee: "u-thandi",
     slaMinutesLeft: 220,
     slaTotal: 480,
     openedAgo: "5h",
@@ -178,7 +178,7 @@ export const tickets: Ticket[] = [
     client: "Fenwick & Co",
     site: "Head office",
     status: "waiting",
-    assignee: "u-priya",
+    assignee: "u-thandi",
     slaMinutesLeft: 1310,
     slaTotal: 2880,
     openedAgo: "1d",
@@ -223,7 +223,7 @@ export const kmByTech: { id: string; km: number; trips: number; sites: number }[
   { id: "u-tom", km: 241, trips: 24, sites: 17 },
   { id: "u-ruth", km: 198, trips: 22, sites: 15 },
   { id: "u-mpho", km: 157, trips: 18, sites: 12 },
-  { id: "u-priya", km: 100, trips: 9, sites: 6 },
+  { id: "u-thandi", km: 100, trips: 9, sites: 6 },
 ];
 
 export type FieldStop = {
@@ -247,7 +247,7 @@ export const fieldToday: FieldStop[] = [
 
 export type Activity = {
   id: string;
-  kind: "merge" | "checkin" | "qr" | "signoff" | "sla";
+  kind: "merge" | "checkin" | "call" | "signoff" | "sla";
   text: string;
   meta: string;
   ago: string;
@@ -255,10 +255,10 @@ export type Activity = {
 
 export const activity: Activity[] = [
   { id: "a1", kind: "merge", text: "PR #479 merged, so SNG-1035 moved to Fix released", meta: "Fenwick & Co was notified", ago: "6m" },
-  { id: "a2", kind: "qr", text: "QR sticker scanned on SW-02 at Oakridge Logistics", meta: "Opened SNG-1043 with 2 photos", ago: "14m" },
+  { id: "a2", kind: "call", text: "Lerato logged a call from Oakridge Logistics: switch SW-02 is down", meta: "SNG-1043, assigned to Sipho", ago: "14m" },
   { id: "a3", kind: "checkin", text: "Mpho arrived at Fenwick & Co, Head office", meta: "15.1 km from Summit College", ago: "22m" },
   { id: "a4", kind: "sla", text: "SNG-1036 is within 45 minutes of its SLA", meta: "Escalated to Lerato", ago: "31m" },
   { id: "a5", kind: "signoff", text: "Larch Medical signed off SNG-1029", meta: "Rated the visit 5 out of 5", ago: "1h" },
 ];
 
-export const navCounts = { inbox: 7, tickets: 48, field: 9, dev: 10 };
+export const navCounts = { tickets: 48, field: 9, dev: 10 };

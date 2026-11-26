@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { IconBell, IconPlus, IconQr, IconSearch } from "@/components/icons";
+import { IconBell, IconPlus, IconSearch } from "@/components/icons";
 import { Kbd } from "@/components/ui/primitives";
 
 /** Desktop top bar. Press "/" anywhere to jump to search. */
@@ -49,14 +49,6 @@ export function Topbar() {
           </span>
           Live · synced just now
         </span>
-        <button
-          type="button"
-          className="grid size-11 place-items-center border border-sand-300 text-ink-2 transition hover:border-forest-700 hover:bg-paper hover:text-ink"
-          aria-label="QR stickers"
-          title="QR stickers"
-        >
-          <IconQr size={19} />
-        </button>
         <button
           type="button"
           className="relative grid size-11 place-items-center border border-sand-300 text-ink-2 transition hover:border-forest-700 hover:bg-paper hover:text-ink"

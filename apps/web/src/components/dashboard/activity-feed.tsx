@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { activity, type Activity } from "@/lib/mock-data";
-import { IconAlert, IconMerge, IconPin, IconQr, IconSignature, type IconProps } from "@/components/icons";
+import { IconAlert, IconHeadset, IconMerge, IconPin, IconSignature, type IconProps } from "@/components/icons";
 import { Card } from "./card";
 
 const kindMeta: Record<Activity["kind"], { Icon: (p: IconProps) => ReactNode; className: string }> = {
   merge: { Icon: IconMerge, className: "bg-[#eceefa] text-desk-dev" },
-  qr: { Icon: IconQr, className: "bg-sand-100 text-ink" },
+  call: { Icon: IconHeadset, className: "bg-[#e3f1ea] text-desk-support" },
   checkin: { Icon: IconPin, className: "bg-[#f6eedf] text-[#7d5a1f]" },
   sla: { Icon: IconAlert, className: "bg-[#fbefe3] text-risk" },
   signoff: { Icon: IconSignature, className: "bg-forest-50 text-forest-700" },

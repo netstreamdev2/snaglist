@@ -5,11 +5,12 @@ import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { cn } from "@/lib/cn";
 import { LogoMark } from "@/components/brand/logo";
-import { IconBell, IconClose, IconHardHat, IconInbox, IconMenu, IconOverview, IconPlus, IconSearch, IconTicket } from "@/components/icons";
+import { IconBell, IconClose, IconHardHat, IconHeadset, IconMenu, IconOverview, IconPlus, IconSearch, IconTicket } from "@/components/icons";
+import type { Viewer } from "@/lib/viewer";
 import { SidebarContent } from "./sidebar";
 
 /** Phone & tablet chrome: top bar, slide-in drawer, bottom tab bar. */
-export function MobileShell() {
+export function MobileShell({ viewer }: { viewer: Viewer }) {
   const drawer = useRef<HTMLDialogElement>(null);
   const pathname = usePathname();
   const close = () => drawer.current?.close();
@@ -19,7 +20,7 @@ export function MobileShell() {
     { href: "/tickets", label: "Tickets", icon: IconTicket },
     null,
     { href: "/field", label: "Field", icon: IconHardHat },
-    { href: "/inbox", label: "Inbox", icon: IconInbox },
+    { href: "/support", label: "Support", icon: IconHeadset },
   ];
 
   return (
@@ -56,7 +57,7 @@ export function MobileShell() {
         aria-label="Menu"
       >
         <div className="relative h-full">
-          <SidebarContent onNavigate={close} />
+          <SidebarContent viewer={viewer} onNavigate={close} />
           <button
             type="button"
             onClick={close}

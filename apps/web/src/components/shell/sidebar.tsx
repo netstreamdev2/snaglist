@@ -2,15 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { signOut } from "@/app/actions/auth";
 import { cn } from "@/lib/cn";
-import { me, tenant } from "@/lib/mock-data";
+import { tenant } from "@/lib/mock-data";
+import { roleLabels } from "@/lib/roles";
+import type { Viewer } from "@/lib/viewer";
 import { Logo } from "@/components/brand/logo";
 import { IconChevronsUpDown, IconLogout } from "@/components/icons";
 import { navGroups } from "./nav";
 
 /** The sidebar body, shared by the desktop rail and the mobile drawer. */
-export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+export function SidebarContent({ viewer, onNavigate }: { viewer: Viewer; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const workspace = viewer.workspace ?? { name: tenant.name, slug: tenant.subdomain, plan: tenant.plan };
+  const plan = workspace.plan.charAt(0).toUpperCase() + workspace.plan.slice(1);
+  const roleLine = [viewer.title, viewer.role !== "user" ? roleLabels[viewer.role] : null].filter(Boolean).join(" · ") || roleLabels[viewer.role];
 
   return (
     <div className="grain-dark relative flex h-full flex-col overflow-hidden bg-forest-900 text-on-dark">
@@ -27,10 +33,12 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           type="button"
           className="flex w-full items-center gap-3 border border-on-dark/12 bg-on-dark/[0.05] p-2 text-left transition hover:border-on-dark/25 hover:bg-on-dark/[0.08]"
         >
-          <span className="grid size-9 place-items-center bg-sand-400 font-display text-[15px] font-semibold text-forest-950">H</span>
+          <span className="grid size-9 place-items-center bg-sand-400 font-display text-[15px] font-semibold text-forest-950">
+            {workspace.name.charAt(0).toUpperCase()}
+          </span>
           <span className="min-w-0 flex-1 leading-tight">
-            <span className="block truncate text-[13.5px] font-semibold text-paper">{tenant.name}</span>
-            <span className="block text-[11.5px] text-on-dark-3">{tenant.plan} workspace</span>
+            <span className="block truncate text-[13.5px] font-semibold text-paper">{workspace.name}</span>
+            <span className="block text-[11.5px] text-on-dark-3">{plan} workspace</span>
           </span>
           <IconChevronsUpDown size={16} className="text-on-dark-3" />
         </button>
@@ -72,28 +80,31 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
       <div className="border-t border-on-dark/10 p-3">
         <div className="flex items-center gap-3 p-2">
-          <span className="grid size-9 place-items-center bg-forest-100 text-[13px] font-semibold text-forest-800">{me.initials}</span>
+          <span className="grid size-9 shrink-0 place-items-center bg-forest-100 text-[13px] font-semibold text-forest-800">{viewer.initials}</span>
           <span className="min-w-0 flex-1 leading-tight">
-            <span className="block truncate text-[13.5px] font-semibold text-paper">{me.name}</span>
-            <span className="block truncate text-[11.5px] text-on-dark-3">{me.role}</span>
+            <span className="block truncate text-[13.5px] font-semibold text-paper">{viewer.name}</span>
+            <span className="block truncate text-[11.5px] text-on-dark-3">{roleLine}</span>
           </span>
-          <Link
-            href="/login"
-            aria-label="Sign out"
-            className="grid size-9 place-items-center text-on-dark-3 transition hover:bg-on-dark/[0.07] hover:text-paper"
-          >
-            <IconLogout size={18} />
-          </Link>
+          <form action={signOut}>
+            <button
+              type="submit"
+              aria-label="Sign out"
+              title="Sign out"
+              className="grid size-9 place-items-center text-on-dark-3 transition hover:bg-on-dark/[0.07] hover:text-paper"
+            >
+              <IconLogout size={18} />
+            </button>
+          </form>
         </div>
       </div>
     </div>
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ viewer }: { viewer: Viewer }) {
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[272px] lg:block">
-      <SidebarContent />
+      <SidebarContent viewer={viewer} />
     </aside>
   );
 }

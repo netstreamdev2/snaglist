@@ -11,3 +11,9 @@ next-env.d.ts
 .env*.local
 .DS_Store
 npm-debug.log*
+
+# Local-only SQL (test logins with passwords). The repo is public.
+*.local.sql
+
+# Supabase CLI cache
+supabase/.temp/
