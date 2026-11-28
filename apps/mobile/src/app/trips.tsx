@@ -7,7 +7,7 @@ import { monthKm, TripCard } from "@/components/trip-card";
 import { Card, Icon, ScreenHeader, T } from "@/components/ui";
 import { useAuth } from "@/lib/session";
 import { color, font } from "@/lib/theme";
-import { currentMonth, km, loadMyTrips, shareMonth, type Trip, METHOD_LABEL } from "@/lib/trips";
+import { currentMonth, km, loadMyTrips, shareMonth, useTripsLive, type Trip, METHOD_LABEL } from "@/lib/trips";
 
 const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Johannesburg" });
 const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Johannesburg" });
@@ -42,6 +42,8 @@ export default function Trips() {
       };
     }, [me]),
   );
+
+  useTripsLive(me || undefined, () => void loadMyTrips(me).then(setTrips));
 
   const all = trips ?? [];
   const [now] = useState(() => Date.now());

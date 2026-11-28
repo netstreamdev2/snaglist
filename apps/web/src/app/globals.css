@@ -1149,3 +1149,17 @@
     transform: none !important;
   }
 }
+
+/* Settings → Preferences → Motion: "Always reduce" does the same as the system setting. */
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+:root[data-motion="reduced"] .story-tilt {
+  transform: none !important;
+}

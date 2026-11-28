@@ -6,9 +6,14 @@ import { cn } from "@/lib/cn";
 import { kitFor } from "@/lib/kits";
 import { createClient } from "@/lib/supabase/client";
 import { usePeople } from "@/components/live/live-data";
-import { IconClose, IconPlus, IconTeam } from "@/components/icons";
+import { IconClose, IconPlus, IconTeam, IconTimer } from "@/components/icons";
 
-type Notice = { key: string; kind: "created" | "added"; code: string; title: string; actor: string | null; leaving?: boolean };
+type Notice = { key: string; kind: "created" | "added" | "risk" | "breached"; code: string; title: string; actor: string | null; leaving?: boolean };
+
+const SLA_LOOK = {
+  risk: { bg: "#b45309", label: "About to breach", line: "Update it now, or pause it if you're waiting on a third party" },
+  breached: { bg: "#b3261e", label: "SLA breached", line: "Past the agreed time: update the ticket and the client" },
+} as const;
 
 const LIFE_MS = 7000;
 
@@ -30,15 +35,52 @@ export function TicketAnnouncer({ orgId, me, isAdmin }: { orgId: string; me: str
     window.setTimeout(() => setNotices((n) => n.filter((x) => x.key !== key)), 320);
   }
 
+  // The person's notification settings (the same row the phone uses; Me → Notifications there).
+  const want = useRef<Record<string, boolean>>({});
   useEffect(() => {
     const supabase = createClient();
+    void supabase
+      .from("notification_settings")
+      .select("settings")
+      .eq("user_id", me)
+      .maybeSingle()
+      .then(({ data }) => (want.current = (data?.settings as Record<string, boolean>) ?? {}));
+    const ch = supabase
+      .channel(`notify-prefs-web:${me}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "notification_settings", filter: `user_id=eq.${me}` }, (p) => (want.current = ((p.new as { settings?: Record<string, boolean> })?.settings ?? {}) as Record<string, boolean>))
+      .subscribe();
+    return () => void supabase.removeChannel(ch);
+  }, [me]);
+
+  useEffect(() => {
+    const supabase = createClient();
+    const allowed = (key: string, fallback: boolean) => want.current[key] ?? fallback;
     const channel = supabase
       .channel(`announcer:${orgId}:${me}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "ticket_events", filter: `org_id=eq.${orgId}` }, (p) => {
-        const e = p.new as { id: number; kind: string; actor: string | null; detail: { number?: number; title?: string; added?: string[] } };
-        if (e.actor === me) return;
-        const added = e.kind === "assigned" && (e.detail.added ?? []).includes(me);
-        const created = e.kind === "created" && isAdmin;
+        const e = p.new as { id: number; kind: string; actor: string | null; ticket_id: string; detail: { number?: number; title?: string; added?: string[] } };
+        if (e.actor === me || !allowed("popup", true)) return;
+        // SLA about to breach / breached (the database checks every minute): admins hear about any ticket, others about theirs.
+        if (e.kind === "sla_risk" || e.kind === "sla_breached") {
+          if (!allowed("slaAlerts", true)) return;
+          const show = () => {
+            const notice: Notice = { key: String(e.id), kind: e.kind === "sla_risk" ? "risk" : "breached", code: `SNG-${e.detail.number ?? ""}`, title: e.detail.title ?? "", actor: null };
+            setNotices((n) => [notice, ...n].slice(0, 4));
+            timers.current.set(notice.key, window.setTimeout(() => dismiss(notice.key), LIFE_MS * 1.5));
+          };
+          if (isAdmin) show();
+          else
+            void supabase
+              .from("ticket_assignees")
+              .select("user_id")
+              .eq("ticket_id", e.ticket_id)
+              .eq("user_id", me)
+              .maybeSingle()
+              .then(({ data }) => data && show());
+          return;
+        }
+        const added = e.kind === "assigned" && (e.detail.added ?? []).includes(me) && allowed("ticketAssigned", true);
+        const created = e.kind === "created" && allowed("ticketNew", isAdmin);
         if (!added && !created) return;
         const notice: Notice = { key: String(e.id), kind: added ? "added" : "created", code: `SNG-${e.detail.number ?? ""}`, title: e.detail.title ?? "", actor: e.actor };
         setNotices((n) => [notice, ...n].slice(0, 4));
@@ -57,7 +99,8 @@ export function TicketAnnouncer({ orgId, me, isAdmin }: { orgId: string; me: str
     <div aria-live="polite" className="pointer-events-none fixed top-20 right-4 z-50 flex w-[min(380px,calc(100vw-2rem))] flex-col gap-2">
       {notices.map((n) => {
         const actor = n.actor ? people[n.actor] : undefined;
-        const kit = kitFor(n.actor ?? n.key);
+        const sla = n.kind === "risk" || n.kind === "breached" ? SLA_LOOK[n.kind] : null;
+        const kit = sla ? { bg: sla.bg, fg: "#fffdf9" } : kitFor(n.actor ?? n.key);
         return (
           <div
             key={n.key}
@@ -74,14 +117,14 @@ export function TicketAnnouncer({ orgId, me, isAdmin }: { orgId: string; me: str
               className="flex w-full text-left"
             >
               <span className="grid w-14 shrink-0 place-items-center" style={{ backgroundColor: kit.bg, color: kit.fg }}>
-                {n.kind === "created" ? <IconPlus size={22} /> : <IconTeam size={22} />}
+                {sla ? <IconTimer size={22} /> : n.kind === "created" ? <IconPlus size={22} /> : <IconTeam size={22} />}
               </span>
               <span className="min-w-0 flex-1 px-4 py-3">
                 <span className="code-tag block text-[10.5px] tracking-[0.08em] text-sand-400 uppercase">
-                  {n.kind === "created" ? "New ticket" : "You're on a ticket"} · {n.code}
+                  {sla ? sla.label : n.kind === "created" ? "New ticket" : "You're on a ticket"} · {n.code}
                 </span>
                 <span className="mt-0.5 block truncate text-[14px] font-semibold text-paper">{n.title}</span>
-                <span className="block truncate text-[12px] text-on-dark-2">{n.kind === "created" ? `Logged by ${actor?.name ?? "someone"}` : `${actor?.name ?? "An admin"} put you on it`}</span>
+                <span className="block truncate text-[12px] text-on-dark-2">{sla ? sla.line : n.kind === "created" ? `Logged by ${actor?.name ?? "someone"}` : `${actor?.name ?? "An admin"} put you on it`}</span>
               </span>
             </button>
             <button type="button" onClick={() => dismiss(n.key)} aria-label="Dismiss" className="absolute top-2 right-2 grid size-7 place-items-center text-on-dark-3 transition hover:text-paper">

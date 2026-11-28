@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Stat } from "@/components/support-card";
 import { SlaTicket, TicketRow, useNow } from "@/components/tickets";
 import { TripCard } from "@/components/trip-card";
-import { drivesForWork, loadMyTrips, type Trip } from "@/lib/trips";
+import { drivesForWork, loadMyTrips, useTripsLive, type Trip } from "@/lib/trips";
 import { Band, Card, Icon, T } from "@/components/ui";
 import { lastSeen } from "@/lib/alerts-seen";
 import { loadDirectory, loadHomeAlerts, loadSupport, loadTickets, type HomeAlert, type Person, type Request } from "@/lib/data";
@@ -41,6 +41,7 @@ export default function Today() {
       };
     }, [me, drives]),
   );
+  useTripsLive(drives ? me : undefined, () => void (me && loadMyTrips(me).then(setTrips)));
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchAll = useCallback(async () => {

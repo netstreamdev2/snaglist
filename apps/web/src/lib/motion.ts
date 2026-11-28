@@ -2,19 +2,27 @@ import { useEffect, useState, useSyncExternalStore, type RefObject } from "react
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
+/** Reduced by the system, or by Settings → Preferences → Motion ("Always reduce" sets html[data-motion=reduced]). */
+const reducedNow = () => window.matchMedia(REDUCED).matches || document.documentElement.dataset.motion === "reduced";
+
 function subscribeReduced(onChange: () => void) {
   const media = window.matchMedia(REDUCED);
   media.addEventListener("change", onChange);
-  return () => media.removeEventListener("change", onChange);
+  const watch = new MutationObserver(onChange);
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-motion"] });
+  return () => {
+    media.removeEventListener("change", onChange);
+    watch.disconnect();
+  };
 }
 
-/** True when the reader has asked their system for less motion. */
+/** True when the reader wants less motion (their system setting, or their Snaglist preference). */
 export function useReducedMotion() {
-  return useSyncExternalStore(subscribeReduced, () => window.matchMedia(REDUCED).matches, () => false);
+  return useSyncExternalStore(subscribeReduced, reducedNow, () => false);
 }
 
 export function prefersReducedMotion() {
-  return typeof window !== "undefined" && window.matchMedia(REDUCED).matches;
+  return typeof window !== "undefined" && reducedNow();
 }
 
 function subscribeVisibility(onChange: () => void) {

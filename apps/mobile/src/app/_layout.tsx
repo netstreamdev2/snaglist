@@ -8,16 +8,20 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { NoticeBannerHost } from "@/components/notice-banner";
 import { ensureChannel } from "@/lib/notifications";
 import { AuthProvider, useAuth } from "@/lib/session";
 import { color } from "@/lib/theme";
+import { useUserPrefs } from "@/lib/user-prefs";
 
 SplashScreen.preventAutoHideAsync();
 
 function Root() {
-  const { session } = useAuth();
+  const { session, viewer } = useAuth();
+  // Settings → Motion: "Always reduce" reduces every animation in the app; otherwise follow Android.
+  const prefs = useUserPrefs(viewer?.id);
   const [fontsLoaded, fontError] = useFonts({
     Fraunces_400Regular,
     Fraunces_400Regular_Italic,
@@ -43,6 +47,7 @@ function Root() {
   if (!ready) return null;
   return (
     <View style={{ flex: 1, backgroundColor: color.sand200 }}>
+      <ReducedMotionConfig mode={prefs.motion === "reduced" ? ReduceMotion.Always : ReduceMotion.System} />
       {/* Light icons over the forest sign-in panel, dark ones on sand inside the app */}
       <StatusBar style={session ? "dark" : "light"} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.sand200 }, animation: "fade" }}>
@@ -59,6 +64,8 @@ function Root() {
           <Stack.Screen name="activity" options={{ animation: "slide_from_right" }} />
           <Stack.Screen name="alerts" options={{ animation: "slide_from_right" }} />
           <Stack.Screen name="trips" options={{ animation: "slide_from_right" }} />
+          <Stack.Screen name="notifications" options={{ animation: "slide_from_right" }} />
+          <Stack.Screen name="settings" options={{ animation: "slide_from_right" }} />
           <Stack.Screen name="trip" options={{ animation: "slide_from_bottom" }} />
           <Stack.Screen name="trip-route" options={{ animation: "slide_from_right" }} />
         </Stack.Protected>

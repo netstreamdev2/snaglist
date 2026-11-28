@@ -1,14 +1,14 @@
-import Constants from "expo-constants";
 import { router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Logo } from "@/brand/logo";
-import { Avatar, Button, Card, Icon, T, Tag, type IconName } from "@/components/ui";
+import { Avatar, Button, Icon, T, Tag, type IconName } from "@/components/ui";
 import { loadSupport } from "@/lib/data";
 import { kitFor, KITS, type Kit } from "@/lib/kits";
-import { askPermission, notify, permission, type Permission } from "@/lib/notifications";
+import { permission, type Permission } from "@/lib/notifications";
+import { useNotifyPrefs } from "@/lib/notify-prefs";
 import { useAuth } from "@/lib/session";
 import { drivesForWork } from "@/lib/trips";
 import { supabase } from "@/lib/supabase";
@@ -44,6 +44,10 @@ export default function Me() {
   const insets = useSafeAreaInsets();
   const { viewer, signOut } = useAuth();
   const [perm, setPerm] = useState<Permission | null>(null);
+  const want = useNotifyPrefs(viewer?.id, viewer?.role === "admin");
+  const kinds = (["ticketAssigned", "ticketUpdates", "ticketNew", "chatDm", "chatMention", "chatAll", ...(viewer?.role === "admin" ? (["support"] as const) : [])] as const).map((k) => want[k]);
+  const onCount = kinds.filter(Boolean).length;
+  const total = kinds.length;
   const [support, setSupport] = useState<"live" | "asking" | "locked" | null>(null);
   const orgId = viewer?.workspace?.id;
   const isAdmin = viewer?.role === "admin";
@@ -109,40 +113,23 @@ export default function Me() {
         </Animated.View>
       )}
 
-      {/* Notifications */}
+      {/* Notifications: their own screen */}
       <Animated.View entering={FadeInDown.delay(160).duration(420)} style={{ gap: 6 }}>
         <T v="label">Notifications</T>
-        <Card style={{ padding: 16, gap: 12 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <Icon name="Bell" size={20} color={perm === "granted" ? color.forest700 : color.ink3} />
-            <T v="strong" style={{ flex: 1 }}>
-              {perm === "granted" ? "On for this phone" : perm === "denied" ? "Blocked in Android settings" : "Not switched on yet"}
-            </T>
-            <Tag label={perm ?? "…"} kit={perm === "granted" ? KITS[0] : undefined} />
-          </View>
-          {perm !== "granted" && <Button label="Turn on notifications" icon="Bell" onPress={async () => setPerm(await askPermission())} />}
-          <Button label="Send a test notification" tone="ghost" icon="Check" onPress={() => notify("Snaglist is set up", `Hi ${viewer.firstName}, this is how alerts will look on this phone.`, { kind: "test", url: "/me" })} />
-          <T v="small">You&apos;re told when a ticket is given to you{isAdmin ? ", when anyone logs a ticket, and when Snaglist support asks for access" : ""}.</T>
-        </Card>
+        <Row
+          icon="Bell"
+          kit={KITS[4]!}
+          label="Notifications"
+          sub={perm === "denied" ? "Blocked in Android settings" : `${onCount} of ${total} kinds on${want.popup ? " · pop-ups on" : " · pop-ups off"}`}
+          href="/notifications"
+          badge={perm === "denied" ? { text: "Off", kit: KITS[5] } : undefined}
+        />
       </Animated.View>
 
       {/* Settings */}
       <Animated.View entering={FadeInDown.delay(240).duration(420)} style={{ gap: 6 }}>
         <T v="label">Settings</T>
-        <Card style={{ paddingHorizontal: 16 }}>
-          <View style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: color.sand300, gap: 2 }}>
-            <T v="strong">Motion</T>
-            <T v="small">Follows Android&apos;s &ldquo;Remove animations&rdquo; setting: with it on, everything appears without moving.</T>
-          </View>
-          <View style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: color.sand300, gap: 2 }}>
-            <T v="strong">Account</T>
-            <T v="small">{viewer.email} · your admins manage your role and title.</T>
-          </View>
-          <View style={{ paddingVertical: 12, gap: 2 }}>
-            <T v="strong">Version</T>
-            <T v="small">Snaglist {Constants.expoConfig?.version ?? "0.1.0"} · development build</T>
-          </View>
-        </Card>
+        <Row icon="Sliders" kit={KITS[3]!} label="Settings" sub={viewer.role === "admin" ? "Profile, preferences, security, and the workspace" : "Profile, preferences and security"} href="/settings" />
         <Button label="Sign out" tone="danger" icon="Logout" onPress={signOut} />
       </Animated.View>
 

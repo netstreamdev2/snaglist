@@ -228,32 +228,7 @@ export async function loadHomeAlerts(orgId: string, me: string, isAdmin: boolean
     });
 }
 
-/* ── Chat ───────────────────────────────────────────────────── */
-
-export type Channel = { id: string; name: string; topic: string | null; last: { body: string; author: string | null; at: string } | null };
-export type Message = { id: string; author: string | null; body: string; at: string };
-
-export async function loadChannels(orgId: string): Promise<Channel[]> {
-  const { data } = await supabase.from("chat_channels").select("id, name, topic").eq("org_id", orgId).order("name");
-  const channels = data ?? [];
-  const lasts = await Promise.all(channels.map((c) => supabase.from("chat_messages").select("body, author, created_at").eq("channel_id", c.id).order("created_at", { ascending: false }).limit(1).maybeSingle()));
-  const order = ["general", "support", "field", "dev"];
-  return channels
-    .map((c, i) => ({ id: c.id as string, name: c.name as string, topic: (c.topic as string | null) ?? null, last: lasts[i]?.data ? { body: lasts[i]!.data!.body as string, author: (lasts[i]!.data!.author as string | null) ?? null, at: lasts[i]!.data!.created_at as string } : null }))
-    .sort((a, b) => (order.indexOf(a.name) + 99) % 99 - ((order.indexOf(b.name) + 99) % 99) || a.name.localeCompare(b.name));
-}
-
-export async function loadMessages(channelId: string): Promise<Message[]> {
-  const { data } = await supabase.from("chat_messages").select("id, author, body, created_at").eq("channel_id", channelId).order("created_at", { ascending: false }).limit(200);
-  return (data ?? []).map((m) => ({ id: m.id as string, author: (m.author as string | null) ?? null, body: m.body as string, at: m.created_at as string }));
-}
-
-export async function sendMessage(orgId: string, channelId: string, body: string): Promise<string | null> {
-  const text = body.trim();
-  if (!text) return null;
-  const { error } = await supabase.from("chat_messages").insert({ org_id: orgId, channel_id: channelId, body: text.slice(0, 4000) });
-  return error ? "Message not sent. Check your connection." : null;
-}
+/* Chat lives in lib/chat-core.ts, lib/chat-data.ts (shared with the console) and lib/chat-mobile.ts. */
 
 /* ── Ticket setup: categories and SLA times (per workspace) ── */
 

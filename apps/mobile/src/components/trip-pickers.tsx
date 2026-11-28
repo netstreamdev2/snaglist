@@ -1,4 +1,4 @@
-import * as Haptics from "expo-haptics";
+import * as Haptics from "@/lib/haptics";
 import { useState } from "react";
 import { FlatList, KeyboardAvoidingView, Modal, Pressable, Text, TextInput, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, SlideInDown, SlideOutDown, ZoomIn } from "react-native-reanimated";

@@ -37,7 +37,13 @@ export async function signIn(email: unknown, password: unknown, next?: unknown):
 
   // Platform super admins land on the organisations view unless a page was asked for.
   const { data: platform } = await supabase.from("platform_admins").select("user_id").eq("user_id", data.user.id).maybeSingle();
-  const destination = !next && platform ? "/platform" : safeNext(next);
+  // Everyone else lands on their chosen start page (Settings → Preferences) unless a page was asked for.
+  let destination = !next && platform ? "/platform" : safeNext(next);
+  if (!next && !platform) {
+    const { data: prefs } = await supabase.from("user_preferences").select("prefs").eq("user_id", data.user.id).maybeSingle<{ prefs: { startPage?: string } }>();
+    const start = prefs?.prefs?.startPage;
+    if (start && ["dashboard", "tickets", "chat", "mileage"].includes(start)) destination = `/${start}`;
+  }
 
   return { ok: true, firstName, next: destination };
 }

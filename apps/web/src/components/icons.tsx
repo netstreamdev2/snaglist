@@ -426,6 +426,22 @@ export const IconNavigate = (p: IconProps) => (
   </Svg>
 );
 
+/** A van for supplier runs (same drawing as the phone's). */
+export const IconVan = (p: IconProps) => (
+  <Svg {...p}>
+    <path className="ia" d="M2.5 6.5h11v9.5h-11z" />
+    <path d="M2.5 6.5h11v9.5h-11zM13.5 9.5h4.5l3.5 3.5v3h-8M5 16v2.5h3V16M15.5 16v2.5h3V16" />
+  </Svg>
+);
+
+/** A box for collections, seen at an angle (same drawing as the phone's). */
+export const IconBox = (p: IconProps) => (
+  <Svg {...p}>
+    <path className="ia" d="M12 11.5l8-4v9l-8 4z" />
+    <path d="M4 7.5l8-4 8 4v9l-8 4-8-4zM4 7.5l8 4 8-4M12 11.5v9" />
+  </Svg>
+);
+
 export const IconPhone = (p: IconProps) => (
   <Svg {...p}>
     <path className="ia" d="M4.5 3.5h4.3l1.6 4.2-2.2 1.6a11 11 0 0 0 6.5 6.5l1.6-2.2 4.2 1.6v4.3H18A13.5 13.5 0 0 1 4.5 6Z" />

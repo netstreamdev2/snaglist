@@ -2,47 +2,72 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { IconArrowDown, IconChevronRight } from "@/components/icons";
+import { IconArrowDown, IconCheck, IconChevronRight, IconPlus } from "@/components/icons";
+import { OnTheRoad, TripList, TripsLive } from "@/components/trips/trip-list";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/cn";
-import { isMonth, loadMileage, METHOD_LABEL, shiftMonth, thisMonth, type TripMethod } from "@/lib/server/mileage";
+import { isMonth, loadMileage, loadOpenTrips, METHOD_LABEL, shiftMonth, thisMonth, type TripMethod } from "@/lib/server/mileage";
 import { createClient } from "@/lib/supabase/server";
+import { drivesForWork } from "@/lib/trip-purposes";
 import { getViewer } from "@/lib/viewer";
 
-export const metadata: Metadata = { title: "Mileage" };
+export const metadata: Metadata = { title: "Trips & mileage" };
 
 const km = (n: number) => n.toLocaleString("en-ZA", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const rand = (n: number) => `R ${n.toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const METHOD_TONE: Record<TripMethod, string> = { odometer: "bg-forest-700", photo: "bg-forest-500", route: "bg-sand-500", manual: "bg-ink-3" };
 
-/** Read as the signed-in member: admins see everyone's trips, everyone else their own (RLS). */
-async function MileageView({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+/**
+ * Trips and mileage on the console. Technicians log trips here too (on
+ * the map or by hand; odometer photos stay on the phone), fix or delete
+ * their own, and finish one that's on the road. Admins see everyone's.
+ * Row-level security decides what each person reads; the page updates
+ * live when anyone logs a trip, here or on the phone.
+ */
+async function TripsView({ searchParams }: { searchParams: Promise<{ month?: string; logged?: string }> }) {
   const viewer = await getViewer();
   if (!viewer.workspace) redirect("/platform");
   const now = thisMonth();
-  const asked = (await searchParams).month;
+  const { month: asked, logged } = await searchParams;
+  // The confirmation after logging a trip (a short message from our own action; shown as text only).
+  const done = typeof logged === "string" && logged.length <= 60 && /^[\d\s.,]+ km logged\.$/.test(logged) ? logged : null;
   const month = isMonth(asked) && asked <= now ? asked : now;
   const supabase = await createClient();
-  const m = await loadMileage(supabase, viewer.workspace.id, month);
+  const [m, open] = await Promise.all([loadMileage(supabase, viewer.workspace.id, month), loadOpenTrips(supabase, viewer.workspace.id)]);
   if (!m) redirect("/dashboard");
 
   const admin = viewer.role === "admin";
+  const driver = drivesForWork(viewer.title) && !viewer.support;
+  const readOnly = Boolean(viewer.support);
   const top = Math.max(1, ...m.people.map((p) => p.km));
   const file = (format: "xlsx" | "pdf") => `/api/trips/export?org=${m.org.id}&month=${month}&format=${format}`;
   const methods = Object.keys(METHOD_LABEL) as TripMethod[];
+  const myKm = m.trips.filter((t) => t.personId === viewer.id).reduce((s, t) => s + t.km, 0);
 
   return (
-    <div className="rise mx-auto w-full max-w-6xl px-5 py-8 sm:px-8">
+    <div className="rise mx-auto grid w-full max-w-6xl gap-8 px-5 py-8 sm:px-8">
+      <TripsLive orgId={m.org.id} />
       <header className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <p className="print-label text-ink-3">{admin ? "Everyone's trips" : "Your trips"} · {m.org.name}</p>
+          <p className="print-label text-ink-3">
+            {admin ? "Everyone's trips" : "Your trips"} · {m.org.name}
+          </p>
           <h1 className="font-display mt-2 text-[40px] leading-none tracking-[-0.02em] text-ink">
-            Mileage, <em className="text-forest-700">{m.monthLabel}</em>
+            Trips &amp; mileage, <em className="text-forest-700">{m.monthLabel}</em>
           </h1>
         </div>
+        <div className="flex flex-wrap items-stretch gap-3">
+        {driver && (
+          <Link href="/mileage/new" className="flex h-11 items-center gap-2 bg-forest-700 px-5 text-[14px] font-semibold text-paper transition-colors hover:bg-forest-800">
+            <IconPlus size={17} />
+            Log a trip
+          </Link>
+        )}
         <nav aria-label="Month" className="flex items-stretch border border-sand-300 bg-paper">
           <Link href={`/mileage?month=${shiftMonth(month, -1)}`} className="grid w-11 place-items-center border-r border-sand-300 hover:bg-sand-50" aria-label="Previous month">
             <IconChevronRight className="size-4 rotate-180" />
           </Link>
-          <span className="font-mono grid place-items-center px-4 text-[13px] text-ink">{month}</span>
+          <span className="grid place-items-center px-4 font-mono text-[13px] text-ink">{month}</span>
           {month < now ? (
             <Link href={`/mileage?month=${shiftMonth(month, 1)}`} className="grid w-11 place-items-center border-l border-sand-300 hover:bg-sand-50" aria-label="Next month">
               <IconChevronRight className="size-4" />
@@ -53,22 +78,36 @@ async function MileageView({ searchParams }: { searchParams: Promise<{ month?: s
             </span>
           )}
         </nav>
+        </div>
       </header>
 
-      <section className="card-lift mt-8 grid border border-sand-300 bg-paper sm:grid-cols-[1fr_auto]">
-        <div className="grid grid-cols-3 divide-x divide-sand-200">
-          <div className="px-5 py-4">
-            <p className="print-label text-ink-3">Kilometres</p>
-            <p className="font-mono mt-2 text-[30px] leading-none text-ink">{km(m.totalKm)}</p>
-          </div>
-          <div className="px-5 py-4">
-            <p className="print-label text-ink-3">Trips</p>
-            <p className="font-mono mt-2 text-[30px] leading-none text-ink">{m.trips.length}</p>
-          </div>
-          <div className="px-5 py-4">
-            <p className="print-label text-ink-3">People</p>
-            <p className="font-mono mt-2 text-[30px] leading-none text-ink">{m.people.length}</p>
-          </div>
+      {done && (
+        <p role="status" className="toast-in flex items-center gap-3 bg-forest-800 px-5 py-3.5 text-paper">
+          <span className="grid size-7 place-items-center bg-sand-400 text-forest-950">
+            <IconCheck size={16} strokeWidth={2.4} />
+          </span>
+          <span className="font-semibold">Trip saved: {done}</span>
+          <Link href={`/mileage?month=${month}`} className="ml-auto text-[13px] text-sand-300 hover:text-paper">
+            Dismiss
+          </Link>
+        </p>
+      )}
+
+      {open.length > 0 && <OnTheRoad trips={open} me={viewer.id} readOnly={readOnly} />}
+
+      <section className="card-lift grid border border-sand-300 bg-paper sm:grid-cols-[1fr_auto]">
+        <div className="grid grid-cols-2 divide-x divide-sand-200 sm:grid-cols-4">
+          {[
+            ["Kilometres", km(m.totalKm)],
+            ["Trips", String(m.trips.length)],
+            ["People", String(m.people.length)],
+            m.rate ? [`Claim · R${m.rate.toFixed(2)}/km`, rand(m.totalKm * m.rate)] : [admin ? "Yours" : "This month", km(admin ? myKm : m.totalKm)],
+          ].map(([label, value]) => (
+            <div key={label} className="px-5 py-4">
+              <p className="print-label text-ink-3">{label}</p>
+              <p className="mt-2 font-mono text-[28px] leading-none text-ink">{value}</p>
+            </div>
+          ))}
         </div>
         <div className="flex border-t border-sand-300 sm:border-t-0 sm:border-l">
           {(["xlsx", "pdf"] as const).map((f) => (
@@ -80,10 +119,10 @@ async function MileageView({ searchParams }: { searchParams: Promise<{ month?: s
         </div>
       </section>
 
-      <section className="mt-8">
+      <section>
         <h2 className="print-label text-ink-3">Per person</h2>
         {m.people.length === 0 ? (
-          <p className="mt-3 border border-sand-300 bg-paper px-5 py-6 text-ink-3">No finished trips in {m.monthLabel}.</p>
+          <p className="mt-3 border border-sand-300 bg-paper px-5 py-6 text-ink-3">No finished trips in {m.monthLabel}{driver && month === now ? ". Log one above, or start one on the phone." : "."}</p>
         ) : (
           <ul className="mt-3 divide-y divide-sand-200 border border-sand-300 bg-paper">
             {m.people.map((p, i) => (
@@ -93,18 +132,15 @@ async function MileageView({ searchParams }: { searchParams: Promise<{ month?: s
                   <p className="truncate font-semibold text-ink">{p.name}</p>
                   <div className="mt-2 flex h-2 w-full bg-sand-100" aria-hidden="true">
                     {methods.map((k) =>
-                      p.byMethod[k] ? (
-                        <span
-                          key={k}
-                          className={cn("grow-right h-full", k === "odometer" ? "bg-forest-700" : k === "photo" ? "bg-forest-500" : k === "route" ? "bg-sand-500" : "bg-ink-3")}
-                          style={{ width: `${(p.byMethod[k]! / top) * 100}%`, ["--i" as string]: i }}
-                          title={`${METHOD_LABEL[k]}: ${km(p.byMethod[k]!)} km`}
-                        />
-                      ) : null,
+                      p.byMethod[k] ? <span key={k} className={cn("grow-right h-full", METHOD_TONE[k])} style={{ width: `${(p.byMethod[k]! / top) * 100}%`, ["--i" as string]: i }} title={`${METHOD_LABEL[k]}: ${km(p.byMethod[k]!)} km`} /> : null,
                     )}
                   </div>
                   <p className="mt-1.5 text-[12.5px] text-ink-3">
-                    {p.trips} trip{p.trips === 1 ? "" : "s"} · {methods.filter((k) => p.byMethod[k]).map((k) => `${METHOD_LABEL[k]} ${km(p.byMethod[k]!)}`).join(" · ")}
+                    {p.trips} trip{p.trips === 1 ? "" : "s"} ·{m.rate ? <b className="font-semibold text-forest-800"> {rand(p.km * m.rate)} claim ·</b> : null}{" "}
+                    {methods
+                      .filter((k) => p.byMethod[k])
+                      .map((k) => `${METHOD_LABEL[k]} ${km(p.byMethod[k]!)}`)
+                      .join(" · ")}
                   </p>
                 </div>
                 <p className="font-mono text-[18px] text-forest-800">
@@ -117,36 +153,10 @@ async function MileageView({ searchParams }: { searchParams: Promise<{ month?: s
       </section>
 
       {m.trips.length > 0 && (
-        <section className="mt-8">
-          <h2 className="print-label text-ink-3">Every trip</h2>
-          <div className="mt-3 overflow-x-auto border border-sand-300 bg-paper">
-            <table className="w-full min-w-[760px] text-left text-[13.5px]">
-              <thead className="bg-forest-800 text-paper">
-                <tr>
-                  {["Date", "Person", "Purpose", "Client · ticket", "How", "From → to", "Odometer", "Km"].map((h) => (
-                    <th key={h} className={cn("print-label px-3 py-2.5 font-normal", h === "Km" && "text-right")}>
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-sand-200">
-                {[...m.trips].reverse().map((t) => (
-                  <tr key={t.id} className="hover:bg-sand-50">
-                    <td className="font-mono px-3 py-2.5 text-[12px] whitespace-nowrap text-ink-2">{t.date}</td>
-                    <td className="px-3 py-2.5 whitespace-nowrap text-ink">{t.person}</td>
-                    <td className="px-3 py-2.5 text-ink-2">{t.purpose}</td>
-                    <td className="px-3 py-2.5 text-ink-2">{[t.client, t.ticket].filter(Boolean).join(" · ") || "—"}</td>
-                    <td className="px-3 py-2.5 whitespace-nowrap text-ink-2">{METHOD_LABEL[t.method]}</td>
-                    <td className="max-w-[240px] truncate px-3 py-2.5 text-ink-3" title={[t.from, t.to].filter(Boolean).join(" → ")}>
-                      {t.from || t.to ? `${t.from ?? "?"} → ${t.to ?? "?"}` : "—"}
-                    </td>
-                    <td className="font-mono px-3 py-2.5 text-[12px] whitespace-nowrap text-ink-3">{t.startKm !== null && t.endKm !== null ? `${t.startKm} → ${t.endKm}` : "—"}</td>
-                    <td className="font-mono px-3 py-2.5 text-right text-ink">{km(t.km)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <section>
+          <h2 className="print-label text-ink-3">Every trip{driver ? " · edit or delete your own" : ""}</h2>
+          <div className="mt-3">
+            <TripList trips={m.trips} me={viewer.id} readOnly={readOnly} />
           </div>
         </section>
       )}
@@ -154,10 +164,10 @@ async function MileageView({ searchParams }: { searchParams: Promise<{ month?: s
   );
 }
 
-export default function Page({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+export default function Page({ searchParams }: { searchParams: Promise<{ month?: string; logged?: string }> }) {
   return (
     <Suspense fallback={null}>
-      <MileageView searchParams={searchParams} />
+      <TripsView searchParams={searchParams} />
     </Suspense>
   );
 }

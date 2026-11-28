@@ -50,7 +50,7 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/support", label: "Support", icon: IconHeadset, blurb: "Customer calls, logged by operations and assigned to the right person. SLAs by contract." },
       { href: "/field", label: "Field jobs", icon: IconHardHat, count: navCounts.field, blurb: "The dispatch board: jobs on a map and a calendar, routes and kilometres." },
-      { href: "/mileage", label: "Mileage", icon: IconRoute, blurb: "Kilometres per person per month from the trips logged on the phone, with Excel and PDF exports." },
+      { href: "/mileage", label: "Trips & mileage", icon: IconRoute, blurb: "Log trips on the map or by hand, fix your own, see who is on the road, and export the month to Excel or PDF." },
       { href: "/dev", label: "Dev board", icon: IconTerminal, count: navCounts.dev, blurb: "Bugs linked to GitHub issues and pull requests, through to release." },
     ],
   },

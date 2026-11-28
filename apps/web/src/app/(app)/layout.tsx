@@ -2,6 +2,7 @@ import { EntryCurtain } from "@/components/shell/entry-curtain";
 import { MobileShell } from "@/components/shell/mobile-shell";
 import { Sidebar } from "@/components/shell/sidebar";
 import { LiveRefresh } from "@/components/shell/live-refresh";
+import { PreferencesApplier } from "@/components/shell/preferences-applier";
 import { SupportBanner } from "@/components/shell/support-banner";
 import { SupportSessionBar } from "@/components/shell/support-session-bar";
 import { SupportRequestBanner } from "@/components/shell/support-request-banner";
@@ -40,6 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {asking && <SupportRequestBanner request={asking} />}
         {/* Support access changes show up on both sides at once */}
         {(orgId || viewer.isPlatformAdmin) && <LiveRefresh orgId={viewer.isPlatformAdmin ? undefined : orgId} />}
+        {viewer.id && !viewer.support && <PreferencesApplier me={viewer.id} />}
         <main id="main" className="px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">
           {children}
         </main>

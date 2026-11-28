@@ -1,4 +1,5 @@
-import * as Haptics from "expo-haptics";
+import { prefs } from "@/lib/notify-prefs";
+import * as Haptics from "@/lib/haptics";
 import * as Notifications from "expo-notifications";
 import { router, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -16,6 +17,8 @@ const kindKit: Record<NonNullable<NoticeData["kind"]>, { kit: Kit; icon: IconNam
   support: { kit: KITS[2]!, icon: "Shield" },
   ticket: { kit: KITS[1]!, icon: "Alert" },
   test: { kit: KITS[0]!, icon: "Bell" },
+  chat: { kit: KITS[4]!, icon: "Chat" },
+  sla: { kit: KITS[5]!, icon: "Timer" },
 };
 
 /**
@@ -31,6 +34,8 @@ export function NoticeBannerHost() {
 
   useEffect(() => {
     const sub = Notifications.addNotificationReceivedListener((n) => {
+      // Off in Me → Notifications: no pop-up while the app is open (it still goes to the tray).
+      if (!prefs().popup) return;
       const c = n.request.content;
       setNotice({ id: n.request.identifier, title: c.title ?? "Snaglist", body: c.body ?? "", data: (c.data ?? {}) as NoticeData });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

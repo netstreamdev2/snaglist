@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { File, Paths } from "expo-file-system";
 import * as Location from "expo-location";
 import * as Sharing from "expo-sharing";
@@ -323,4 +324,27 @@ export async function shareMonth(orgId: string, month: string, format: "xlsx" | 
   } catch {
     return "Couldn't make the export. Check you're online and try again.";
   }
+}
+
+/** Calls `onChange` whenever one of your trips changes anywhere (this phone, another, or the web console). */
+export function useTripsLive(me: string | undefined, onChange: () => void) {
+  const latest = useRef(onChange);
+  useEffect(() => {
+    latest.current = onChange;
+  });
+  useEffect(() => {
+    if (!me) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ch = supabase
+      .channel(`my-trips:${me}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "trips", filter: `user_id=eq.${me}` }, () => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => latest.current(), 300);
+      })
+      .subscribe();
+    return () => {
+      if (timer) clearTimeout(timer);
+      void supabase.removeChannel(ch);
+    };
+  }, [me]);
 }

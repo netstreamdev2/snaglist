@@ -45,7 +45,7 @@ export async function askPermission(): Promise<Permission> {
   return status as Permission;
 }
 
-export type NoticeData = { kind?: "support" | "ticket" | "test"; url?: string; kit?: string };
+export type NoticeData = { kind?: "support" | "ticket" | "test" | "chat" | "sla"; url?: string; kit?: string };
 
 /** Shows a notification on this phone now (background: system; foreground: our banner). */
 export async function notify(title: string, body: string, data: NoticeData = {}) {

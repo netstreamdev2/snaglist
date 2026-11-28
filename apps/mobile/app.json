@@ -73,7 +73,19 @@
         }
       ],
       "@rnmapbox/maps",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-video",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Snaglist saves photos from chat to your gallery when you ask it to.",
+          "savePhotosPermission": "Snaglist saves photos from chat to your gallery when you ask it to.",
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": [
+            "photo"
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

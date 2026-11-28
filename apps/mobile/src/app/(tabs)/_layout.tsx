@@ -1,4 +1,8 @@
-import * as Haptics from "expo-haptics";
+import { userPrefsLoaded, useUserPrefs } from "@/lib/user-prefs";
+import { followPrefs, prefs } from "@/lib/notify-prefs";
+import { mentionedIds, nameIndex } from "@/lib/chat-core";
+import { channelInfo, chatPeople, isOpenChat } from "@/lib/chat-mobile";
+import * as Haptics from "@/lib/haptics";
 import { router, Tabs } from "expo-router";
 import { useEffect, useState, type ComponentProps } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -10,7 +14,7 @@ import { notify } from "@/lib/notifications";
 import { useAuth } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
-import { code } from "@/lib/tickets";
+import { code, STATUS } from "@/lib/tickets";
 
 /** The tab bar props, taken from expo-router's own Tabs (its navigation types are internal). */
 type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
@@ -101,8 +105,11 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
 
 /**
  * Live alerts on this phone (Supabase Realtime only sends rows this person
- * may read): a ticket given to you; for admins, every new ticket and
- * Snaglist support asking for access.
+ * may read), each one only if the person's notification settings allow it
+ * (Me → Notifications; the same settings as the console):
+ *   tickets: put on one · changes to yours · every new ticket
+ *   chat: direct messages · @mentions and @here · every channel message
+ *   admins: Snaglist support asking for access
  */
 function useLiveAlerts() {
   const { viewer } = useAuth();
@@ -110,16 +117,79 @@ function useLiveAlerts() {
   const me = viewer?.id;
   const isAdmin = viewer?.role === "admin";
   useEffect(() => {
+    if (me) followPrefs(me, isAdmin);
+  }, [me, isAdmin]);
+  useEffect(() => {
     if (!orgId || !me) return;
     let channel = supabase.channel(`phone-alerts:${orgId}:${me}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "ticket_events", filter: `org_id=eq.${orgId}` }, (p) => {
       const e = p.new as { kind: string; actor: string | null; ticket_id: string; detail: { number?: number; title?: string; to?: string; added?: string[] } };
       if (e.actor === me) return;
+      const want = prefs();
       const label = `${e.detail.number ? code(e.detail.number) : "Ticket"} · ${e.detail.title ?? ""}`;
-      if (e.kind === "assigned" && (e.detail.added ?? []).includes(me)) void notify("You're on a ticket", label, { kind: "ticket", url: `/ticket/${e.ticket_id}` });
-      else if (e.kind === "created" && isAdmin) void notify("New ticket logged", label, { kind: "ticket", url: `/ticket/${e.ticket_id}` });
+      const url = `/ticket/${e.ticket_id}`;
+      if (e.kind === "assigned" && (e.detail.added ?? []).includes(me)) {
+        if (want.ticketAssigned) void notify("You're on a ticket", label, { kind: "ticket", url });
+        return;
+      }
+      if (e.kind === "created") {
+        if (want.ticketNew) void notify("New ticket logged", label, { kind: "ticket", url });
+        return;
+      }
+      // SLA about to breach, or breached (raised by the database's SLA check every minute):
+      // admins hear about every ticket, everyone else about tickets they're on.
+      if (e.kind === "sla_risk" || e.kind === "sla_breached") {
+        if (!want.slaAlerts) return;
+        const say = () =>
+          void notify(
+            e.kind === "sla_risk" ? `${e.detail.number ? code(e.detail.number) : "A ticket"} is about to breach` : `${e.detail.number ? code(e.detail.number) : "A ticket"} has breached its SLA`,
+            `${e.detail.title ?? ""}. ${e.kind === "sla_risk" ? "Update it now, or pause it if you're waiting on a third party." : "Update the ticket and the client."}`,
+            { kind: "sla", url },
+          );
+        if (isAdmin) say();
+        else
+          void supabase
+            .from("ticket_assignees")
+            .select("user_id")
+            .eq("ticket_id", e.ticket_id)
+            .eq("user_id", me)
+            .maybeSingle()
+            .then(({ data }) => data && say());
+        return;
+      }
+      // Changes to a ticket you're on: status, priority, photos and voice notes.
+      if (want.ticketUpdates && ["status", "priority", "attachment"].includes(e.kind)) {
+        void supabase
+          .from("ticket_assignees")
+          .select("user_id")
+          .eq("ticket_id", e.ticket_id)
+          .eq("user_id", me)
+          .maybeSingle()
+          .then(({ data }) => {
+            if (!data) return;
+            const what = e.kind === "status" ? `now ${STATUS[(e.detail.to ?? "") as keyof typeof STATUS] ?? e.detail.to ?? "updated"}` : e.kind === "priority" ? "priority changed" : "new photo or voice note";
+            void notify(`${e.detail.number ? code(e.detail.number) : "Your ticket"}: ${what}`, e.detail.title ?? "", { kind: "ticket", url });
+          });
+      }
+    });
+    // Chat: by your settings, unless that conversation is open on screen.
+    channel = channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages", filter: `org_id=eq.${orgId}` }, (p) => {
+      const m = p.new as { channel_id: string; author: string | null; body: string; files: unknown[]; kind: string };
+      if (!m.author || m.author === me || isOpenChat(m.channel_id)) return;
+      const want = prefs();
+      if (!want.chatDm && !want.chatMention && !want.chatAll) return;
+      void (async () => {
+        const [info, people] = await Promise.all([channelInfo(m.channel_id), chatPeople(orgId)]);
+        const mentioned = /@here\b/i.test(m.body) || mentionedIds(m.body, nameIndex(people)).includes(me);
+        const ok = info.dm ? want.chatDm : (mentioned && want.chatMention) || want.chatAll;
+        if (!ok) return;
+        const who = people.find((x) => x.id === m.author)?.name ?? "Someone";
+        const what = m.body ? m.body.replace(/@SNG-(\d+)/g, "SNG-$1") : Array.isArray(m.files) && m.files.length ? "📎 Sent an attachment" : "";
+        void notify(info.dm ? who : `${who.split(" ")[0]} in #${info.name}`, what, { kind: "chat", url: `/chat/${m.channel_id}` });
+      })();
     });
     if (isAdmin) {
       channel = channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "support_requests", filter: `org_id=eq.${orgId}` }, (p) => {
+        if (!prefs().support) return;
         const r = p.new as { requester_name?: string; reason?: string };
         void notify("Support is asking to look inside", `${r.requester_name ?? "Snaglist support"}: “${r.reason ?? ""}”. Tap to answer.`, { kind: "support", url: "/support" });
       });
@@ -131,8 +201,23 @@ function useLiveAlerts() {
   }, [orgId, me, isAdmin]);
 }
 
+/** Settings → Open on: once per launch, go to the chosen tab when the preferences have loaded. */
+let startedOn = false;
+function useStartTab() {
+  const { viewer } = useAuth();
+  const prefs = useUserPrefs(viewer?.id);
+  const loaded = userPrefsLoaded();
+  useEffect(() => {
+    if (startedOn || !loaded) return;
+    startedOn = true;
+    if (prefs.startTab === "tickets") router.replace("/tickets");
+    else if (prefs.startTab === "chat") router.replace("/chat");
+  }, [loaded, prefs.startTab]);
+}
+
 export default function TabsLayout() {
   useLiveAlerts();
+  useStartTab();
   return (
     <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.sand200 }, animation: "shift" }}>
       <Tabs.Screen name="index" />

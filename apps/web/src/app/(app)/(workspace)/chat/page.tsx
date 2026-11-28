@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ChatApp } from "@/components/chat/chat-app";
-import { people } from "@/lib/mock-data";
-import { getViewer } from "@/lib/viewer";
 import { IconLock } from "@/components/icons";
+import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Chat" };
 
-/** Match the signed-in person to someone in the (demo) organisation. */
+/** The workspace's chat, as the signed-in person. Snaglist support reads channels only with a chat grant, never DMs, and never posts. */
 async function ChatForViewer() {
   const viewer = await getViewer();
-  // Snaglist support: chat only if the workspace's admins included it, and never as someone else.
+  if (!viewer.workspace) redirect("/platform");
   if (viewer.support && !viewer.support.includeChat) {
     return (
       <div className="paper-edge panel-in grid min-h-[420px] place-items-center bg-paper p-8 text-center">
@@ -19,22 +19,18 @@ async function ChatForViewer() {
             <IconLock size={26} />
           </span>
           <h1 className="mt-5 font-display text-[28px] leading-tight text-ink">Chat isn&rsquo;t part of this support access</h1>
-          <p className="mt-2 max-w-md text-[14.5px] text-ink-2">{viewer.workspace?.name}&rsquo;s admins opened access without chat. Ask them to include it if you need to see messages.</p>
+          <p className="mt-2 max-w-md text-[14.5px] text-ink-2">{viewer.workspace.name}&rsquo;s admins opened access without chat. Ask them to include it if you need to see messages.</p>
         </div>
       </div>
     );
   }
-  if (viewer.support) return <ChatApp meId="snaglist-support" readOnly />;
-  const meId = Object.values(people).find((p) => p.name === viewer.name)?.id ?? "u-naledi";
-  return <ChatApp meId={meId} />;
+  return <ChatApp me={viewer.id} orgId={viewer.workspace.id} orgName={viewer.workspace.name} readOnly={Boolean(viewer.support)} />;
 }
 
 export default function Page() {
   return (
-    <div className="mx-auto max-w-[1600px]">
-      <Suspense fallback={<div className="paper-edge h-[calc(100dvh-11.75rem)] min-h-[560px] bg-paper lg:h-[calc(100dvh-9.5rem)]" aria-busy="true" />}>
-        <ChatForViewer />
-      </Suspense>
-    </div>
+    <Suspense fallback={<div className="-mx-4 -mt-5 h-[calc(100dvh-7.5rem)] bg-forest-950 sm:-mx-6 lg:-mx-8 lg:-mt-8 lg:h-[calc(100dvh-72px)]" aria-busy="true" />}>
+      <ChatForViewer />
+    </Suspense>
   );
 }

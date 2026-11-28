@@ -10,37 +10,9 @@ import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf
    support only with live access). Months run in Johannesburg time.
    ───────────────────────────────────────────────────────────── */
 
-export type TripMethod = "odometer" | "photo" | "route" | "manual";
-export const METHOD_LABEL: Record<TripMethod, string> = { odometer: "Odometer", photo: "Photo + location", route: "Map route", manual: "Manual" };
+import { METHOD_LABEL, type Mileage, type MileagePerson, type MileageTrip, type TripMethod } from "@/lib/trip-types";
 
-export type MileageTrip = {
-  id: string;
-  personId: string;
-  person: string;
-  startedAt: string;
-  date: string;
-  purpose: string;
-  client: string | null;
-  ticket: string | null;
-  method: TripMethod;
-  from: string | null;
-  to: string | null;
-  startKm: number | null;
-  endKm: number | null;
-  km: number;
-  note: string | null;
-};
-
-export type MileagePerson = { id: string; name: string; trips: number; km: number; byMethod: Partial<Record<TripMethod, number>> };
-
-export type Mileage = {
-  org: { id: string; name: string };
-  month: string;
-  monthLabel: string;
-  trips: MileageTrip[];
-  people: MileagePerson[];
-  totalKm: number;
-};
+export { METHOD_LABEL, type Mileage, type MileagePerson, type MileageTrip, type TripMethod };
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -86,6 +58,9 @@ type Row = {
 export async function loadMileage(supabase: SupabaseClient, orgId: string, month: string, personId?: string | null): Promise<Mileage | null> {
   const { data: org } = await supabase.from("organizations").select("id, name").eq("id", orgId).maybeSingle();
   if (!org) return null;
+  const { data: ws } = await supabase.from("workspace_settings").select("settings").eq("org_id", orgId).maybeSingle();
+  const rawRate = (ws?.settings as { mileageRate?: number | null } | undefined)?.mileageRate;
+  const rate = typeof rawRate === "number" && rawRate > 0 ? rawRate : null;
 
   // Johannesburg has no daylight saving: months start at 00:00 +02:00.
   const from = `${month}-01T00:00:00+02:00`;
@@ -104,30 +79,7 @@ export async function loadMileage(supabase: SupabaseClient, orgId: string, month
   if (error) throw new Error("Couldn't read trips.");
   const rows = data ?? [];
 
-  const ids = [...new Set(rows.map((r) => r.user_id))];
-  const names = new Map<string, string>();
-  if (ids.length) {
-    const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", ids);
-    for (const p of profiles ?? []) names.set(p.id as string, (p.full_name as string | null) || "Someone");
-  }
-
-  const trips: MileageTrip[] = rows.map((r) => ({
-    id: r.id,
-    personId: r.user_id,
-    person: names.get(r.user_id) ?? "Someone",
-    startedAt: r.started_at,
-    date: `${day.format(new Date(r.started_at))} ${clock.format(new Date(r.started_at))}`,
-    purpose: r.purpose,
-    client: r.client,
-    ticket: r.tickets ? `SNG-${r.tickets.number}` : null,
-    method: r.method,
-    from: r.start_place,
-    to: r.end_place,
-    startKm: r.start_km === null ? null : Number(r.start_km),
-    endKm: r.end_km === null ? null : Number(r.end_km),
-    km: Number(r.distance_km ?? 0),
-    note: r.note,
-  }));
+  const trips = await toTrips(supabase, rows);
 
   const people = new Map<string, MileagePerson>();
   for (const t of trips) {
@@ -145,10 +97,51 @@ export async function loadMileage(supabase: SupabaseClient, orgId: string, month
     trips,
     people: [...people.values()].sort((a, b) => b.km - a.km),
     totalKm: round(trips.reduce((s, t) => s + t.km, 0)),
+    rate,
   };
 }
 
+/** Trips on the road right now (started, not arrived): your own, or everyone's for an admin (RLS). */
+export async function loadOpenTrips(supabase: SupabaseClient, orgId: string): Promise<MileageTrip[]> {
+  const { data } = await supabase
+    .from("trips")
+    .select("id, user_id, method, purpose, client, note, start_km, end_km, distance_km, start_place, end_place, started_at, ended_at, tickets(number)")
+    .eq("org_id", orgId)
+    .is("ended_at", null)
+    .order("started_at", { ascending: false })
+    .limit(50)
+    .returns<Row[]>();
+  return toTrips(supabase, data ?? []);
+}
+
+async function toTrips(supabase: SupabaseClient, rows: Row[]): Promise<MileageTrip[]> {
+  const ids = [...new Set(rows.map((r) => r.user_id))];
+  const names = new Map<string, string>();
+  if (ids.length) {
+    const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", ids);
+    for (const p of profiles ?? []) names.set(p.id as string, (p.full_name as string | null) || "Someone");
+  }
+  return rows.map((r) => ({
+    id: r.id,
+    personId: r.user_id,
+    person: names.get(r.user_id) ?? "Someone",
+    startedAt: r.started_at,
+    date: `${day.format(new Date(r.started_at))} ${clock.format(new Date(r.started_at))}`,
+    purpose: r.purpose,
+    client: r.client,
+    ticket: r.tickets ? `SNG-${r.tickets.number}` : null,
+    method: r.method,
+    from: r.start_place,
+    to: r.end_place,
+    startKm: r.start_km === null ? null : Number(r.start_km),
+    endKm: r.end_km === null ? null : Number(r.end_km),
+    km: Number(r.distance_km ?? 0),
+    note: r.note,
+  }));
+}
+
 const round = (n: number) => Math.round(n * 10) / 10;
+const money = (n: number) => Math.round(n * 100) / 100;
 
 export function exportName(m: Mileage, ext: "xlsx" | "pdf", personName?: string) {
   const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
@@ -179,11 +172,12 @@ export async function mileageXlsx(m: Mileage): Promise<Uint8Array> {
     { header: "Person", key: "name", width: 28 },
     { header: "Trips", key: "trips", width: 9 },
     { header: "Kilometres", key: "km", width: 13, style: { numFmt: "#,##0.0" } },
+    ...(m.rate ? [{ header: `Claim (R${m.rate.toFixed(2)}/km)`, key: "claim", width: 18, style: { numFmt: '"R" #,##0.00' } }] : []),
     ...(Object.keys(METHOD_LABEL) as TripMethod[]).map((k) => ({ header: `${METHOD_LABEL[k]} km`, key: k, width: 17, style: { numFmt: "#,##0.0" } })),
   ];
   head(sum);
-  for (const p of m.people) sum.addRow({ name: p.name, trips: p.trips, km: p.km, ...p.byMethod });
-  const total = sum.addRow({ name: `Total, ${m.monthLabel}`, trips: m.trips.length, km: m.totalKm });
+  for (const p of m.people) sum.addRow({ name: p.name, trips: p.trips, km: p.km, ...(m.rate ? { claim: money(p.km * m.rate) } : {}), ...p.byMethod });
+  const total = sum.addRow({ name: `Total, ${m.monthLabel}`, trips: m.trips.length, km: m.totalKm, ...(m.rate ? { claim: money(m.totalKm * m.rate) } : {}) });
   total.font = { bold: true };
   total.fill = { type: "pattern", pattern: "solid", fgColor: { argb: SAND } };
 
@@ -200,12 +194,13 @@ export async function mileageXlsx(m: Mileage): Promise<Uint8Array> {
     { header: "Odometer start", key: "startKm", width: 15, style: { numFmt: "#,##0" } },
     { header: "Odometer end", key: "endKm", width: 14, style: { numFmt: "#,##0" } },
     { header: "Kilometres", key: "km", width: 12, style: { numFmt: "#,##0.0" } },
+    ...(m.rate ? [{ header: "Claim (R)", key: "claim", width: 13, style: { numFmt: '"R" #,##0.00' } }] : []),
     { header: "Note", key: "note", width: 30 },
   ];
   head(ws);
-  for (const t of m.trips) ws.addRow({ ...t, method: METHOD_LABEL[t.method] });
-  ws.autoFilter = { from: "A1", to: "L1" };
-  const end = ws.addRow({ date: "Total", km: m.totalKm });
+  for (const t of m.trips) ws.addRow({ ...t, method: METHOD_LABEL[t.method], ...(m.rate ? { claim: money(t.km * m.rate) } : {}) });
+  ws.autoFilter = { from: "A1", to: m.rate ? "M1" : "L1" };
+  const end = ws.addRow({ date: "Total", km: m.totalKm, ...(m.rate ? { claim: money(m.totalKm * m.rate) } : {}) });
   end.font = { bold: true };
   end.fill = { type: "pattern", pattern: "solid", fgColor: { argb: SAND } };
 
@@ -261,9 +256,13 @@ export async function mileagePdf(m: Mileage): Promise<Uint8Array> {
   page.drawText(safe(`Mileage · ${m.monthLabel}`), { x: M, y: H - 72, size: 13, font: regular, color: sand });
   const orgW = bold.widthOfTextAtSize(safe(m.org.name), 12);
   page.drawText(safe(m.org.name), { x: W - M - orgW, y: H - 44, size: 12, font: bold, color: rgb(1, 1, 1) });
-  const tot = `${m.totalKm.toFixed(1)} km`;
+  const tot = `${m.totalKm.toFixed(1)} km${m.rate ? `  ·  R ${money(m.totalKm * m.rate).toFixed(2)}` : ""}`;
   const totW = mono.widthOfTextAtSize(safe(tot), 20);
   page.drawText(safe(tot), { x: W - M - totW, y: H - 74, size: 20, font: mono, color: rgb(1, 1, 1) });
+  if (m.rate) {
+    const r = `Claimed at R${m.rate.toFixed(2)} per km`;
+    page.drawText(r, { x: W - M - regular.widthOfTextAtSize(r, 9), y: H - 88, size: 9, font: regular, color: sand });
+  }
   y = H - 120;
 
   // Summary per person.
@@ -275,7 +274,7 @@ export async function mileagePdf(m: Mileage): Promise<Uint8Array> {
     page.drawText(`${p.trips} trip${p.trips === 1 ? "" : "s"}`, { x: M + 290, y, size: 10, font: regular, color: ink3 });
     const how = (Object.keys(p.byMethod) as TripMethod[]).map((k) => `${METHOD_LABEL[k]} ${p.byMethod[k]!.toFixed(1)}`).join("   ");
     page.drawText(fit(regular, how, 9, 300), { x: M + 370, y, size: 9, font: regular, color: ink3 });
-    const k = `${p.km.toFixed(1)} km`;
+    const k = `${p.km.toFixed(1)} km${m.rate ? `  R ${money(p.km * m.rate).toFixed(2)}` : ""}`;
     page.drawText(k, { x: W - M - 8 - mono.widthOfTextAtSize(k, 11), y, size: 11, font: mono, color: forest });
     y -= 22;
     if (y < 80) {
