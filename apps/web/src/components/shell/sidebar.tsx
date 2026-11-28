@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { cn } from "@/lib/cn";
 import { tenant } from "@/lib/mock-data";
-import { roleLabels } from "@/lib/roles";
+import { PLATFORM_LABEL, canOpen, roleLabels } from "@/lib/roles";
 import type { Viewer } from "@/lib/viewer";
 import { Logo } from "@/components/brand/logo";
 import { IconChevronsUpDown, IconLogout } from "@/components/icons";
@@ -14,9 +14,22 @@ import { navGroups } from "./nav";
 /** The sidebar body, shared by the desktop rail and the mobile drawer. */
 export function SidebarContent({ viewer, onNavigate }: { viewer: Viewer; onNavigate?: () => void }) {
   const pathname = usePathname();
-  const workspace = viewer.workspace ?? { name: tenant.name, slug: tenant.subdomain, plan: tenant.plan };
+  // Platform super admins sit above every workspace.
+  const workspace = viewer.workspace ?? (viewer.isPlatformAdmin ? { name: "Snaglist platform", slug: "platform", plan: "All workspaces" } : { name: tenant.name, slug: tenant.subdomain, plan: tenant.plan });
   const plan = workspace.plan.charAt(0).toUpperCase() + workspace.plan.slice(1);
-  const roleLine = [viewer.title, viewer.role !== "user" ? roleLabels[viewer.role] : null].filter(Boolean).join(" · ") || roleLabels[viewer.role];
+  const roleLine = viewer.isPlatformAdmin
+    ? PLATFORM_LABEL
+    : [viewer.title, viewer.role !== "user" ? roleLabels[viewer.role] : null].filter(Boolean).join(" · ") || roleLabels[viewer.role];
+  // Only what this person may open. The pages check again on the server.
+  const groups = navGroups
+    // No workspace (a platform super admin): nothing but the platform itself.
+    .filter((g) => viewer.workspace || g.label === "Platform")
+    .map((g) => ({
+      ...g,
+      // Support sees chat only if the grant includes it.
+      items: g.items.filter((item) => (!item.access || canOpen(item.access, viewer)) && !(item.href === "/chat" && viewer.support && !viewer.support.includeChat)),
+    }))
+    .filter((g) => g.items.length > 0);
 
   return (
     <div className="grain-dark relative flex h-full flex-col overflow-hidden bg-forest-900 text-on-dark">
@@ -38,14 +51,14 @@ export function SidebarContent({ viewer, onNavigate }: { viewer: Viewer; onNavig
           </span>
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-[13.5px] font-semibold text-paper">{workspace.name}</span>
-            <span className="block text-[11.5px] text-on-dark-3">{plan} workspace</span>
+            <span className="block text-[11.5px] text-on-dark-3">{viewer.support ? "Support view · read only" : workspace.slug === "platform" ? "Every workspace" : `${plan} workspace`}</span>
           </span>
           <IconChevronsUpDown size={16} className="text-on-dark-3" />
         </button>
       </div>
 
       <nav aria-label="Main" className="scroll-dark flex-1 space-y-5 overflow-y-auto px-3 py-3">
-        {navGroups.map((group) => (
+        {groups.map((group) => (
           <div key={group.label}>
             <p className="eyebrow px-3 pb-1.5 text-on-dark-3">{group.label}</p>
             <ul className="space-y-px">

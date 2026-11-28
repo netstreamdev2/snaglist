@@ -7,7 +7,7 @@ import { useInView, usePageVisible, useReducedMotion } from "@/lib/motion";
 import { SignedOffStamp } from "@/components/brand/signed-off-stamp";
 import { IconCamera, IconCheck, IconHardHat, IconNavigate, IconPhone, IconTeam, IconTimer, type IconProps } from "@/components/icons";
 import { Avatar, DeskBadge, DeskTag, PriorityMark } from "@/components/ui/primitives";
-import { Odometer } from "./odometer";
+import { Odometer } from "@/components/ui/odometer";
 
 /* ─────────────────────────────────────────────────────────────
    The live story on the sign-in page: one ticket at a time walks

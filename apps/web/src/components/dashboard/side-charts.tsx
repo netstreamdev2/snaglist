@@ -92,7 +92,7 @@ export function KmBars({ index = 0 }: { index?: number }) {
     <Card
       id="km"
       title="Kilometres this month"
-      subtitle={`${total.toLocaleString("en-GB")} km of road distance across ${kmByTech.length} technicians`}
+      subtitle={`${total.toLocaleString("en-GB")} km from odometer readings, ${kmByTech.length} technicians`}
       index={index}
     >
       <ul className="space-y-1" onPointerLeave={() => setActive(null)}>

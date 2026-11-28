@@ -159,6 +159,152 @@ export const IconPlus = (p: IconProps) => (
   </Svg>
 );
 
+export const IconMinus = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 12h14" />
+  </Svg>
+);
+
+/** Fit everything in view: four corners closing in on a square. */
+export const IconFit = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+    <path className="ia" d="M9.5 9.5h5v5h-5z" />
+    <path d="M9.5 9.5h5v5h-5z" />
+  </Svg>
+);
+
+/* ── Chat, people, organisation ────────────────────────────── */
+
+/** A sharp speech square with its tail cut at a right angle. */
+export const IconChat = (p: IconProps) => (
+  <Svg {...p}>
+    <path className="ia" d="M4 4.5h16v11H10l-4 4v-4H4z" />
+    <path d="M4 4.5h16v11H10l-4 4v-4H4z" />
+    <path d="M8 9h8M8 12h5" />
+  </Svg>
+);
+
+export const IconCode = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15" />
+  </Svg>
+);
+
+/** Everyone: a row of three people, the middle one forward. */
+export const IconPeople = (p: IconProps) => (
+  <Svg {...p}>
+    <path className="ia" d="M9.5 4.5h5v5h-5z" />
+    <path d="M9.5 4.5h5v5h-5zM7 20v-3.5a2.5 2.5 0 0 1 2.5-2.5h5a2.5 2.5 0 0 1 2.5 2.5V20" />
+    <path d="M2.5 8h3.5v3.5H2.5zM2.5 18v-1.5a2 2 0 0 1 2-2H5M21.5 8H18v3.5h3.5zM21.5 18v-1.5a2 2 0 0 0-2-2H19" />
+  </Svg>
+);
+
+/** Management & Admins: an ID badge on its clip. */
+export const IconBadge = (p: IconProps) => (
+  <Svg {...p}>
+    <path className="ia" d="M5.5 6.5h13v14h-13z" />
+    <path d="M5.5 6.5h13v14h-13zM10 3.5h4v3h-4zM10 10h4v4h-4zM8.5 17.5h7" />
+  </Svg>
+);
+
+export const IconBriefcase = (p: IconProps) => (
+  <Svg {...p}>
+    <path className="ia" d="M3.5 7.5h17v12h-17z" />
+    <path d="M3.5 7.5h17v12h-17zM9 7.5V4.5h6v3M3.5 12.5h17M11 12.5v2h2v-2" />
+  </Svg>
+);
+
+export const IconAt = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M16 12V8.5h-8v7h8V17h3.5V5H4.5v14H16" />
+  </Svg>
+);
+
+export const IconSend = (p: IconProps) => (
+  <Svg {...p}>
+    <path className="ia" d="M4 4.5 20.5 12 4 19.5l2.5-7.5z" />
+    <path d="M4 4.5 20.5 12 4 19.5l2.5-7.5zM6.5 12h6" />
+  </Svg>
+);
+
+export const IconHash = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M9.5 4 8 20M16 4l-1.5 16M4.5 9h16M3.5 15h16" />
+  </Svg>
+);
+
+/* ── Code ──────────────────────────────────────────────────── */
+
+/** A branch drawn like a circuit: a trunk with one orthogonal split, square nodes. */
+export const IconBranch = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 6.5v11M7 9.5h10v3.5" />
+    <path className="ia" d="M5.5 3.5h3v3h-3zM5.5 17.5h3v3h-3zM15.5 13h3v3h-3z" />
+    <path d="M5.5 3.5h3v3h-3zM5.5 17.5h3v3h-3zM15.5 13h3v3h-3z" />
+  </Svg>
+);
+
+/** An issue: a square with a solid square at its heart. */
+export const IconIssue = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4.5 4.5h15v15h-15z" />
+    <path d="M10.25 10.25h3.5v3.5h-3.5z" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+/* ── Equipment ─────────────────────────────────────────────── */
+
+export const IconSwitch = (p: IconProps) => (
+  <Svg {...p}>
+    <path className="ia" d="M3 8h18v8H3z" />
+    <path d="M3 8h18v8H3z" />
+    <path d="M6 11h2v2H6zM10 11h2v2h-2zM14 11h2v2h-2z" />
+    <path d="M18.5 12h.01" />
+  </Svg>
+);
+
+/** Radio waves are genuinely round, so they may curve. */
+export const IconWifi = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3.5 9.5a12 12 0 0 1 17 0M6.5 12.8a7.5 7.5 0 0 1 11 0M9.5 16a3 3 0 0 1 5 0" strokeLinecap="butt" />
+    <path className="ia" d="M11 18.5h2v2h-2z" />
+    <path d="M11 18.5h2v2h-2z" />
+  </Svg>
+);
+
+export const IconServer = (p: IconProps) => (
+  <Svg {...p}>
+    <path className="ia" d="M4 4h16v7H4z" />
+    <path d="M4 4h16v7H4zM4 13h16v7H4z" />
+    <path d="M7.5 7.5h4M7.5 16.5h4M16 7.5h.5M16 16.5h.5" />
+  </Svg>
+);
+
+export const IconPrinter = (p: IconProps) => (
+  <Svg {...p}>
+    <path className="ia" d="M3.5 9h17v8h-17z" />
+    <path d="M7 9V4h10v5M7 17H3.5V9h17v8H17" />
+    <path d="M7 14h10v6.5H7z" />
+  </Svg>
+);
+
+export const IconScreen = (p: IconProps) => (
+  <Svg {...p}>
+    <path className="ia" d="M3 5h18v11H3z" />
+    <path d="M3 5h18v11H3zM8.5 20h7M12 16v4" />
+  </Svg>
+);
+
+/** A line coming in from the street: two ends joined like a circuit. */
+export const IconCable = (p: IconProps) => (
+  <Svg {...p}>
+    <path className="ia" d="M3.5 6h5v5h-5z" />
+    <path d="M3.5 6h5v5h-5zM15.5 13h5v5h-5z" />
+    <path d="M8.5 8.5H12v7h3.5" />
+  </Svg>
+);
+
 export const IconMenu = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 7.5h16M4 12h10M4 16.5h13" />
@@ -402,6 +548,14 @@ export const StatusWaiting = (p: IconProps) => (
   <Svg {...p}>
     <path d="M5 5h14v14H5z" />
     <path d="M10 9.5v5M14 9.5v5" />
+  </Svg>
+);
+
+/** Handed to someone outside: the square opens at the corner and an arrow leaves through it. */
+export const StatusThirdParty = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M13 5H5v14h14v-8" />
+    <path d="M12 12l7.5-7.5M14.5 4.5h5v5" />
   </Svg>
 );
 

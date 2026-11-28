@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/cn";
-import { deskMeta, tickets, type Desk } from "@/lib/mock-data";
+import { deskMeta, isClosed, type Desk, type Ticket } from "@/lib/mock-data";
+import { useLive } from "@/components/live/live-data";
 import { IconFilter } from "@/components/icons";
 import { TicketCard } from "@/components/ticket-card";
 import { Card } from "./card";
@@ -11,29 +12,30 @@ type Filter = "you" | "all" | Desk;
 
 export function Queue({ index = 0 }: { index?: number }) {
   const [filter, setFilter] = useState<Filter>("you");
+  const { tickets } = useLive();
 
-  const open = tickets.filter((t) => t.status !== "released" && t.status !== "done");
+  const open = tickets.filter((t) => !isClosed(t.status));
   const tabs: { key: Filter; label: string; count: number; color?: string }[] = [
-    { key: "you", label: "Needs you", count: tickets.filter((t) => t.needsYou).length },
+    { key: "you", label: "Needs you", count: open.filter((t) => t.needsYou).length },
     { key: "all", label: "All open", count: open.length },
     ...(["support", "field", "dev"] as Desk[]).map((d) => ({
       key: d,
       label: deskMeta[d].label,
-      count: tickets.filter((t) => t.desk === d).length,
+      count: open.filter((t) => t.desk === d).length,
       color: deskMeta[d].color,
     })),
   ];
 
-  const bySla = (a: (typeof tickets)[number], b: (typeof tickets)[number]) =>
+  const bySla = (a: Ticket, b: Ticket) =>
     (a.slaMinutesLeft ?? Infinity) - (b.slaMinutesLeft ?? Infinity) || a.priority - b.priority;
   const shown = (
-    filter === "you" ? tickets.filter((t) => t.needsYou) : filter === "all" ? open : tickets.filter((t) => t.desk === filter)
+    filter === "you" ? open.filter((t) => t.needsYou) : filter === "all" ? open : open.filter((t) => t.desk === filter)
   ).toSorted(bySla);
 
   return (
     <Card
       id="queue"
-      title="Your queue"
+      title="Your tickets"
       subtitle="Sorted by SLA, then priority"
       index={index}
       action={
@@ -77,11 +79,14 @@ export function Queue({ index = 0 }: { index?: number }) {
         })}
       </div>
 
-      <div key={filter} className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+      {/* A list, not a grid: one ticket per row, most urgent first */}
+      <ol key={filter} className="flex flex-col gap-2.5">
         {shown.map((t, i) => (
-          <TicketCard key={t.id} ticket={t} className="rise" style={{ "--i": i } as React.CSSProperties} />
+          <li key={t.id}>
+            <TicketCard ticket={t} layout="row" className="rise" style={{ "--i": i } as React.CSSProperties} />
+          </li>
         ))}
-      </div>
+      </ol>
     </Card>
   );
 }

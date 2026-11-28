@@ -35,7 +35,11 @@ export async function signIn(email: unknown, password: unknown, next?: unknown):
   const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", data.user.id).maybeSingle<{ full_name: string }>();
   const firstName = profile?.full_name?.trim().split(/\s+/)[0] ?? "";
 
-  return { ok: true, firstName, next: safeNext(next) };
+  // Platform super admins land on the organisations view unless a page was asked for.
+  const { data: platform } = await supabase.from("platform_admins").select("user_id").eq("user_id", data.user.id).maybeSingle();
+  const destination = !next && platform ? "/platform" : safeNext(next);
+
+  return { ok: true, firstName, next: destination };
 }
 
 export async function signOut() {

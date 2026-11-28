@@ -8,7 +8,9 @@
   "scripts": {
     "dev": "npm run dev -w @snaglist/web",
     "build": "npm run build -w @snaglist/web",
-    "lint": "npm run lint -w @snaglist/web"
+    "lint": "npm run lint -w @snaglist/web",
+    "mobile": "npm run start -w @snaglist/mobile",
+    "mobile:android": "npm run android -w @snaglist/mobile"
   },
   "engines": {
     "node": ">=22"

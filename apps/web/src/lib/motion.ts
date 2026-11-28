@@ -40,6 +40,19 @@ export function useInView(ref: RefObject<Element | null>, threshold = 0.15) {
   return inView;
 }
 
+/** True while a media query matches (false on the server). */
+export function useMediaQuery(query: string) {
+  return useSyncExternalStore(
+    (onChange) => {
+      const media = window.matchMedia(query);
+      media.addEventListener("change", onChange);
+      return () => media.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
+}
+
 /** sessionStorage flag set by sign-in, read once by the app shell's entrance curtain. */
 export const ENTRANCE_KEY = "snaglist:entrance";
 

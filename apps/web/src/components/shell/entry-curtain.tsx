@@ -1,25 +1,37 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { ENTRANCE_KEY } from "@/lib/motion";
 
-function readEntranceFlag() {
+/** Sign-in stamps the flag with the time; anything older is stale (e.g. the navigation failed). */
+const FRESH_MS = 10_000;
+
+function readFreshFlag() {
   try {
-    return typeof window !== "undefined" && window.sessionStorage.getItem(ENTRANCE_KEY) === "1";
+    const at = Number(window.sessionStorage.getItem(ENTRANCE_KEY));
+    return at > 0 && Date.now() - at < FRESH_MS;
   } catch {
     return false;
   }
 }
 
+const noSubscription = () => () => {};
+
 /**
  * Right after sign-in, the app opens on the same green screen the sign-in
  * flood ended on. It folds into the sidebar on desktop (the sidebar is the
  * same green) or lifts away on phones, while the page rises in behind it.
- * Only plays on that one navigation; a refresh never shows it.
+ *
+ * Hydration-safe: the server snapshot is always "no curtain", so a hard load
+ * can never mismatch. On the client navigation from /login the flag is read
+ * in the first render, so the curtain is there from the first frame.
  */
 export function EntryCurtain() {
-  // Read once, on the client navigation from /login. Server render and hard loads get false.
-  const [play] = useState(readEntranceFlag);
+  const flagged = useSyncExternalStore(noSubscription, readFreshFlag, () => false);
+  // Latch it: the flag is removed once read, but the curtain must finish playing.
+  const [latched, setLatched] = useState(false);
+  if (flagged && !latched) setLatched(true);
+  const play = flagged || latched;
   const [done, setDone] = useState(false);
 
   useLayoutEffect(() => {

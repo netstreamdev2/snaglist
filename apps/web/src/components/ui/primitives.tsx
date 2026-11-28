@@ -1,43 +1,25 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { deskMeta, people, statusMeta, type Desk, type Priority, type TicketStatus } from "@/lib/mock-data";
+import { deskMeta, statusMeta, type Desk, type Level, type Priority, type TicketStatus } from "@/lib/mock-data";
 import {
   IconHardHat,
   IconHeadset,
   IconMerge,
   IconNavigate,
+  IconPin,
   IconTerminal,
   IconTimer,
   StatusDone,
   StatusNew,
   StatusProgress,
+  StatusThirdParty,
   StatusWaiting,
   type IconProps,
 } from "@/components/icons";
 
 /* ── Avatar: a square tile, never a circle ─────────────────── */
 
-const tints = {
-  forest: "bg-forest-100 text-forest-800",
-  sand: "bg-sand-300 text-[#5c4b30]",
-  moss: "bg-[#e2e9d3] text-[#43542b]",
-  clay: "bg-[#f2e0d4] text-[#7a3d20]",
-} as const;
-
-export function Avatar({ id, size = 28 }: { id: string; size?: number }) {
-  const person = people[id];
-  if (!person) return null;
-  return (
-    <span
-      title={person.name}
-      className={cn("inline-grid shrink-0 place-items-center font-semibold tracking-tight select-none", tints[person.tint])}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}
-    >
-      <span aria-hidden="true">{person.initials}</span>
-      <span className="sr-only">{person.name}</span>
-    </span>
-  );
-}
+export { Avatar } from "./avatar";
 
 /* ── Desk identity ──────────────────────────────────────────── */
 
@@ -82,7 +64,28 @@ export function DeskBadge({ desk, size = 36 }: { desk: Desk; size?: number }) {
 
 /* ── Priority: three rising bars, ink not colour ───────────── */
 
-export function PriorityMark({ priority, showLabel = true }: { priority: Priority; showLabel?: boolean }) {
+const LEVELS: Record<Level, { label: string; filled: number; tone: string }> = {
+  immediate: { label: "Immediate", filled: 3, tone: "bg-breach" },
+  urgent: { label: "Urgent", filled: 3, tone: "bg-[#c2410c]" },
+  high: { label: "High", filled: 2, tone: "bg-risk" },
+  medium: { label: "Medium", filled: 1, tone: "bg-[#1f7a4d]" },
+  low: { label: "Low", filled: 1, tone: "bg-[#2f5d8a]" },
+};
+
+export function PriorityMark({ priority, level, showLabel = true }: { priority: Priority; level?: Level; showLabel?: boolean }) {
+  if (level) {
+    const l = LEVELS[level];
+    return (
+      <span className="inline-flex items-center gap-1.5" title={`Priority ${l.label}`}>
+        <span className="flex items-end gap-[2px]" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className={cn("w-[3px]", i < l.filled ? l.tone : "bg-sand-300")} style={{ height: 5 + i * 3 }} />
+          ))}
+        </span>
+        {showLabel ? <span className="code-tag text-[10px] font-semibold text-ink-2 uppercase">{l.label}</span> : <span className="sr-only">Priority {l.label}</span>}
+      </span>
+    );
+  }
   const filled = 4 - priority;
   return (
     <span className="inline-flex items-center gap-1.5" title={`Priority ${priority}`}>
@@ -131,7 +134,9 @@ const statusGlyph: Record<TicketStatus, { Icon: (p: IconProps) => ReactNode; cla
   new: { Icon: StatusNew, className: "text-ink-3", tone: "neutral" },
   in_progress: { Icon: StatusProgress, className: "text-forest-600", tone: "neutral" },
   waiting: { Icon: StatusWaiting, className: "text-sand-600", tone: "neutral" },
+  third_party: { Icon: StatusThirdParty, className: "text-desk-dev", tone: "neutral" },
   en_route: { Icon: IconNavigate, className: "text-forest-600", tone: "neutral" },
+  on_site: { Icon: IconPin, className: "text-forest-700", tone: "neutral" },
   in_review: { Icon: IconMerge, className: "text-ink-2", tone: "neutral" },
   released: { Icon: StatusDone, className: "text-ok", tone: "ok" },
   done: { Icon: StatusDone, className: "text-ok", tone: "ok" },

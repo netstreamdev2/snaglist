@@ -1,0 +1,29 @@
+// Phone-only icons, drawn to the same grammar as the web set (24px grid, 1.6 stroke, square caps,
+// one soft accent fill). Kept apart from icon-data.ts, which is regenerated from the web.
+export const EXTRA_ICONS = {
+  // A microphone: a sharp capsule on a stand (the stand curves because a mic stand does).
+  Mic: [
+    { tag: "path", accent: true, d: "M9 3.5h6v9.5H9z" },
+    { tag: "path", accent: false, d: "M9 3.5h6v9.5H9zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3M8.5 20.5h7" },
+  ],
+  // Play and pause for voice notes.
+  Play: [
+    { tag: "path", accent: true, d: "M7 4.5v15l12-7.5z" },
+    { tag: "path", accent: false, d: "M7 4.5v15l12-7.5z" },
+  ],
+  Pause: [{ tag: "path", accent: false, d: "M7.5 5v14M16.5 5v14" }],
+  // A van for supplier runs: a sharp body, a cab, square wheels' arches.
+  Van: [
+    { tag: "path", accent: true, d: "M2.5 6.5h11v9.5h-11z" },
+    { tag: "path", accent: false, d: "M2.5 6.5h11v9.5h-11zM13.5 9.5h4.5l3.5 3.5v3h-8M5 16v2.5h3V16M15.5 16v2.5h3V16" },
+  ],
+  // A box for collections, seen at an angle.
+  Box: [
+    { tag: "path", accent: true, d: "M12 11.5l8-4v9l-8 4z" },
+    { tag: "path", accent: false, d: "M4 7.5l8-4 8 4v9l-8 4-8-4zM4 7.5l8 4 8-4M12 11.5v9" },
+  ],
+  Stop: [
+    { tag: "path", accent: true, d: "M6 6h12v12H6z" },
+    { tag: "path", accent: false, d: "M6 6h12v12H6z" },
+  ],
+} as const;

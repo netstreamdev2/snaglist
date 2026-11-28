@@ -168,7 +168,7 @@ export function LoginForm() {
       const rect = button.current?.getBoundingClientRect();
       if (rect) setSuccess({ from: rect, name: result.firstName });
       try {
-        sessionStorage.setItem(ENTRANCE_KEY, "1");
+        sessionStorage.setItem(ENTRANCE_KEY, String(Date.now()));
       } catch {
         // Storage blocked: the dashboard just skips its entrance.
       }

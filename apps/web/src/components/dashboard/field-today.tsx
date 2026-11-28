@@ -45,7 +45,7 @@ export function FieldToday({ index = 0 }: { index?: number }) {
     <Card
       id="field"
       title="Field today"
-      subtitle={`${fieldToday.length} trips · ${totalKm.toFixed(1)} km of road`}
+      subtitle={`${fieldToday.length} trips · ${totalKm.toFixed(1)} km logged`}
       index={index}
       action={
         <Link href="/field" className="inline-flex items-center gap-1 text-[13px] font-semibold text-forest-700 hover:underline">

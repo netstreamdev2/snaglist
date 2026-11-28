@@ -1,7 +1,12 @@
 import { EntryCurtain } from "@/components/shell/entry-curtain";
 import { MobileShell } from "@/components/shell/mobile-shell";
 import { Sidebar } from "@/components/shell/sidebar";
+import { LiveRefresh } from "@/components/shell/live-refresh";
+import { SupportBanner } from "@/components/shell/support-banner";
+import { SupportSessionBar } from "@/components/shell/support-session-bar";
+import { SupportRequestBanner } from "@/components/shell/support-request-banner";
 import { Topbar } from "@/components/shell/topbar";
+import { liveGrant, loadGrants, loadRequests, openRequest } from "@/lib/support-server";
 import { getViewer } from "@/lib/viewer";
 
 // The shell shows who's signed in, so it waits for the session on the server.
@@ -11,6 +16,12 @@ export const instant = false;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
+  // Admins see, on every page, when Snaglist support can look inside their workspace, or is asking to.
+  // (Not for Snaglist support viewing a workspace: those banners and their buttons are the admins' own.)
+  const orgId = viewer.role === "admin" && !viewer.support ? viewer.workspace?.id : undefined;
+  const [grants, requests] = orgId ? await Promise.all([loadGrants([orgId], 1), loadRequests([orgId], 1)]) : [{}, {}];
+  const support = orgId ? liveGrant(grants[orgId]) : null;
+  const asking = orgId && !support ? openRequest(requests[orgId]) : null;
   return (
     <div className="grain min-h-dvh">
       <a
@@ -24,6 +35,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="lg:pl-[272px]">
         <MobileShell viewer={viewer} />
         <Topbar />
+        {viewer.support && viewer.workspace && <SupportSessionBar support={viewer.support} orgName={viewer.workspace.name} />}
+        {support && orgId && <SupportBanner grant={support} orgId={orgId} />}
+        {asking && <SupportRequestBanner request={asking} />}
+        {/* Support access changes show up on both sides at once */}
+        {(orgId || viewer.isPlatformAdmin) && <LiveRefresh orgId={viewer.isPlatformAdmin ? undefined : orgId} />}
         <main id="main" className="px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">
           {children}
         </main>
