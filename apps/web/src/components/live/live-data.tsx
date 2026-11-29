@@ -17,10 +17,12 @@ import { createClient } from "@/lib/supabase/client";
  * times every 30 seconds; the big countdown ticks every second on its own.
  */
 
-type Live = { tickets: Ticket[]; people: Record<string, Person>; now: string; nowMs: number; live: boolean };
+/** Who's looking: their id, whether they're an admin, and whether they may change anything (support views never). */
+export type LiveViewer = { id: string; isAdmin: boolean; readOnly: boolean };
+type Live = { tickets: Ticket[]; people: Record<string, Person>; now: string; nowMs: number; live: boolean; viewer: LiveViewer };
 
 const demoMs = new Date(`${demoNow}:00+02:00`).getTime();
-const LiveContext = createContext<Live>({ tickets: demoTickets, people: demoPeople, now: demoNow, nowMs: demoMs, live: false });
+const LiveContext = createContext<Live>({ tickets: demoTickets, people: demoPeople, now: demoNow, nowMs: demoMs, live: false, viewer: { id: "", isAdmin: false, readOnly: true } });
 
 export const useLive = () => useContext(LiveContext);
 export const usePeople = () => useContext(LiveContext).people;
@@ -43,7 +45,7 @@ export function minutesLeft(t: Ticket, nowMs: number) {
   return Math.round((t.dueAtMs - (t.pausedAtMs ?? nowMs)) / 60000);
 }
 
-export function LiveDataProvider({ data, orgId, children }: { data: { tickets: Ticket[]; people: Record<string, Person>; nowMs: number }; orgId: string; children: ReactNode }) {
+export function LiveDataProvider({ data, orgId, viewer, children }: { data: { tickets: Ticket[]; people: Record<string, Person>; nowMs: number }; orgId: string; viewer: LiveViewer; children: ReactNode }) {
   const router = useRouter();
   const [nowMs, setNowMs] = useState(data.nowMs);
 
@@ -80,8 +82,9 @@ export function LiveDataProvider({ data, orgId, children }: { data: { tickets: T
       now: localTime(nowMs),
       nowMs,
       live: true,
+      viewer,
     }),
-    [data, nowMs],
+    [data, nowMs, viewer],
   );
   return <LiveContext.Provider value={value}>{children}</LiveContext.Provider>;
 }

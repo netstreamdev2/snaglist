@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import Animated, { Easing, useAnimatedProps, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import Svg, { Path, Rect } from "react-native-svg";
+import { View } from "react-native";
+import { SNAG_AI } from "@/lib/ai-types";
 
 const ARect = Animated.createAnimatedComponent(Rect);
 
@@ -29,14 +31,23 @@ function Node({ x, y, d, thinking, color }: { x: number; y: number; d: number; t
 }
 
 /** Snag AI's mark. Never a sparkle. */
-export function AiMark({ size = 18, color, thinking = false }: { size?: number; color: string; thinking?: boolean }) {
+export function AiMark({ size = 18, color, thinking = false, node }: { size?: number; color: string; thinking?: boolean; /** The nodes' colour; the stroke's otherwise. */ node?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Path d="M3 8V3h5M3 16v5h5M16 21h5v-5" stroke={color} strokeWidth={1.6} strokeLinecap="square" strokeLinejoin="miter" />
       <Path d="M7 12l3.5 3.5L20 6" stroke={color} strokeOpacity={0.55} strokeWidth={1.6} strokeLinecap="square" strokeLinejoin="miter" />
       {NODES.map((n) => (
-        <Node key={n.d} {...n} thinking={thinking} color={color} />
+        <Node key={n.d} {...n} thinking={thinking} color={node ?? color} />
       ))}
     </Svg>
+  );
+}
+
+/** Snag AI's face: its own violet, the mark in pale lavender, lime nodes (they light in turn while it works). */
+export function SnagAvatar({ size = 32, thinking = false }: { size?: number; thinking?: boolean }) {
+  return (
+    <View style={{ width: size, height: size, backgroundColor: SNAG_AI.bg, alignItems: "center", justifyContent: "center" }}>
+      <AiMark size={Math.round(size * 0.7)} color={SNAG_AI.fg} node={SNAG_AI.node} thinking={thinking} />
+    </View>
   );
 }

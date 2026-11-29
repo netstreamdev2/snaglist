@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { IconBell, IconPlus, IconSearch } from "@/components/icons";
 import { Kbd } from "@/components/ui/primitives";
+import { AskSnagButton } from "@/components/ai/snag-ai";
 
 /** Desktop top bar. Press "/" anywhere to jump to search. */
 export function Topbar() {
@@ -49,6 +51,7 @@ export function Topbar() {
           </span>
           Live · synced just now
         </span>
+        <AskSnagButton />
         <button
           type="button"
           className="relative grid size-11 place-items-center border border-sand-300 text-ink-2 transition hover:border-forest-700 hover:bg-paper hover:text-ink"
@@ -57,13 +60,13 @@ export function Topbar() {
           <IconBell size={19} />
           <span className="absolute top-2.5 right-3 size-2 bg-risk ring-2 ring-sand-200" />
         </button>
-        <button
-          type="button"
+        <Link
+          href="/tickets/new"
           className="ml-1 flex h-11 items-center gap-2 bg-forest-700 px-5 text-sm font-semibold text-paper shadow-[inset_0_1px_0_rgb(255_255_255/0.14)] transition hover:bg-forest-800 focus-visible:shadow-[inset_0_0_0_2px_var(--color-sand-400)] focus-visible:outline-none active:translate-y-px"
         >
           <IconPlus size={18} strokeWidth={2} />
           New ticket
-        </button>
+        </Link>
       </div>
     </header>
   );

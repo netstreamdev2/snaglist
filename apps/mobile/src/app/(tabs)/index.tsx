@@ -11,6 +11,8 @@ import { drivesForWork, loadMyTrips, useTripsLive, type Trip } from "@/lib/trips
 import { Band, Card, Icon, T } from "@/components/ui";
 import { lastSeen } from "@/lib/alerts-seen";
 import { loadDirectory, loadHomeAlerts, loadSupport, loadTickets, type HomeAlert, type Person, type Request } from "@/lib/data";
+import { SnagAvatar } from "@/components/ai-mark";
+import { FollowUpsCard } from "@/components/crm";
 import { KITS, kitFor } from "@/lib/kits";
 import { useAuth } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
@@ -134,6 +136,11 @@ export default function Today() {
       {/* Top bar, Instagram-style: the logo, and the bell for alerts */}
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Logo width={118} color={color.forest700} />
+        <View style={{ flex: 1 }} />
+        {/* Snag AI: its own face, one tap away */}
+        <Pressable onPress={() => router.push("/ai")} accessibilityRole="button" accessibilityLabel="Ask Snag AI" hitSlop={8} style={({ pressed }) => [{ marginRight: 8, opacity: pressed ? 0.8 : 1 }]}>
+          <SnagAvatar size={44} />
+        </Pressable>
         <Pressable onPress={() => router.push("/alerts")} accessibilityRole="button" accessibilityLabel={unread ? `Alerts, ${unread} new` : "Alerts"} hitSlop={8} style={({ pressed }) => [{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }, pressed && { backgroundColor: color.sand100 }]}>
           <Icon name="Bell" size={22} color={color.ink} />
           {unread > 0 && (
@@ -158,6 +165,9 @@ export default function Today() {
           <TripCard trips={trips} onOpenAll={() => router.push("/trips")} />
         </View>
       )}
+
+      {/* Client follow-ups you own (CRM) */}
+      {orgId && me && <FollowUpsCard orgId={orgId} me={me} now={now} />}
 
       {/* Critical SLAs, as countdown tickets */}
       {critical.length > 0 && (

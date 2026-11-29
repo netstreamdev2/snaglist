@@ -1135,6 +1135,18 @@
   animation-delay: calc(var(--i, 0) * 70ms + 0.6s);
 }
 
+/* 404: a square search frame that widens and fades from a dropped pin, again and again. */
+@keyframes scan-out {
+  0% {
+    opacity: 0.7;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.9);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

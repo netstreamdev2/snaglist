@@ -1,8 +1,8 @@
+import { goBack } from "@/lib/nav";
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, RefreshControl, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
 import { Card, Icon, ScreenHeader, T, type IconName } from "@/components/ui";
 import { loadAlerts, type Alert } from "@/lib/data";
 import { KITS, type Kit } from "@/lib/kits";
@@ -55,7 +55,7 @@ export default function Activity() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
-      <ScreenHeader eyebrow="Admins only" title="Activity log" onBack={() => router.back()} />
+      <ScreenHeader eyebrow="Admins only" title="Activity log" onBack={() => goBack()} />
       <T v="small" style={{ paddingHorizontal: 16 }}>
         {isAdmin ? "Every change to people, roles, titles and support access, as it happens." : "Only your workspace's admins can see the activity log."}
       </T>

@@ -68,6 +68,11 @@ function Root() {
           <Stack.Screen name="settings" options={{ animation: "slide_from_right" }} />
           <Stack.Screen name="trip" options={{ animation: "slide_from_bottom" }} />
           <Stack.Screen name="trip-route" options={{ animation: "slide_from_right" }} />
+          {/* Every signed-in screen goes here, or the router can fall back to it when signed out. */}
+          <Stack.Screen name="clients" options={{ animation: "slide_from_right" }} />
+          <Stack.Screen name="client/[id]" options={{ animation: "slide_from_right" }} />
+          <Stack.Screen name="pipeline" options={{ animation: "slide_from_right" }} />
+          <Stack.Screen name="ai" options={{ animation: "slide_from_bottom", presentation: "modal" }} />
         </Stack.Protected>
       </Stack>
       <NoticeBannerHost />

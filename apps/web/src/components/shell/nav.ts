@@ -20,7 +20,7 @@ import {
   type IconProps,
 } from "@/components/icons";
 import { navCounts } from "@/lib/mock-data";
-import type { Area } from "@/lib/roles";
+import type { Area, Relevance } from "@/lib/roles";
 
 export type NavItem = {
   href: string;
@@ -30,6 +30,8 @@ export type NavItem = {
   blurb: string;
   /** Who may open it beyond Users; checked again on the server by the page itself. */
   access?: Area;
+  /** Shown only to people it pertains to (by job title; admins and management see all). */
+  pertains?: Relevance;
 };
 
 export const navGroups: { label: string; items: NavItem[] }[] = [
@@ -48,10 +50,10 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
   {
     label: "Desks",
     items: [
-      { href: "/support", label: "Support", icon: IconHeadset, blurb: "Customer calls, logged by operations and assigned to the right person. SLAs by contract." },
-      { href: "/field", label: "Field jobs", icon: IconHardHat, count: navCounts.field, blurb: "The dispatch board: jobs on a map and a calendar, routes and kilometres." },
-      { href: "/mileage", label: "Trips & mileage", icon: IconRoute, blurb: "Log trips on the map or by hand, fix your own, see who is on the road, and export the month to Excel or PDF." },
-      { href: "/dev", label: "Dev board", icon: IconTerminal, count: navCounts.dev, blurb: "Bugs linked to GitHub issues and pull requests, through to release." },
+      { href: "/support", label: "Support", pertains: "support", icon: IconHeadset, blurb: "Customer calls, logged by operations and assigned to the right person. SLAs by contract." },
+      { href: "/field", label: "Field jobs", pertains: "field", icon: IconHardHat, count: navCounts.field, blurb: "The dispatch board: jobs on a map and a calendar, routes and kilometres." },
+      { href: "/mileage", label: "Trips & mileage", pertains: "drivers", icon: IconRoute, blurb: "Log trips on the map or by hand, fix your own, see who is on the road, and export the month to Excel or PDF." },
+      { href: "/dev", label: "Dev board", pertains: "dev", icon: IconTerminal, count: navCounts.dev, blurb: "Bugs linked to GitHub issues and pull requests, through to release." },
     ],
   },
   {
@@ -59,6 +61,8 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/clients", label: "Clients", icon: IconBuilding, blurb: "Client companies, their contracts, SLA tiers and contacts." },
       { href: "/sites", label: "Sites & assets", icon: IconPin, blurb: "Every site on the map, and every phone line, router and server on it." },
+      { href: "/customers", label: "Customers", icon: IconReports, access: "management", blurb: "Recurring revenue, renewals, client health and who keeps us busy." },
+      { href: "/pipeline", label: "Pipeline", icon: IconBriefcase, access: "management", blurb: "Deals from first call to signed: lead, qualified, quote, negotiating, won or lost." },
     ],
   },
   {

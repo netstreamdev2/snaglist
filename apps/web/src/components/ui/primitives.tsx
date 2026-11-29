@@ -62,39 +62,44 @@ export function DeskBadge({ desk, size = 36 }: { desk: Desk; size?: number }) {
   );
 }
 
-/* ── Priority: three rising bars, ink not colour ───────────── */
+/* ── Priority: a little thermometer, cool to hot ──────────── */
 
-const LEVELS: Record<Level, { label: string; filled: number; tone: string }> = {
-  immediate: { label: "Immediate", filled: 3, tone: "bg-breach" },
-  urgent: { label: "Urgent", filled: 3, tone: "bg-[#c2410c]" },
-  high: { label: "High", filled: 2, tone: "bg-risk" },
-  medium: { label: "Medium", filled: 1, tone: "bg-[#1f7a4d]" },
-  low: { label: "Low", filled: 1, tone: "bg-[#2f5d8a]" },
+const LEVELS: Record<Level, { label: string; heat: number; tone: string }> = {
+  immediate: { label: "Immediate", heat: 5, tone: "#b3261e" },
+  urgent: { label: "Urgent", heat: 4, tone: "#c2410c" },
+  high: { label: "High", heat: 3, tone: "#b45309" },
+  medium: { label: "Medium", heat: 2, tone: "#1f7a4d" },
+  low: { label: "Low", heat: 1, tone: "#2f5d8a" },
 };
+// The old three-step priorities, on the same scale (P1 hottest).
+const FROM_P: Record<Priority, Level> = { 1: "urgent", 2: "high", 3: "medium" };
+
+/** A square bulb in the priority's colour and a tube filled 1/5 (Low) to 5/5 (Immediate). The same as the phone's. */
+export function Thermo({ level, size = 15, track = "var(--color-sand-400)" }: { level: Level; size?: number; track?: string }) {
+  const l = LEVELS[level];
+  const h = 9 * (l.heat / 5);
+  return (
+    <svg width={Math.round(size * 0.66)} height={size} viewBox="0 0 10 16" aria-hidden="true" className="shrink-0">
+      <rect x={3} y={0.75} width={4} height={10.5} fill="none" stroke={track} strokeWidth={1.5} />
+      <rect x={4.25} y={10.5 - h} width={1.5} height={h} fill={l.tone} />
+      <rect x={0.75} y={10} width={8.5} height={5.25} fill={l.tone} />
+    </svg>
+  );
+}
 
 export function PriorityMark({ priority, level, showLabel = true }: { priority: Priority; level?: Level; showLabel?: boolean }) {
-  if (level) {
-    const l = LEVELS[level];
-    return (
-      <span className="inline-flex items-center gap-1.5" title={`Priority ${l.label}`}>
-        <span className="flex items-end gap-[2px]" aria-hidden="true">
-          {[0, 1, 2].map((i) => (
-            <span key={i} className={cn("w-[3px]", i < l.filled ? l.tone : "bg-sand-300")} style={{ height: 5 + i * 3 }} />
-          ))}
-        </span>
-        {showLabel ? <span className="code-tag text-[10px] font-semibold text-ink-2 uppercase">{l.label}</span> : <span className="sr-only">Priority {l.label}</span>}
-      </span>
-    );
-  }
-  const filled = 4 - priority;
+  const key = level ?? FROM_P[priority] ?? "medium";
+  const l = LEVELS[key];
   return (
-    <span className="inline-flex items-center gap-1.5" title={`Priority ${priority}`}>
-      <span className="flex items-end gap-[2px]" aria-hidden="true">
-        {[0, 1, 2].map((i) => (
-          <span key={i} className={cn("w-[3px]", i < filled ? "bg-ink" : "bg-sand-300")} style={{ height: 5 + i * 3 }} />
-        ))}
-      </span>
-      {showLabel ? <span className="code-tag text-[10px] font-semibold text-ink-2">P{priority}</span> : <span className="sr-only">Priority {priority}</span>}
+    <span className="inline-flex items-center gap-1.5" title={`Priority ${l.label}`}>
+      <Thermo level={key} />
+      {showLabel ? (
+        <span className="code-tag text-[10px] font-semibold uppercase" style={{ color: l.tone }}>
+          {level ? l.label : `P${priority}`}
+        </span>
+      ) : (
+        <span className="sr-only">Priority {l.label}</span>
+      )}
     </span>
   );
 }

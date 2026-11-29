@@ -1,6 +1,7 @@
 import type { Role } from "./session";
 import { fromRow, PRIORITY, STATUS, type Desk, type Priority, type Status, type Ticket } from "./tickets";
 import { supabase } from "./supabase";
+import { linkWhere, type Where } from "./clients";
 
 /*
  * Real data for the phone app, read and written as the signed-in person.
@@ -118,7 +119,7 @@ export async function loadDirectory(orgId: string, fresh = false): Promise<Map<s
 
 /* ── Tickets ────────────────────────────────────────────────── */
 
-const TICKET_COLS = "id, number, title, details, desk, priority, category, status, client, site, assignee, created_by, created_at, updated_at, sla_due_at, sla_paused_at, closed_at, sla_met, ticket_assignees(user_id, is_lead)";
+const TICKET_COLS = "id, number, title, details, desk, priority, category, status, client, site, assignee, created_by, created_at, updated_at, sla_due_at, sla_paused_at, closed_at, sla_met, waiting_on, waiting_ref, waiting_since, sla_paused_total, resolution, closed_by, reopened_at, reopen_count, client_id, site_id, contact_id, ticket_assignees(user_id, is_lead)";
 
 export async function loadTickets(orgId: string): Promise<Ticket[]> {
   const { data } = await supabase.from("tickets").select(TICKET_COLS).eq("org_id", orgId).order("sla_due_at", { ascending: true }).limit(500);
@@ -146,15 +147,17 @@ function ticketError(err: { code?: string; message?: string }) {
   return "That didn't save. Check your connection and try again.";
 }
 
-export type NewTicket = { orgId: string; title: string; details: string; desk: Desk; priority: Priority; category: string | null; client: string; site: string; team: string[]; lead: string | null };
+export type NewTicket = { orgId: string; title: string; details: string; desk: Desk; priority: Priority; category: string | null; where: Where; team: string[]; lead: string | null };
 
 export async function createTicket(input: NewTicket): Promise<{ id: string; number: number; warning?: string } | { error: string }> {
   const title = input.title.trim().replace(/\s+/g, " ");
   if (title.length < 3 || title.length > 140) return { error: "Give it a title of 3 to 140 characters." };
-  const clean = (v: string) => (v.trim() ? v.trim().slice(0, 120) : null);
+  // Who it's for: new clients, sites and contacts are made first, then linked by id.
+  const links = await linkWhere(input.orgId, input.where);
+  if ("error" in links) return links;
   const { data, error } = await supabase
     .from("tickets")
-    .insert({ org_id: input.orgId, title, details: input.details.trim().slice(0, 4000), desk: input.desk, priority: input.priority, category: input.category, client: clean(input.client), site: clean(input.site) })
+    .insert({ org_id: input.orgId, title, details: input.details.trim().slice(0, 4000), desk: input.desk, priority: input.priority, category: input.category, ...links })
     .select("id, number")
     .single();
   if (error || !data) return { error: ticketError(error ?? {}) };
@@ -180,6 +183,26 @@ export async function updateTicket(id: string, patch: Partial<{ status: Status; 
   const { error, count } = await supabase.from("tickets").update(patch, { count: "exact" }).eq("id", id);
   if (error) return ticketError(error);
   return count ? null : "You don't have access to change this ticket.";
+}
+
+/**
+ * Move a ticket in one go (move_ticket): the status, plus what that move
+ * needs (who you're waiting on and their reference, how it was resolved,
+ * why it's being reopened) and a note for the history. The database
+ * checks who may and words its refusals for people.
+ */
+export async function moveTicket(id: string, status: Status, more: { note?: string; waitingOn?: string; waitingRef?: string; resolution?: string } = {}): Promise<string | null> {
+  const t = (v?: string) => (v && v.trim() ? v.trim() : null);
+  const { error } = await supabase.rpc("move_ticket", { _ticket: id, _status: status, _note: t(more.note), _waiting_on: t(more.waitingOn), _waiting_ref: t(more.waitingRef), _resolution: t(more.resolution) });
+  if (!error) return null;
+  return /^(Only|Say|Write|Keep|That|Ticket)/.test(error.message ?? "") ? error.message : "That didn't save. Try again.";
+}
+
+/** Post a written update to a ticket's history; the team hears about it. */
+export async function postTicketUpdate(id: string, body: string): Promise<string | null> {
+  const { error } = await supabase.rpc("add_ticket_update", { _ticket: id, _body: body.trim() });
+  if (!error) return null;
+  return /^(Only|Write)/.test(error.message ?? "") ? error.message : "That update didn't post. Try again.";
 }
 
 /* ── Home alerts: what changed on tickets that concern you ─── */
@@ -215,8 +238,14 @@ export async function loadHomeAlerts(orgId: string, me: string, isAdmin: boolean
                 if (removed.length) return `took ${removed.map(name).join(", ")} off it`;
                 return d.lead ? `made ${name(d.lead)} the lead` : "changed the team";
               })()
+            : e.kind === "update"
+              ? `posted: “${String(d.body ?? "").slice(0, 80)}”`
             : e.kind === "status"
-              ? `moved it to ${STATUS[d.to as Status] ?? d.to}${d.to === "done" ? (d.sla_met === false ? " · SLA missed" : " · SLA met") : ""}`
+              ? d.reopened
+                ? `reopened it${d.note ? `: “${String(d.note).slice(0, 60)}”` : ""}`
+                : d.to === "done"
+                  ? `closed it${d.sla_met === false ? " · SLA missed" : " · SLA met"}`
+                  : `moved it to ${STATUS[d.to as Status] ?? d.to}${d.waiting_on ? ` (${d.waiting_on})` : ""}`
               : e.kind === "priority"
                 ? `made it ${PRIORITY[d.to as Priority]?.label ?? d.to}`
                 : e.kind === "attachment"

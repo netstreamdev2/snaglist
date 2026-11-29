@@ -1,5 +1,29 @@
 // Ported from apps/web/src/components/icons.tsx (our own icon set). Regenerate rather than hand-edit.
 export const ICONS = {
+ "Briefcase": [
+  {
+   "tag": "path",
+   "accent": true,
+   "d": "M3.5 7.5h17v12h-17z"
+  },
+  {
+   "tag": "path",
+   "accent": false,
+   "d": "M3.5 7.5h17v12h-17zM9 7.5V4.5h6v3M3.5 12.5h17M11 12.5v2h2v-2"
+  }
+ ],
+ "Phone": [
+  {
+   "tag": "path",
+   "accent": true,
+   "d": "M4.5 3.5h4.3l1.6 4.2-2.2 1.6a11 11 0 0 0 6.5 6.5l1.6-2.2 4.2 1.6v4.3H18A13.5 13.5 0 0 1 4.5 6Z"
+  },
+  {
+   "tag": "path",
+   "accent": false,
+   "d": "M4.5 3.5h4.3l1.6 4.2-2.2 1.6a11 11 0 0 0 6.5 6.5l1.6-2.2 4.2 1.6v4.3H18A13.5 13.5 0 0 1 4.5 6Z"
+  }
+ ],
  "Navigate": [
   {
    "tag": "path",

@@ -1,3 +1,4 @@
+import { goBack } from "@/lib/nav";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from "expo-audio";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "@/lib/haptics";
@@ -536,7 +537,7 @@ export default function ConversationScreen() {
     <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top }}>
       {/* Header */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: color.sand200, borderBottomWidth: 1, borderBottomColor: color.sand300 }}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} style={({ pressed }) => [{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }, pressed && { backgroundColor: color.sand100 }]}>
+        <Pressable onPress={() => goBack()} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} style={({ pressed }) => [{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }, pressed && { backgroundColor: color.sand100 }]}>
           <View style={{ transform: [{ rotate: "180deg" }] }}>
             <Icon name="ArrowRight" size={18} color={color.ink} />
           </View>

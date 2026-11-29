@@ -66,6 +66,24 @@ export type Ticket = {
   dueAtMs?: number;
   pausedAtMs?: number;
   number?: number;
+  /** Waiting on the client or a third party: who, their reference, since when. */
+  waiting?: { kind: "client" | "third_party"; on?: string; ref?: string; sinceMs: number };
+  /** Every pause so far (third parties, time spent closed), in minutes. */
+  pausedTotalMin?: number;
+  resolution?: string;
+  closedBy?: string;
+  closedAtMs?: number;
+  createdAtMs?: number;
+  reopenCount?: number;
+  reopenedAtMs?: number;
+  /** The client record, site and the contact who called (real tickets). */
+  clientId?: string;
+  siteId?: string;
+  contactId?: string;
+  contactInfo?: { name: string; role?: string; phone?: string; email?: string };
+  siteInfo?: { address?: string; access?: string };
+  assetId?: string;
+  assetInfo?: { name: string; makeModel?: string; serial?: string; health: "ok" | "watch" | "fault" };
 };
 
 export const tenant = {

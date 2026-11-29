@@ -1,3 +1,4 @@
+import { goBack } from "@/lib/nav";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
@@ -64,7 +65,7 @@ export default function Alerts() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
-      <ScreenHeader eyebrow={isAdmin ? "Your desk" : "Your tickets"} title="Alerts" onBack={() => router.back()} />
+      <ScreenHeader eyebrow={isAdmin ? "Your desk" : "Your tickets"} title="Alerts" onBack={() => goBack()} />
       <FlatList
         data={alerts ?? []}
         keyExtractor={(a) => a.id}

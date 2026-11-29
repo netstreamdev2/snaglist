@@ -97,6 +97,7 @@ export default function Me() {
           <T v="label">{isAdmin ? "Workspace · admin" : "Workspace"}</T>
           {drivesForWork(viewer) && <Row icon="Navigate" kit={KITS[4]!} label="My trips" sub="Kilometres by odometer: start, arrive, scan" href="/trips" />}
           <Row icon="People" kit={KITS[0]!} label="People" sub="Everyone, and Management & Admins" href="/people" />
+          <Row icon="Building" kit={KITS[2]!} label="Clients" sub="Who we look after, who to call, their sites" href="/clients" />
           {isAdmin && (
             <>
               <Row
@@ -108,6 +109,7 @@ export default function Me() {
                 badge={support === "live" ? { text: "Open", kit: KITS[2] } : support === "asking" ? { text: "Asking", kit: KITS[5] } : undefined}
               />
               <Row icon="Eye" kit={KITS[6]!} label="Activity log" sub="Every change to people, roles and access" href="/activity" />
+              <Row icon="Briefcase" kit={KITS[1]!} label="Pipeline" sub="Deals from first call to signed" href="/pipeline" />
             </>
           )}
         </Animated.View>

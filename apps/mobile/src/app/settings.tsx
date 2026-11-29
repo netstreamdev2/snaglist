@@ -1,3 +1,4 @@
+import { goBack } from "@/lib/nav";
 import Constants from "expo-constants";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
@@ -193,7 +194,7 @@ export default function SettingsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
-      <ScreenHeader eyebrow="Me" title="Settings" onBack={() => router.back()} />
+      <ScreenHeader eyebrow="Me" title="Settings" onBack={() => goBack()} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: insets.bottom + 40 }}>
           {/* Profile */}
@@ -328,8 +329,8 @@ export default function SettingsScreen() {
             </Line>
           </Group>
 
-          {/* Workspace */}
-          {orgId && (
+          {/* Workspace: only for the people who run it (admins); everyone else doesn't see it */}
+          {orgId && isAdmin && (
             <Group title={viewer.workspace?.name ?? "Workspace"} icon="Building" hint={isAdmin ? "You're an admin: you can change these." : "Your admins change these; they're here for reference."} locked={locked} delay={160}>
               <Line label="Workspace name">
                 <View style={{ flexDirection: "row", gap: 8 }}>

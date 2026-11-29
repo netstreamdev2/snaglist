@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { goBack } from "@/lib/nav";
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -23,7 +23,7 @@ export default function NotificationsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
-      <ScreenHeader eyebrow="Me" title="Notifications" onBack={() => router.back()} />
+      <ScreenHeader eyebrow="Me" title="Notifications" onBack={() => goBack()} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 32 }}>
         <Animated.View entering={FadeInDown.duration(320)}>
           <Card style={{ padding: 16, gap: 12 }}>

@@ -139,6 +139,7 @@ export function SiteMap({
   padding = { top: 72, right: 72, bottom: 72, left: 72 },
   className,
   label = "Map of sites",
+  onPick,
 }: {
   points: MapPoint[];
   selectedId?: string | null;
@@ -149,6 +150,8 @@ export function SiteMap({
   padding?: { top: number; right: number; bottom: number; left: number };
   className?: string;
   label?: string;
+  /** When set, clicking the map drops (or moves) a pin there. */
+  onPick?: (at: { lat: number; lng: number }) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
@@ -157,6 +160,7 @@ export function SiteMap({
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
 
   const select = useEffectEvent((id: string | null) => onSelect?.(id));
+  const pick = useEffectEvent((at: { lat: number; lng: number }) => (onPick ? (onPick(at), true) : false));
   const firstBounds = useEffectEvent(() => boundsOf(focusIds?.length ? points.filter((p) => focusIds.includes(p.id)) : points));
   const framePadding = useEffectEvent(() => padding);
 
@@ -192,7 +196,9 @@ export function SiteMap({
 
           setStatus("ready");
         });
-        instance.on("click", () => select(null));
+        instance.on("click", (e) => {
+          if (!pick({ lat: e.lngLat.lat, lng: e.lngLat.lng })) select(null);
+        });
         instance.on("error", () => {
           if (instance && !instance.isStyleLoaded()) setStatus((s) => (s === "loading" ? "failed" : s));
         });
@@ -279,7 +285,7 @@ export function SiteMap({
 
   return (
     <div className={cn("snag-map relative isolate overflow-hidden bg-[#f6f1e7]", className)} role="region" aria-label={label}>
-      <div ref={box} className={cn("absolute inset-0 transition-opacity duration-700", status === "ready" ? "opacity-100" : "opacity-0")} />
+      <div ref={box} className={cn("absolute inset-0 transition-opacity duration-700", status === "ready" ? "opacity-100" : "opacity-0", onPick && "[&_canvas]:cursor-crosshair")} />
 
       {status === "loading" && (
         <div aria-hidden="true" className="absolute inset-0 grid place-items-center bg-[linear-gradient(var(--color-sand-300)_1px,transparent_1px),linear-gradient(90deg,var(--color-sand-300)_1px,transparent_1px)] bg-[size:48px_48px]">

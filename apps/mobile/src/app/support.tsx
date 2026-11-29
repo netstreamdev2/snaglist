@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { goBack } from "@/lib/nav";
 import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -37,7 +37,7 @@ export default function Support() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
-      <ScreenHeader eyebrow="Admins only" title="Support access" onBack={() => router.back()} />
+      <ScreenHeader eyebrow="Admins only" title="Support access" onBack={() => goBack()} />
       <ScrollView
         contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
         refreshControl={

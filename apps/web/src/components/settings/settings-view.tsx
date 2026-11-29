@@ -591,6 +591,8 @@ export function SettingsView({ data }: { data: SettingsData }) {
     { id: "channels", label: "Chat channels" },
     { id: "mileage", label: "Mileage claims" },
   ];
+  // Workspace settings are for the people who run it: admins (and Snaglist support, read only). Everyone else doesn't see them.
+  const showWork = data.isAdmin || data.support;
   const [here, setHere] = useState("profile");
   useEffect(() => {
     const els = [...personal, ...work].map((s) => document.getElementById(s.id)).filter((x): x is HTMLElement => Boolean(x));
@@ -618,7 +620,7 @@ export function SettingsView({ data }: { data: SettingsData }) {
         <h1 className="font-display mt-2 text-[44px] leading-none tracking-[-0.02em] text-ink">
           Settings<em className="text-forest-700">.</em>
         </h1>
-        <p className="mt-3 max-w-2xl text-[14.5px] text-ink-2">{data.support ? "You're viewing this workspace as Snaglist support: everything here is read only." : data.isAdmin ? "Your own settings, and the workspace's: you're an admin, so you can change both." : "Your own settings. Workspace settings are shown for reference; your admins change them."}</p>
+        <p className="mt-3 max-w-2xl text-[14.5px] text-ink-2">{data.support ? "You're viewing this workspace as Snaglist support: everything here is read only." : data.isAdmin ? "Your own settings, and the workspace's: you're an admin, so you can change both." : "Your own settings. Your workspace's admins look after the workspace's."}</p>
       </header>
       <div className="grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
         <nav aria-label="Settings sections" className="lg:sticky lg:top-24 lg:self-start">
@@ -628,8 +630,12 @@ export function SettingsView({ data }: { data: SettingsData }) {
               {nav(personal)}
             </>
           )}
-          <p className="print-label mt-6 mb-2 text-ink-3">Workspace</p>
-          {nav(work)}
+          {showWork && (
+            <>
+              <p className="print-label mt-6 mb-2 text-ink-3">Workspace</p>
+              {nav(work)}
+            </>
+          )}
         </nav>
         <div className="grid gap-6">
           {!data.support && (
@@ -640,7 +646,7 @@ export function SettingsView({ data }: { data: SettingsData }) {
               <Security me={data.me} support={data.support} />
             </>
           )}
-          <Workspace ws={data.workspace} can={data.isAdmin} support={data.support} />
+          {showWork && <Workspace ws={data.workspace} can={data.isAdmin} support={data.support} />}
         </div>
       </div>
     </div>

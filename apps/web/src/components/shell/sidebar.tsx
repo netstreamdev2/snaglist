@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { cn } from "@/lib/cn";
 import { tenant } from "@/lib/mock-data";
-import { PLATFORM_LABEL, canOpen, roleLabels } from "@/lib/roles";
+import { PLATFORM_LABEL, canOpen, pertains, roleLabels } from "@/lib/roles";
 import type { Viewer } from "@/lib/viewer";
 import { Logo } from "@/components/brand/logo";
 import { IconChevronsUpDown, IconLogout } from "@/components/icons";
@@ -27,7 +27,7 @@ export function SidebarContent({ viewer, onNavigate }: { viewer: Viewer; onNavig
     .map((g) => ({
       ...g,
       // Support sees chat only if the grant includes it.
-      items: g.items.filter((item) => (!item.access || canOpen(item.access, viewer)) && !(item.href === "/chat" && viewer.support && !viewer.support.includeChat)),
+      items: g.items.filter((item) => (!item.access || canOpen(item.access, viewer)) && (!item.pertains || pertains(item.pertains, viewer)) && !(item.href === "/chat" && viewer.support && !viewer.support.includeChat)),
     }))
     .filter((g) => g.items.length > 0);
 

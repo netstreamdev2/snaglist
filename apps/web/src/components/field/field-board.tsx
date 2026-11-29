@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { IconArrowRight, IconHardHat, IconNavigate, IconPin, IconTimer } from "@/components/icons";
 import { useLive, usePeople } from "@/components/live/live-data";
 import { Avatar } from "@/components/ui/avatar";
 import { PriorityMark, SlaChip } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
-import { createClient } from "@/lib/supabase/client";
+import { moveTicket } from "@/app/actions/tickets";
 import type { Ticket, TicketStatus } from "@/lib/mock-data";
 
 /* ─────────────────────────────────────────────────────────────
@@ -51,19 +52,27 @@ function JobRow({ t, me, isAdmin, readOnly, index }: { t: Ticket; me: string; is
   const [moving, setMoving] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const team = t.team?.length ? t.team : t.assignee ? [t.assignee] : [];
-  const can = !readOnly && (isAdmin || team.includes(me)) && t.status !== "done";
+  const router = useRouter();
+  const [closing, setClosing] = useState(false);
+  const [resolution, setResolution] = useState("");
+  const can = !readOnly && (isAdmin || team.includes(me) || t.loggedBy === me) && t.status !== "done";
   const at = nodeOf(t.status);
   const waiting = t.status === "waiting" || t.status === "third_party";
   const next = at < 3 ? TRACK[at + 1] : null;
   const stage = STAGES.find((s) => s.key === stageOf(t.status))!;
   const risk = t.status !== "done" && t.slaMinutesLeft !== undefined && t.slaTotal ? t.slaMinutesLeft < 0 || t.slaMinutesLeft / t.slaTotal < 0.25 : false;
 
+  // Signing off needs a resolution, so "done" opens a short form first.
   const move = async (to: string) => {
+    if (to === "done" && !closing) return setClosing(true);
     setMoving(to);
     setErr(null);
-    const { data, error } = await createClient().from("tickets").update({ status: to }).eq("id", t.id).select("id");
+    const r = await moveTicket({ ticket: t.id, status: to, resolution });
     setMoving(null);
-    if (error || !data?.length) setErr("Only the people on this job, or an admin, can move it.");
+    if (!r.ok) return setErr(r.error);
+    setClosing(false);
+    setResolution("");
+    router.refresh();
   };
 
   return (
@@ -148,6 +157,22 @@ function JobRow({ t, me, isAdmin, readOnly, index }: { t: Ticket; me: string; is
           </div>
         </div>
       </div>
+      {closing && (
+        <div className="panel-in flex flex-col gap-2 border-t border-sand-200 bg-sand-50 px-5 py-3 sm:flex-row sm:items-start">
+          <label className="min-w-0 flex-1">
+            <span className="print-label text-ink-2">How was it resolved?</span>
+            <textarea autoFocus rows={2} value={resolution} onChange={(e) => setResolution(e.target.value)} maxLength={2000} placeholder="Replaced the faulty PoE switch; client signed off on site." className="mt-1 w-full resize-none border border-sand-300 bg-paper px-3 py-2 text-[13.5px] outline-none focus:border-forest-700" />
+          </label>
+          <div className="flex gap-2 sm:pt-5">
+            <button type="button" disabled={Boolean(moving) || !resolution.trim()} onClick={() => void move("done")} className="h-9 bg-forest-700 px-3.5 text-[13px] font-semibold whitespace-nowrap text-paper hover:bg-forest-800 disabled:opacity-50">
+              {moving === "done" ? "Signing off…" : "Sign off"}
+            </button>
+            <button type="button" onClick={() => setClosing(false)} className="h-9 border border-sand-300 px-3 text-[13px] text-ink-2 hover:border-forest-700">
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       {err && <p className="border-t border-sand-200 px-5 py-2 text-[12.5px] text-breach">{err}</p>}
     </article>
   );

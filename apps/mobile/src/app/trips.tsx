@@ -1,3 +1,4 @@
+import { goBack } from "@/lib/nav";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, Text, View } from "react-native";
@@ -62,7 +63,7 @@ export default function Trips() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
-      <ScreenHeader eyebrow="Kilometres" title="My trips" onBack={() => router.back()} />
+      <ScreenHeader eyebrow="Kilometres" title="My trips" onBack={() => goBack()} />
       <SectionList
         sections={sections}
         keyExtractor={(t) => t.id}

@@ -15,6 +15,8 @@ export type Viewer = {
   /** Role in their workspace. Platform super admins without a workspace count as admin there. */
   role: Role;
   title: string | null;
+  /** Their job title is marked as management (Administration → Job titles). A label, never access. */
+  management: boolean;
   /** Runs the Snaglist platform: sees every workspace. Granted only in the database. */
   isPlatformAdmin: boolean;
   workspace: { id: string; name: string; slug: string; plan: string } | null;
@@ -114,6 +116,13 @@ export const getViewer = cache(async (): Promise<Viewer> => {
     }
   }
 
+  // Whether their title is a management one (it widens what's shown, never what's allowed).
+  let management = false;
+  if (title && workspace && !support) {
+    const { data: jt } = await supabase.from("job_titles").select("is_management").eq("org_id", workspace.id).eq("name", title).maybeSingle<{ is_management: boolean }>();
+    management = Boolean(jt?.is_management);
+  }
+
   return {
     id,
     email,
@@ -121,6 +130,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
     initials: initialsOf(name),
     role,
     title,
+    management,
     isPlatformAdmin: Boolean(platform),
     workspace,
     support,

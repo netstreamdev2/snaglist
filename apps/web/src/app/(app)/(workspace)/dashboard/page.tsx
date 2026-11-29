@@ -12,12 +12,20 @@ import { DeskSplit, KmBars } from "@/components/dashboard/side-charts";
 import { SlaCountdown } from "@/components/dashboard/sla-countdown";
 import { StatTiles } from "@/components/dashboard/stat-tiles";
 import { DeniedNotice } from "@/components/shell/denied-notice";
+import { MyFollowUps } from "@/components/clients/client-phase2";
 
 export const metadata: Metadata = {
   title: "Overview",
 };
 
 /** Reads the session, so it streams in behind its own boundary. */
+/** Client follow-ups you own (CRM), once the session is known. */
+async function ViewerFollowUps() {
+  const viewer = await getViewer();
+  if (!viewer.workspace || viewer.support) return null;
+  return <MyFollowUps orgId={viewer.workspace.id} />;
+}
+
 async function ViewerGreeting() {
   const viewer = await getViewer();
   return <Greeting name={viewer.name.split(" ")[0] ?? viewer.name} />;
@@ -59,6 +67,10 @@ export default function DashboardPage() {
           </div>
         </aside>
       </header>
+
+      <Suspense fallback={null}>
+        <ViewerFollowUps />
+      </Suspense>
 
       {/* 1. The SLA closest to breaking, counting down live */}
       <SlaCountdown index={1} />

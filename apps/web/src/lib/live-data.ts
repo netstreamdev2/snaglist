@@ -43,8 +43,32 @@ type Row = {
   sla_paused_at: string | null;
   closed_at: string | null;
   sla_met: boolean | null;
+  waiting_on: string | null;
+  waiting_ref: string | null;
+  waiting_since: string | null;
+  sla_paused_total: string | null;
+  resolution: string | null;
+  closed_by: string | null;
+  reopened_at: string | null;
+  reopen_count: number | null;
+  client_id: string | null;
+  site_id: string | null;
+  contact_id: string | null;
+  contact: { name: string; role: string | null; phone: string | null; email: string | null } | null;
+  site_rec: { address: string | null; suburb: string | null; access_notes: string } | null;
+  asset_id: string | null;
+  asset_rec: { name: string; make_model: string | null; serial: string | null; health: "ok" | "watch" | "fault" } | null;
   ticket_assignees: { user_id: string; is_lead: boolean }[] | null;
 };
+
+/** A Postgres interval as PostgREST prints it ("2 days 01:02:03.4", "00:41:10"), in minutes. */
+export function intervalMinutes(v: string | null | undefined) {
+  if (!v) return 0;
+  const days = Number(/(-?d+) days?/.exec(v)?.[1] ?? 0);
+  const t = /(-?)(d+):(d+):(d+(?:.d+)?)/.exec(v);
+  const clock = t ? (Number(t[2]) * 60 + Number(t[3]) + Number(t[4]) / 60) * (t[1] ? -1 : 1) : 0;
+  return days * 1440 + clock;
+}
 
 export type LiveData = { tickets: Ticket[]; people: Record<string, Person>; now: string; nowMs: number };
 
@@ -53,7 +77,7 @@ export async function loadLiveData(orgId: string, me: string): Promise<LiveData>
   const [t, m] = await Promise.all([
     supabase
       .from("tickets")
-      .select("id, number, title, details, desk, priority, category, status, client, site, assignee, created_by, created_at, sla_due_at, sla_paused_at, closed_at, sla_met, ticket_assignees(user_id, is_lead)")
+      .select("id, number, title, details, desk, priority, category, status, client, site, assignee, created_by, created_at, sla_due_at, sla_paused_at, closed_at, sla_met, waiting_on, waiting_ref, waiting_since, sla_paused_total, resolution, closed_by, reopened_at, reopen_count, client_id, site_id, contact_id, contact:client_contacts(name, role, phone, email), site_rec:client_sites(address, suburb, access_notes), asset_id, asset_rec:site_assets(name, make_model, serial, health), ticket_assignees(user_id, is_lead)")
       .eq("org_id", orgId)
       .order("sla_due_at")
       .limit(1000),
@@ -69,7 +93,7 @@ export async function loadLiveData(orgId: string, me: string): Promise<LiveData>
   }
 
   const nowMs = Date.now();
-  const tickets: Ticket[] = ((t.data ?? []) as Row[]).map((r) => {
+  const tickets: Ticket[] = ((t.data ?? []) as unknown as Row[]).map((r) => {
     const created = new Date(r.created_at).getTime();
     const due = new Date(r.sla_due_at).getTime();
     const paused = r.sla_paused_at ? new Date(r.sla_paused_at).getTime() : undefined;
@@ -77,6 +101,8 @@ export async function loadLiveData(orgId: string, me: string): Promise<LiveData>
     const team = (r.ticket_assignees ?? []).slice().sort((a, b) => Number(b.is_lead) - Number(a.is_lead)).map((a) => a.user_id);
     const lead = team[0] ?? r.assignee ?? "";
     const status = STATUS[r.status] ?? "new";
+    const pausedTotal = intervalMinutes(r.sla_paused_total);
+    const waitingSince = r.waiting_since ? new Date(r.waiting_since).getTime() : undefined;
     return {
       id: r.id,
       code: `SNG-${r.number}`,
@@ -92,7 +118,7 @@ export async function loadLiveData(orgId: string, me: string): Promise<LiveData>
       assignee: lead,
       team,
       slaMinutesLeft: closed ? undefined : Math.round(((paused ?? nowMs) - due) / -60000),
-      slaTotal: Math.max(1, Math.round((due - created) / 60000)),
+      slaTotal: Math.max(1, Math.round((due - created) / 60000 - pausedTotal)),
       dueAtMs: due,
       pausedAtMs: paused,
       openedAgo: ago(created, nowMs),
@@ -102,7 +128,24 @@ export async function loadLiveData(orgId: string, me: string): Promise<LiveData>
       loggedBy: r.created_by ?? "",
       description: r.details || "No details yet.",
       slaResult: closed && r.sla_met !== null ? { met: r.sla_met, marginMin: Math.abs(Math.round((due - closed) / 60000)) } : undefined,
-      thirdParty: status === "third_party" && paused ? { name: "Third party", ref: "—", since: localTime(paused) } : undefined,
+      thirdParty: status === "third_party" && (waitingSince ?? paused) ? { name: r.waiting_on ?? "a third party", ref: r.waiting_ref ?? "—", since: localTime(waitingSince ?? paused!) } : undefined,
+      waiting: (status === "third_party" || status === "waiting") && waitingSince ? { kind: status === "waiting" ? "client" : "third_party", on: r.waiting_on ?? undefined, ref: r.waiting_ref ?? undefined, sinceMs: waitingSince } : undefined,
+      pausedTotalMin: Math.round(pausedTotal),
+      resolution: r.resolution ?? undefined,
+      closedBy: r.closed_by ?? undefined,
+      closedAtMs: closed,
+      createdAtMs: created,
+      reopenCount: r.reopen_count ?? 0,
+      reopenedAtMs: r.reopened_at ? new Date(r.reopened_at).getTime() : undefined,
+      clientId: r.client_id ?? undefined,
+      siteId: r.site_id ?? undefined,
+      contactId: r.contact_id ?? undefined,
+      contactInfo: r.contact ? { name: r.contact.name, role: r.contact.role ?? undefined, phone: r.contact.phone ?? undefined, email: r.contact.email ?? undefined } : undefined,
+      contact: r.contact ? r.contact.name : undefined,
+      assetId: r.asset_id ?? undefined,
+      assetInfo: r.asset_rec ? { name: r.asset_rec.name, makeModel: r.asset_rec.make_model ?? undefined, serial: r.asset_rec.serial ?? undefined, health: r.asset_rec.health } : undefined,
+      asset: r.asset_rec?.name,
+      siteInfo: r.site_rec ? { address: [r.site_rec.address, r.site_rec.suburb].filter(Boolean).join(", ") || undefined, access: r.site_rec.access_notes || undefined } : undefined,
     };
   });
   return { tickets, people, now: localTime(nowMs), nowMs };

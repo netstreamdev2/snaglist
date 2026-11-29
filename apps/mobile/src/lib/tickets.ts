@@ -36,7 +36,32 @@ export type Ticket = {
   slaPausedAt: string | null;
   closedAt: string | null;
   slaMet: boolean | null;
+  /** Waiting on the client or a third party: who, their reference, since when. */
+  waitingOn: string | null;
+  waitingRef: string | null;
+  waitingSince: string | null;
+  /** Every pause so far (third parties, time spent closed), in minutes. */
+  pausedTotalMin: number;
+  resolution: string | null;
+  closedBy: string | null;
+  reopenedAt: string | null;
+  reopenCount: number;
+  clientId: string | null;
+  siteId: string | null;
+  contactId: string | null;
 };
+
+/** A Postgres interval as PostgREST prints it ("2 days 01:02:03.4", "00:41:10"), in minutes. */
+export function intervalMinutes(v: unknown) {
+  if (typeof v !== "string" || !v) return 0;
+  const days = Number(/(-?d+) days?/.exec(v)?.[1] ?? 0);
+  const t = /(-?)(d+):(d+):(d+(?:.d+)?)/.exec(v);
+  const clock = t ? (Number(t[2]) * 60 + Number(t[3]) + Number(t[4]) / 60) * (t[1] ? -1 : 1) : 0;
+  return days * 1440 + clock;
+}
+
+/** May this person move the ticket? Whoever logged it, anyone on it, or an admin. */
+export const canMoveTicket = (t: Ticket, me: string | undefined, isAdmin: boolean) => isAdmin || isOn(t, me) || (Boolean(me) && t.createdBy === me);
 
 export const code = (n: number) => `SNG-${n}`;
 
@@ -93,8 +118,8 @@ export type SlaState = "ok" | "risk" | "breached" | "paused" | "met" | "missed";
 
 /** Where the SLA clock stands right now. */
 export function sla(t: Ticket, now: number): { state: SlaState; msLeft: number; fraction: number } {
-  // The full SLA window, as the database set it (logged → due).
-  const total = Math.max(60e3, new Date(t.slaDueAt).getTime() - new Date(t.createdAt).getTime());
+  // The SLA window for its priority: logged → due, less every pause.
+  const total = Math.max(60e3, new Date(t.slaDueAt).getTime() - new Date(t.createdAt).getTime() - t.pausedTotalMin * 60000);
   const due = new Date(t.slaDueAt).getTime();
   if (t.status === "done") return { state: t.slaMet === false ? "missed" : "met", msLeft: 0, fraction: 0 };
   const at = t.slaPausedAt ? new Date(t.slaPausedAt).getTime() : now;
@@ -146,5 +171,16 @@ export function fromRow(r: Record<string, unknown>): Ticket {
     slaPausedAt: (r.sla_paused_at as string | null) ?? null,
     closedAt: (r.closed_at as string | null) ?? null,
     slaMet: (r.sla_met as boolean | null) ?? null,
+    waitingOn: (r.waiting_on as string | null) ?? null,
+    waitingRef: (r.waiting_ref as string | null) ?? null,
+    waitingSince: (r.waiting_since as string | null) ?? null,
+    pausedTotalMin: intervalMinutes(r.sla_paused_total),
+    resolution: (r.resolution as string | null) ?? null,
+    closedBy: (r.closed_by as string | null) ?? null,
+    reopenedAt: (r.reopened_at as string | null) ?? null,
+    reopenCount: (r.reopen_count as number | null) ?? 0,
+    clientId: (r.client_id as string | null) ?? null,
+    siteId: (r.site_id as string | null) ?? null,
+    contactId: (r.contact_id as string | null) ?? null,
   };
 }

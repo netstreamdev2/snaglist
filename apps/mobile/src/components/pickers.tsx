@@ -4,6 +4,7 @@ import { Pressable, Text, View, type LayoutChangeEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   Easing,
+  interpolateColor,
   FadeInDown,
   FadeOutUp,
   runOnJS,
@@ -22,47 +23,43 @@ import { Icon, type IconName } from "./ui";
 
 const clockTime = new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Johannesburg" });
 
-/* ── Priority: a heat meter ─────────────────────────────────── */
+/* ── Priority: a thermometer ────────────────────────────────── */
 
-const RISING: Priority[] = [...PRIORITIES].reverse(); // low → immediate, left → right
+const RISING: Priority[] = [...PRIORITIES].reverse(); // low → immediate, cool → hot
+const TONES = RISING.map((p) => PRIORITY[p].tone);
+const BULB = 40;
 
-function MeterBar({ p, index, lit, height }: { p: Priority; index: number; lit: boolean; height: number }) {
-  const fill = useSharedValue(lit ? 1 : 0);
-  useEffect(() => {
-    fill.set(withTiming(lit ? 1 : 0, { duration: 260, easing: Easing.out(Easing.cubic) }));
-  }, [lit, fill]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scaleY: fill.get() }] }));
-  const h = height * (0.36 + index * 0.16);
-  return (
-    <View style={{ flex: 1, height, justifyContent: "flex-end" }}>
-      <View style={{ height: h, borderWidth: 1, borderColor: lit ? PRIORITY[p].tone : color.sand300, backgroundColor: color.sand50, overflow: "hidden" }}>
-        <Animated.View style={[{ position: "absolute", left: 0, right: 0, bottom: 0, height: h, backgroundColor: PRIORITY[p].tone, transformOrigin: "bottom" }, style]} />
-      </View>
-    </View>
-  );
-}
-
-/** A small dot that pulses for Immediate (still with reduced motion). */
-function Pulse({ tone }: { tone: string }) {
+/** The bulb glows for Immediate (still with reduced motion). */
+function Glow({ tone, on }: { tone: string; on: boolean }) {
   const reduced = useReducedMotion();
-  const o = useSharedValue(1);
+  const o = useSharedValue(0);
   useEffect(() => {
-    if (reduced) return;
-    o.set(withRepeat(withSequence(withTiming(0.25, { duration: 520 }), withTiming(1, { duration: 520 })), -1));
-  }, [o, reduced]);
+    if (!on || reduced) {
+      o.set(0);
+      return;
+    }
+    o.set(withRepeat(withSequence(withTiming(0.55, { duration: 620 }), withTiming(0, { duration: 620 })), -1));
+  }, [o, on, reduced]);
   const style = useAnimatedStyle(() => ({ opacity: o.get() }));
-  return <Animated.View style={[{ width: 9, height: 9, backgroundColor: tone }, style]} />;
+  return <Animated.View pointerEvents="none" style={[{ position: "absolute", left: -5, top: -5, right: -5, bottom: -5, borderWidth: 3, borderColor: tone }, style]} />;
 }
 
 /**
- * Priority as a heat meter: five bars rising from Low to Immediate. Tap a
- * bar or drag across them; the bars fill up to your pick, with a haptic
- * tick per step, and the readout below shows the SLA and when it's due.
+ * Priority as a thermometer: a square bulb and a tube with a stop for each
+ * priority, cool (Low) to hot (Immediate). Tap or drag along the tube; the
+ * mercury slides to your pick and warms from blue to red, with a haptic
+ * tick per step. The readout below shows the SLA and when it's due.
  */
 export function PriorityMeter({ value, onChange, minutes, start }: { value: Priority; onChange: (p: Priority) => void; minutes: (p: Priority) => number; start?: number }) {
   const [width, setWidth] = useState(0);
   const [from] = useState(() => start ?? Date.now());
   const picked = RISING.indexOf(value);
+  const level = useSharedValue(picked);
+  const reduced = useReducedMotion();
+
+  useEffect(() => {
+    level.set(reduced ? picked : withTiming(picked, { duration: 320, easing: Easing.out(Easing.cubic) }));
+  }, [picked, level, reduced]);
 
   const pick = (i: number) => {
     const p = RISING[Math.max(0, Math.min(RISING.length - 1, i))]!;
@@ -79,22 +76,54 @@ export function PriorityMeter({ value, onChange, minutes, start }: { value: Prio
       if (width > 0) runOnJS(pick)(Math.floor((e.x / width) * RISING.length));
     });
 
+  // The mercury reaches the middle of the chosen stop, and warms as it rises.
+  const mercury = useAnimatedStyle(() => ({
+    width: width ? ((level.get() + 0.5) / RISING.length) * (width - 6) : 0,
+    backgroundColor: interpolateColor(level.get(), [0, 1, 2, 3, 4], TONES),
+  }));
+  const bulb = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(level.get(), [0, 1, 2, 3, 4], TONES) }));
+
   const tone = PRIORITY[value].tone;
   const due = new Date(from + minutes(value) * 60000);
   return (
     <View style={{ gap: 10 }}>
-      <GestureDetector gesture={pan}>
-        <View onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: "row", gap: 6, paddingTop: 4 }} accessibilityRole="adjustable" accessibilityLabel={`Priority ${PRIORITY[value].label}`}>
-          {RISING.map((p, i) => (
-            <MeterBar key={p} p={p} index={i} lit={i <= picked} height={64} />
-          ))}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 0, paddingTop: 6, paddingLeft: 5 }}>
+        {/* The bulb */}
+        <View style={{ width: BULB, height: BULB, borderWidth: 2, borderColor: color.sand400, backgroundColor: color.paper, padding: 3 }}>
+          <Animated.View style={[{ flex: 1 }, bulb]} />
+          <Glow tone={tone} on={value === "immediate"} />
         </View>
-      </GestureDetector>
-      <View style={{ flexDirection: "row" }}>
+        {/* The tube: drag or tap along it */}
+        <GestureDetector gesture={pan}>
+          <View
+            onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
+            accessibilityRole="adjustable"
+            accessibilityLabel={`Priority ${PRIORITY[value].label}`}
+            accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+            onAccessibilityAction={(e) => pick(picked + (e.nativeEvent.actionName === "increment" ? 1 : -1))}
+            style={{ flex: 1, height: 44, justifyContent: "center" }}
+          >
+            <View style={{ height: 20, marginLeft: -2, borderWidth: 2, borderLeftWidth: 0, borderColor: color.sand400, backgroundColor: color.sand50, padding: 2, justifyContent: "center" }}>
+              <Animated.View style={[{ height: "100%" }, mercury]} />
+            </View>
+            {/* A tick for each stop */}
+            <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, flexDirection: "row" }}>
+              {RISING.map((p, i) => (
+                <View key={p} style={{ flex: 1, alignItems: "center" }}>
+                  <View style={{ width: 2, height: 9, backgroundColor: i <= picked ? PRIORITY[p].tone : color.sand400 }} />
+                </View>
+              ))}
+            </View>
+          </View>
+        </GestureDetector>
+      </View>
+      <View style={{ flexDirection: "row", paddingLeft: BULB + 5 }}>
         {RISING.map((p) => (
-          <Text key={p} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flex: 1, textAlign: "center", fontFamily: p === value ? font.monoMedium : font.mono, fontSize: 9, letterSpacing: 0.5, textTransform: "uppercase", color: p === value ? PRIORITY[p].tone : color.ink3 }}>
-            {PRIORITY[p].label}
-          </Text>
+          <Pressable key={p} onPress={() => pick(RISING.indexOf(p))} hitSlop={6} style={{ flex: 1 }} accessibilityRole="radio" accessibilityState={{ selected: p === value }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ textAlign: "center", fontFamily: p === value ? font.monoMedium : font.mono, fontSize: 9, letterSpacing: 0.5, textTransform: "uppercase", color: p === value ? PRIORITY[p].tone : color.ink3 }}>
+              {PRIORITY[p].label}
+            </Text>
+          </Pressable>
         ))}
       </View>
       {/* The readout: label, SLA and the due time, replaced with a slide on every change */}
@@ -106,7 +135,6 @@ export function PriorityMeter({ value, onChange, minutes, start }: { value: Prio
               <Text numberOfLines={1} style={{ fontFamily: font.displayItalic, fontSize: 26, color: color.paper }}>
                 {PRIORITY[value].label}
               </Text>
-              {value === "immediate" && <Pulse tone={tone} />}
             </View>
             <Text numberOfLines={1} style={{ fontFamily: font.mono, fontSize: 10.5, color: color.onDark2 }}>
               due {clockTime.format(due)}

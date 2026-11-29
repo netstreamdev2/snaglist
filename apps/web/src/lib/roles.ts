@@ -32,3 +32,22 @@ export function canOpen(area: Area, who: Who) {
 
 /** Workspace pages need a workspace. */
 export const inWorkspace = (who: Who) => Boolean(who.workspace);
+
+/*
+ * What pertains to someone, by job title: the sidebar shows desks and
+ * pages that fit the person's work, so a developer isn't shown trips and
+ * mileage. Admins, management titles, Snaglist support and people with no
+ * title see everything. This only tidies the menu: every page and the
+ * database still decide access on their own.
+ */
+export type Relevance = "support" | "field" | "dev" | "drivers";
+const FITS: Record<Relevance, RegExp> = {
+  support: /support|service desk|help ?desk|call cent|operations/i,
+  field: /technician|field/i,
+  dev: /develop|programmer|software/i,
+  drivers: /technician|field/i,
+};
+export function pertains(rel: Relevance, who: { role: Role; title: string | null; management?: boolean; support?: unknown }) {
+  if (who.role === "admin" || who.management || who.support || !who.title) return true;
+  return FITS[rel].test(who.title);
+}

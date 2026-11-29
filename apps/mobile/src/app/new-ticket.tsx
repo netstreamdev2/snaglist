@@ -1,5 +1,6 @@
+import { goBack } from "@/lib/nav";
 import * as Haptics from "@/lib/haptics";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
@@ -10,6 +11,8 @@ import { CategoryGrid, PriorityMeter } from "@/components/pickers";
 import { TicketShape } from "@/components/tickets";
 import { Button, Icon, T, type IconName } from "@/components/ui";
 import { attachFile, createTicket, loadDirectory, loadTicketSetup, loadTickets, type LocalFile, type Person } from "@/lib/data";
+import { ClientPicker } from "@/components/client-picker";
+import { loadClients, NO_WHERE, primaryContact, type Client, type Where } from "@/lib/clients";
 import { useAuth } from "@/lib/session";
 import { color, font } from "@/lib/theme";
 import { code, DESKS, duration, isOpen, PRIORITY, type Desk, type Priority } from "@/lib/tickets";
@@ -61,8 +64,9 @@ export default function NewTicket() {
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<string | null>(null);
   const [priority, setPriority] = useState<Priority>("medium");
-  const [client, setClient] = useState("");
-  const [site, setSite] = useState("");
+  const { client: startClient } = useLocalSearchParams<{ client?: string }>();
+  const [where, setWhere] = useState<Where>(NO_WHERE);
+  const [clients, setClients] = useState<Client[]>([]);
   const [details, setDetails] = useState("");
   const [team, setTeam] = useState<string[]>([]);
   const [lead, setLead] = useState<string | null>(null);
@@ -80,6 +84,13 @@ export default function NewTicket() {
   useEffect(() => {
     if (!orgId) return;
     let live = true;
+    void loadClients(orgId).then((c) => {
+      if (!live) return;
+      setClients(c);
+      // "Log a call for them" from a client's screen starts with that client picked.
+      const first = c.find((x) => x.id === startClient);
+      if (first) setWhere((w) => (w.clientId || w.newClient ? w : { ...NO_WHERE, clientId: first.id, siteId: first.sites.length === 1 ? first.sites[0]!.id : null, contactId: primaryContact(first)?.id ?? null }));
+    });
     Promise.all([loadTicketSetup(orgId), loadDirectory(orgId), loadTickets(orgId)]).then(([s, d, t]) => {
       if (!live) return;
       setSetup(s);
@@ -92,7 +103,7 @@ export default function NewTicket() {
     return () => {
       live = false;
     };
-  }, [orgId]);
+  }, [orgId, startClient]);
 
   function pickDesk(d: Desk) {
     void Haptics.selectionAsync();
@@ -109,7 +120,7 @@ export default function NewTicket() {
     }
     setBusy(true);
     setError(null);
-    const r = await createTicket({ orgId, title, details, desk, priority, category, client, site, team, lead });
+    const r = await createTicket({ orgId, title, details, desk, priority, category, where, team, lead });
     if ("error" in r) {
       setBusy(false);
       setError(r.error);
@@ -136,7 +147,7 @@ export default function NewTicket() {
   return (
     <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 8, gap: 12 }}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }}>
+        <Pressable onPress={() => goBack()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }}>
           <Icon name="Close" size={18} color={color.ink} />
         </Pressable>
         <View style={{ flex: 1 }}>
@@ -180,15 +191,8 @@ export default function NewTicket() {
             <PriorityMeter value={priority} onChange={setPriority} minutes={minutes} start={now} />
           </Section>
 
-          <Section label="Where" delay={160}>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Input value={client} onChangeText={setClient} placeholder="Client" maxLength={120} onFocus={reveal} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Input value={site} onChangeText={setSite} placeholder="Site" maxLength={120} onFocus={reveal} />
-              </View>
-            </View>
+          <Section label="Who it's for" hint="optional" delay={160}>
+            <ClientPicker clients={clients} value={where} onChange={setWhere} onFocusInput={reveal} />
           </Section>
 
           <Section label="Details" delay={200}>

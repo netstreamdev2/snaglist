@@ -1,6 +1,6 @@
+import { goBack } from "@/lib/nav";
 import Mapbox, { Camera, LineLayer, MapView, MarkerView, ShapeSource } from "@rnmapbox/maps";
 import * as Haptics from "@/lib/haptics";
-import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, useReducedMotion, ZoomIn } from "react-native-reanimated";
@@ -162,17 +162,17 @@ export default function TripRoute() {
     if ("error" in r) return setError(r.error);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setDone(found.km);
-    setTimeout(() => router.back(), 1300);
+    setTimeout(() => goBack(), 1300);
   };
 
   if (!hasMapbox) {
     return (
       <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top }}>
-        <ScreenHeader eyebrow="Kilometres" title="Map route" onBack={() => router.back()} />
+        <ScreenHeader eyebrow="Kilometres" title="Map route" onBack={() => goBack()} />
         <View style={{ padding: 16, gap: 12 }}>
           <T v="title">The map needs a Mapbox key</T>
           <T>Add the public token (it starts with pk.) to apps/mobile/.env.local as EXPO_PUBLIC_MAPBOX_TOKEN, then restart the app. Until then, log the trip by odometer or enter the kilometres.</T>
-          <Button label="Back to the other ways" tone="ghost" onPress={() => router.back()} />
+          <Button label="Back to the other ways" tone="ghost" onPress={() => goBack()} />
         </View>
       </View>
     );
@@ -218,7 +218,7 @@ export default function TripRoute() {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top }}>
-      <ScreenHeader eyebrow="Kilometres" title="Map route" onBack={() => router.back()} />
+      <ScreenHeader eyebrow="Kilometres" title="Map route" onBack={() => goBack()} />
 
       <View style={{ paddingHorizontal: 16, gap: 6, paddingBottom: 10, zIndex: 5 }}>
         {field("from", from, locating ? "Finding where you are…" : "Where are you starting?")}

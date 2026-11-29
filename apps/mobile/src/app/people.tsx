@@ -1,8 +1,8 @@
+import { goBack } from "@/lib/nav";
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, Text, TextInput, View } from "react-native";
 import Animated, { Easing, LinearTransition, SlideInLeft, SlideInRight } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
 import { Band, Icon, ScreenHeader, T } from "@/components/ui";
 import { loadPeople, type Person } from "@/lib/data";
 import { KITS, kitFor } from "@/lib/kits";
@@ -46,7 +46,7 @@ export default function People() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
-      <ScreenHeader eyebrow={viewer?.workspace?.name} title="People" onBack={() => router.back()} />
+      <ScreenHeader eyebrow={viewer?.workspace?.name} title="People" onBack={() => goBack()} />
       <View style={{ paddingHorizontal: 16, gap: 12 }}>
         <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: color.sand300 }}>
           {tabs.map((t) => {

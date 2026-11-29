@@ -1,10 +1,24 @@
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Path, Rect } from "react-native-svg";
 import type { Person } from "@/lib/data";
 import { color, font } from "@/lib/theme";
 import { clock, code, DESKS, PRIORITY, sla, SLA_COLOR, STATUS, type Ticket } from "@/lib/tickets";
 import { TeamStack } from "./person-select";
+
+/** Priority as a little thermometer: a square bulb in its colour, and the tube filled 1/5 (Low) to 5/5 (Immediate). */
+export function Thermo({ priority, size = 14, track = color.sand400 }: { priority: Ticket["priority"]; size?: number; track?: string }) {
+  const level = { low: 1, medium: 2, high: 3, urgent: 4, immediate: 5 }[priority] ?? 1;
+  const tone = PRIORITY[priority].tone;
+  const h = 9 * (level / 5);
+  return (
+    <Svg width={size * 0.66} height={size} viewBox="0 0 10 16" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Rect x={3} y={0.75} width={4} height={10.5} fill="none" stroke={track} strokeWidth={1.5} />
+      <Rect x={4.25} y={10.5 - h} width={1.5} height={h} fill={tone} />
+      <Rect x={0.75} y={10} width={8.5} height={5.25} fill={tone} />
+    </Svg>
+  );
+}
 
 /** The current time, ticking (every second by default). */
 export function useNow(everyMs = 1000) {
@@ -45,9 +59,12 @@ export function SlaColumn({ ticket, now, width = 84 }: { ticket: Ticket; now: nu
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: font.monoMedium, fontSize: 16, color: c }}>
         {time}
       </Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: font.monoMedium, fontSize: 8.5, letterSpacing: 0.6, textTransform: "uppercase", color: PRIORITY[ticket.priority].tone, marginTop: 2 }}>
-        {PRIORITY[ticket.priority].label}
-      </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 3, marginTop: 2 }}>
+        <Thermo priority={ticket.priority} size={11} />
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: font.monoMedium, fontSize: 8.5, letterSpacing: 0.6, textTransform: "uppercase", color: PRIORITY[ticket.priority].tone }}>
+          {PRIORITY[ticket.priority].label}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -141,6 +158,7 @@ export function SlaTicket({ ticket, now, onPress }: { ticket: Ticket; now: numbe
       <View style={{ flex: 1, paddingHorizontal: 12, justifyContent: "center", gap: 3 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Text style={{ fontFamily: font.monoMedium, fontSize: 10.5, color: color.ink }}>{code(ticket.number)}</Text>
+          <Thermo priority={ticket.priority} size={13} />
           <Text numberOfLines={1} style={{ fontFamily: font.monoMedium, fontSize: 10, letterSpacing: 0.4, textTransform: "uppercase", color: PRIORITY[ticket.priority].tone }}>{PRIORITY[ticket.priority].label}</Text>
         </View>
         <Text numberOfLines={2} style={{ fontFamily: font.uiSemibold, fontSize: 14, lineHeight: 18, color: color.ink }}>

@@ -6,9 +6,9 @@ import { cn } from "@/lib/cn";
 import { kitFor } from "@/lib/kits";
 import { createClient } from "@/lib/supabase/client";
 import { usePeople } from "@/components/live/live-data";
-import { IconClose, IconPlus, IconTeam, IconTimer } from "@/components/icons";
+import { IconArrowRight, IconChat, IconClose, IconPlus, IconTeam, IconTimer } from "@/components/icons";
 
-type Notice = { key: string; kind: "created" | "added" | "risk" | "breached"; code: string; title: string; actor: string | null; leaving?: boolean };
+type Notice = { key: string; kind: "created" | "added" | "risk" | "breached" | "update" | "moved"; code: string; title: string; actor: string | null; line?: string; leaving?: boolean };
 
 const SLA_LOOK = {
   risk: { bg: "#b45309", label: "About to breach", line: "Update it now, or pause it if you're waiting on a third party" },
@@ -58,7 +58,7 @@ export function TicketAnnouncer({ orgId, me, isAdmin }: { orgId: string; me: str
     const channel = supabase
       .channel(`announcer:${orgId}:${me}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "ticket_events", filter: `org_id=eq.${orgId}` }, (p) => {
-        const e = p.new as { id: number; kind: string; actor: string | null; ticket_id: string; detail: { number?: number; title?: string; added?: string[] } };
+        const e = p.new as { id: number; kind: string; actor: string | null; ticket_id: string; detail: { number?: number; title?: string; added?: string[]; body?: string; to?: string; reopened?: boolean; waiting_on?: string } };
         if (e.actor === me || !allowed("popup", true)) return;
         // SLA about to breach / breached (the database checks every minute): admins hear about any ticket, others about theirs.
         if (e.kind === "sla_risk" || e.kind === "sla_breached") {
@@ -77,6 +77,21 @@ export function TicketAnnouncer({ orgId, me, isAdmin }: { orgId: string; me: str
               .eq("user_id", me)
               .maybeSingle()
               .then(({ data }) => data && show());
+          return;
+        }
+        // Updates and moves on a ticket you're on (or logged): by "Ticket updates" in your settings.
+        if ((e.kind === "update" || e.kind === "status") && allowed("ticketUpdates", true)) {
+          const MOVED: Record<string, string> = { new: "Back to new", in_progress: "In progress", en_route: "On the way", on_site: "On site", waiting_client: "Waiting on the client", third_party: "Waiting on a third party", done: "Closed" };
+          const line = e.kind === "update" ? (e.detail.body ?? "").slice(0, 120) : e.detail.reopened ? "Reopened" : `${MOVED[e.detail.to ?? ""] ?? "Moved"}${e.detail.waiting_on ? `: ${e.detail.waiting_on}` : ""}`;
+          void Promise.all([
+            supabase.from("ticket_assignees").select("user_id").eq("ticket_id", e.ticket_id).eq("user_id", me).maybeSingle(),
+            supabase.from("tickets").select("created_by").eq("id", e.ticket_id).maybeSingle(),
+          ]).then(([a, t]) => {
+            if (!a.data && t.data?.created_by !== me) return;
+            const notice: Notice = { key: String(e.id), kind: e.kind === "update" ? "update" : "moved", code: `SNG-${e.detail.number ?? ""}`, title: e.detail.title ?? "", actor: e.actor, line };
+            setNotices((n) => [notice, ...n].slice(0, 4));
+            timers.current.set(notice.key, window.setTimeout(() => dismiss(notice.key), LIFE_MS));
+          });
           return;
         }
         const added = e.kind === "assigned" && (e.detail.added ?? []).includes(me) && allowed("ticketAssigned", true);
@@ -117,14 +132,14 @@ export function TicketAnnouncer({ orgId, me, isAdmin }: { orgId: string; me: str
               className="flex w-full text-left"
             >
               <span className="grid w-14 shrink-0 place-items-center" style={{ backgroundColor: kit.bg, color: kit.fg }}>
-                {sla ? <IconTimer size={22} /> : n.kind === "created" ? <IconPlus size={22} /> : <IconTeam size={22} />}
+                {sla ? <IconTimer size={22} /> : n.kind === "created" ? <IconPlus size={22} /> : n.kind === "update" ? <IconChat size={22} /> : n.kind === "moved" ? <IconArrowRight size={22} /> : <IconTeam size={22} />}
               </span>
               <span className="min-w-0 flex-1 px-4 py-3">
                 <span className="code-tag block text-[10.5px] tracking-[0.08em] text-sand-400 uppercase">
-                  {sla ? sla.label : n.kind === "created" ? "New ticket" : "You're on a ticket"} · {n.code}
+                  {sla ? sla.label : n.kind === "created" ? "New ticket" : n.kind === "update" ? `Update from ${actor?.name.split(" ")[0] ?? "someone"}` : n.kind === "moved" ? `${actor?.name.split(" ")[0] ?? "Someone"} moved it` : "You're on a ticket"} · {n.code}
                 </span>
                 <span className="mt-0.5 block truncate text-[14px] font-semibold text-paper">{n.title}</span>
-                <span className="block truncate text-[12px] text-on-dark-2">{sla ? sla.line : n.kind === "created" ? `Logged by ${actor?.name ?? "someone"}` : `${actor?.name ?? "An admin"} put you on it`}</span>
+                <span className="block truncate text-[12px] text-on-dark-2">{sla ? sla.line : n.line ? n.line : n.kind === "created" ? `Logged by ${actor?.name ?? "someone"}` : `${actor?.name ?? "An admin"} put you on it`}</span>
               </span>
             </button>
             <button type="button" onClick={() => dismiss(n.key)} aria-label="Dismiss" className="absolute top-2 right-2 grid size-7 place-items-center text-on-dark-3 transition hover:text-paper">

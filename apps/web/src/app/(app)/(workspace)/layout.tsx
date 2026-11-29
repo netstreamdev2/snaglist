@@ -3,7 +3,9 @@ import { IconShield } from "@/components/icons";
 import { LiveDataProvider } from "@/components/live/live-data";
 import { TicketAnnouncer } from "@/components/shell/ticket-announcer";
 import { loadLiveData } from "@/lib/live-data";
-import { getViewer } from "@/lib/viewer";
+import { getViewer, type Viewer } from "@/lib/viewer";
+import { Suspense } from "react";
+import { SnagAiHost } from "@/components/ai/snag-ai";
 
 // Membership is checked before anything inside a workspace renders.
 export const instant = false;
@@ -14,6 +16,25 @@ export const instant = false;
  * Platform super admins are not members: they get Organisations, and they
  * see inside a workspace only through a support grant (a support session, read only).
  */
+/** How Snag AI greets this person, what it says it can see, and what to offer to ask first. */
+function snagFor(viewer: Viewer) {
+  const first = viewer.name.split(" ")[0] ?? viewer.name;
+  const title = viewer.title ?? "";
+  const drives = /technician|field/i.test(title);
+  if (viewer.role === "admin")
+    return {
+      first,
+      scope: "Admin · sees the whole workspace",
+      suggestions: ["What's breaching right now?", "How did we do this month?", "Which clients need attention?", "Who's busiest on the team?"],
+    };
+  const desks = [/support|service desk|help ?desk|operations/i.test(title) && "Support", drives && "Field", /develop|programmer|software/i.test(title) && "Dev"].filter(Boolean).join(" & ");
+  return {
+    first,
+    scope: `${title || "User"} · sees your tickets${desks ? ` and the ${desks} desk` : ""}`,
+    suggestions: ["What's on my plate?", "What's breaching on my desk?", "My follow-ups", drives ? "How many km have I done this month?" : "What did I close this week?"],
+  };
+}
+
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
   if (!viewer.workspace) {
@@ -34,9 +55,15 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   // Real tickets and people for every workspace page, kept live (see LiveDataProvider).
   const data = await loadLiveData(viewer.workspace.id, viewer.id);
   return (
-    <LiveDataProvider data={data} orgId={viewer.workspace.id}>
+    <LiveDataProvider data={data} orgId={viewer.workspace.id} viewer={{ id: viewer.id, isAdmin: viewer.role === "admin" && !viewer.support, readOnly: Boolean(viewer.support) }}>
       {children}
       <TicketAnnouncer orgId={viewer.workspace.id} me={viewer.id} isAdmin={viewer.role === "admin" && !viewer.support} />
+      {/* Snag AI: everyone in the workspace, never in a support session. */}
+      {!viewer.support && (
+        <Suspense fallback={null}>
+          <SnagAiHost who={snagFor(viewer)} />
+        </Suspense>
+      )}
     </LiveDataProvider>
   );
 }

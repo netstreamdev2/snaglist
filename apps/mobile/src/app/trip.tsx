@@ -1,3 +1,4 @@
+import { goBack } from "@/lib/nav";
 import * as Haptics from "@/lib/haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
@@ -95,7 +96,7 @@ export default function TripScreen() {
       if ("error" in r) return setError(r.error);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setDone(r.trip.distanceKm ?? 0);
-      setTimeout(() => router.back(), 1300);
+      setTimeout(() => goBack(), 1300);
     } else if (mode === "start") {
       if (way === "photo" && !startPhoto) {
         setBusy(false);
@@ -106,7 +107,7 @@ export default function TripScreen() {
       setBusy(false);
       if ("error" in r) return setError(r.error);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.back();
+      goBack();
     } else if (mode === "arrive" && trip) {
       if (!end) {
         setBusy(false);
@@ -122,14 +123,14 @@ export default function TripScreen() {
       if ("error" in r) return setError(r.error);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setDone(r.trip.distanceKm ?? distance ?? 0);
-      setTimeout(() => router.back(), 1500);
+      setTimeout(() => goBack(), 1500);
     } else if (trip) {
       const whole = trip.method === "route" || trip.method === "manual";
       const err = await editTrip(trip.id, whole ? { routeKm: Number(manualKm), purpose, client, note } : { startKm: startN, endKm: end ? endN : undefined, purpose, client, note });
       setBusy(false);
       if (err) return setError(err);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.back();
+      goBack();
     }
   }
 
@@ -140,13 +141,13 @@ export default function TripScreen() {
     setBusy(false);
     if (err) return setError(err);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    router.back();
+    goBack();
   }
 
   const title = mode === "start" ? "Start a trip" : mode === "arrive" ? "I've arrived" : "Edit trip";
   return (
     <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
-      <ScreenHeader eyebrow="Kilometres" title={title} onBack={() => router.back()} />
+      <ScreenHeader eyebrow="Kilometres" title={title} onBack={() => goBack()} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 48 }}>
           {mode !== "start" && trip && (

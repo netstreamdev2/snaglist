@@ -122,7 +122,7 @@ function useLiveAlerts() {
   useEffect(() => {
     if (!orgId || !me) return;
     let channel = supabase.channel(`phone-alerts:${orgId}:${me}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "ticket_events", filter: `org_id=eq.${orgId}` }, (p) => {
-      const e = p.new as { kind: string; actor: string | null; ticket_id: string; detail: { number?: number; title?: string; to?: string; added?: string[] } };
+      const e = p.new as { kind: string; actor: string | null; ticket_id: string; detail: { number?: number; title?: string; to?: string; added?: string[]; reopened?: boolean; body?: string } };
       if (e.actor === me) return;
       const want = prefs();
       const label = `${e.detail.number ? code(e.detail.number) : "Ticket"} · ${e.detail.title ?? ""}`;
@@ -157,7 +157,7 @@ function useLiveAlerts() {
         return;
       }
       // Changes to a ticket you're on: status, priority, photos and voice notes.
-      if (want.ticketUpdates && ["status", "priority", "attachment"].includes(e.kind)) {
+      if (want.ticketUpdates && ["status", "priority", "attachment", "update"].includes(e.kind)) {
         void supabase
           .from("ticket_assignees")
           .select("user_id")
@@ -166,8 +166,9 @@ function useLiveAlerts() {
           .maybeSingle()
           .then(({ data }) => {
             if (!data) return;
-            const what = e.kind === "status" ? `now ${STATUS[(e.detail.to ?? "") as keyof typeof STATUS] ?? e.detail.to ?? "updated"}` : e.kind === "priority" ? "priority changed" : "new photo or voice note";
-            void notify(`${e.detail.number ? code(e.detail.number) : "Your ticket"}: ${what}`, e.detail.title ?? "", { kind: "ticket", url });
+            const what = e.kind === "update" ? "new update" : e.kind === "status" ? (e.detail.reopened ? "reopened" : `now ${STATUS[(e.detail.to ?? "") as keyof typeof STATUS] ?? e.detail.to ?? "updated"}`) : e.kind === "priority" ? "priority changed" : "new photo or voice note";
+            const body = e.kind === "update" ? String(e.detail.body ?? "").slice(0, 140) : e.detail.title ?? "";
+            void notify(`${e.detail.number ? code(e.detail.number) : "Your ticket"}: ${what}`, body, { kind: "ticket", url });
           });
       }
     });

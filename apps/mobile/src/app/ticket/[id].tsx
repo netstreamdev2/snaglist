@@ -1,57 +1,29 @@
+import { goBack } from "@/lib/nav";
 import * as Haptics from "@/lib/haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, LinearTransition, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { Linking, Pressable, ScrollView, Text, View } from "react-native";
+import Animated, { FadeIn, FadeInDown, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { PhotoTray, VoiceNote, VoiceRecorder } from "@/components/attachments";
 import { PersonSelect, TeamStack } from "@/components/person-select";
-import { CategoryGrid, PriorityMeter, StatusTrack } from "@/components/pickers";
+import { CategoryGrid, PriorityMeter } from "@/components/pickers";
+import { MovePanel, SlaClock, span, UpdateComposer } from "@/components/ticket-work";
 import { useNow } from "@/components/tickets";
-import { Button, Card, ScreenHeader, T } from "@/components/ui";
+import { Button, Card, Icon, ScreenHeader, T } from "@/components/ui";
 import { attachFile, fmt, setTeam, loadAttachments, loadDirectory, loadTicket, loadTickets, loadTicketSetup, updateTicket, type Attachment, type LocalFile, type Person, type TicketEvent } from "@/lib/data";
 import { useAuth } from "@/lib/session";
+import { loadClient, type Client } from "@/lib/clients";
 import { supabase } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
-import { clock, code, DESKS, duration, FLOW, isOn, PRIORITY, sla, SLA_COLOR, STATUS, type Priority, type Status, type Ticket } from "@/lib/tickets";
+import { canMoveTicket, code, DESKS, duration, PRIORITY, STATUS, type Priority, type Status, type Ticket } from "@/lib/tickets";
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <View style={{ width: "50%", paddingVertical: 8, paddingRight: 8, gap: 3 }}>
       <T v="label">{label}</T>
       {children}
-    </View>
-  );
-}
-
-function SlaPanel({ ticket, now }: { ticket: Ticket; now: number }) {
-  const s = sla(ticket, now);
-  const c = SLA_COLOR[s.state];
-  const fraction = s.fraction;
-  const meter = useAnimatedStyle(() => ({ transform: [{ scaleX: withTiming(fraction, { duration: 900 }) }] }));
-  const big = s.state === "met" ? "Met" : s.state === "missed" ? "Missed" : clock(s.msLeft);
-  const line =
-    s.state === "paused"
-      ? "Clock paused while we wait on a third party"
-      : s.state === "met" || s.state === "missed"
-        ? `Closed ${fmt(ticket.closedAt ?? ticket.updatedAt)} · due ${fmt(ticket.slaDueAt)}`
-        : s.state === "breached"
-          ? `Was due ${fmt(ticket.slaDueAt)}`
-          : `Due ${fmt(ticket.slaDueAt)} · ${PRIORITY[ticket.priority].label} = ${duration(Math.round((new Date(ticket.slaDueAt).getTime() - new Date(ticket.createdAt).getTime()) / 60000))}`;
-  return (
-    <View style={{ backgroundColor: color.forest950, padding: 16, gap: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
-        <View style={{ flex: 1, paddingRight: 12 }}>
-          <Text style={{ fontFamily: font.mono, fontSize: 9.5, letterSpacing: 1, color: color.onDark3, textTransform: "uppercase" }}>SLA {s.state === "breached" ? "breached" : s.state === "risk" ? "at risk" : ""}</Text>
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: font.monoMedium, fontSize: 26, color: s.state === "ok" || s.state === "paused" || s.state === "met" ? color.paper : c, marginTop: 2 }}>{big}</Text>
-        </View>
-        <Text numberOfLines={1} style={{ fontFamily: font.monoMedium, fontSize: 10, letterSpacing: 0.8, textTransform: "uppercase", color: PRIORITY[ticket.priority].tone }}>{PRIORITY[ticket.priority].label}</Text>
-      </View>
-      <View style={{ height: 6, backgroundColor: "rgba(236,228,211,0.12)" }}>
-        <Animated.View style={[{ height: 6, width: "100%", backgroundColor: c, transformOrigin: "left" }, meter]} />
-      </View>
-      <Text style={{ fontFamily: font.ui, fontSize: 12.5, color: color.onDark2 }}>{line}</Text>
     </View>
   );
 }
@@ -72,6 +44,17 @@ export default function TicketScreen() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const orgId = viewer?.workspace?.id;
+  // The client record behind the ticket: who called, the site, how to get in.
+  const [clientRec, setClientRec] = useState<Client | null>(null);
+  const clientId = ticket?.clientId;
+  useEffect(() => {
+    if (!clientId) return;
+    let alive = true;
+    void loadClient(clientId).then((c) => alive && setClientRec(c));
+    return () => {
+      alive = false;
+    };
+  }, [clientId]);
 
   const load = useCallback(async () => {
     if (!id || !orgId) return;
@@ -140,7 +123,7 @@ export default function TicketScreen() {
   if (!ticket) {
     return (
       <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
-        <ScreenHeader title="Ticket not found" onBack={() => router.back()} />
+        <ScreenHeader title="Ticket not found" onBack={() => goBack()} />
         <T style={{ padding: 16 }}>It may be in another workspace, or you don&apos;t have access to it.</T>
       </View>
     );
@@ -148,7 +131,9 @@ export default function TicketScreen() {
 
   const desk = DESKS[ticket.desk];
   const isAdmin = viewer?.role === "admin";
-  const canMove = isAdmin || isOn(ticket, viewer?.id);
+  const canMove = Boolean(viewer?.id) && canMoveTicket(ticket, viewer?.id, isAdmin);
+  const lastMove = events.find((e) => e.kind === "status");
+  const sinceMs = new Date(lastMove?.at ?? ticket.createdAt).getTime();
   const who = (pid: string | null) => (pid ? people.get(pid) : undefined);
   const team = (ticket.assignees.length ? ticket.assignees : ticket.assignee ? [ticket.assignee] : []).map((pid) => people.get(pid)).filter((p): p is Person => Boolean(p));
   const logger = who(ticket.createdBy);
@@ -163,7 +148,20 @@ export default function TicketScreen() {
       const parts = [added.length ? `put ${added.map((x) => nameOf(x).split(" ")[0]).join(", ")} on it` : "", removed.length ? `took ${removed.map((x) => nameOf(x).split(" ")[0]).join(", ")} off` : ""].filter(Boolean);
       return (parts.join(" and ") || "changed the team") + (d.lead && added.length + removed.length > 0 && (added.length > 1 || removed.length) ? ` · ${nameOf(d.lead).split(" ")[0]} leads` : "");
     }
-    if (e.kind === "status") return `moved it to ${STATUS[d.to as Status] ?? d.to}${d.to === "done" ? (d.sla_met === false ? " · SLA missed" : " · SLA met") : ""}`;
+    if (e.kind === "update") return "posted an update";
+    if (e.kind === "waiting") return `updated the wait: ${d.waiting_on ?? ""}${d.waiting_ref ? ` · ref ${d.waiting_ref}` : ""}`;
+    if (e.kind === "resolution") return "edited the resolution";
+    if (e.kind === "sla_risk") return "warned the team: SLA at risk";
+    if (e.kind === "sla_breached") return "flagged it: SLA breached";
+    if (e.kind === "status") {
+      const facts = [
+        typeof d.waited_min === "number" ? `waited ${span(d.waited_min)}${d.waited_on ? ` on ${d.waited_on}` : ""}` : "",
+        d.to === "third_party" || d.to === "waiting_client" ? `on ${d.waiting_on ?? (d.to === "third_party" ? "a third party" : "the client")}${d.waiting_ref ? ` · ref ${d.waiting_ref}` : ""}` : "",
+        d.to === "done" ? (d.sla_met === false ? `SLA missed${typeof d.margin_min === "number" ? ` by ${span(-d.margin_min)}` : ""}` : `SLA met${typeof d.margin_min === "number" ? ` with ${span(d.margin_min)} spare` : ""}`) : "",
+      ].filter(Boolean);
+      const head = d.reopened ? `reopened it as ${STATUS[d.to as Status] ?? d.to}` : d.to === "done" ? "closed it" : `moved it to ${STATUS[d.to as Status] ?? d.to}`;
+      return head + (facts.length ? ` · ${facts.join(" · ")}` : "");
+    }
     if (e.kind === "priority") return `changed priority to ${PRIORITY[d.to as Priority]?.label ?? d.to}`;
     if (e.kind === "attachment") return d.what === "voice" ? "added a voice note" : "added a photo";
     return e.kind;
@@ -171,7 +169,7 @@ export default function TicketScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
-      <ScreenHeader eyebrow={`${code(ticket.number)} · ${desk.label}`} title={STATUS[ticket.status]} onBack={() => router.back()} />
+      <ScreenHeader eyebrow={`${code(ticket.number)} · ${desk.label}`} title={STATUS[ticket.status]} onBack={() => goBack()} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }}>
         <Animated.View entering={FadeInDown.duration(380)} style={{ flexDirection: "row" }}>
           <View style={{ width: 6, backgroundColor: desk.kit.bg }} />
@@ -181,13 +179,21 @@ export default function TicketScreen() {
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(80).duration(380)}>
-          <SlaPanel ticket={ticket} now={now} />
+          <SlaClock ticket={ticket} now={now} />
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(140).duration(380)}>
           <Card style={{ paddingHorizontal: 14, paddingVertical: 6, flexDirection: "row", flexWrap: "wrap" }}>
             <Fact label="Client">
-              <T v="strong">{ticket.client ?? "None"}</T>
+              {ticket.clientId ? (
+                <Pressable onPress={() => router.push({ pathname: "/client/[id]", params: { id: ticket.clientId! } })} hitSlop={6}>
+                  <T v="strong" style={{ color: color.forest700, textDecorationLine: "underline" }}>
+                    {ticket.client ?? "Client"}
+                  </T>
+                </Pressable>
+              ) : (
+                <T v="strong">{ticket.client ?? "None"}</T>
+              )}
             </Fact>
             <Fact label="Site">
               <T v="strong">{ticket.site ?? "None"}</T>
@@ -222,17 +228,62 @@ export default function TicketScreen() {
           </Card>
         </Animated.View>
 
+        {(() => {
+          const c = clientRec && clientRec.id === ticket.clientId ? clientRec : null;
+          const caller = c?.contacts.find((k) => k.id === ticket.contactId);
+          const site = c?.sites.find((x) => x.id === ticket.siteId);
+          if (!caller && !site?.access && !site?.address) return null;
+          return (
+            <Animated.View entering={FadeInDown.delay(160).duration(380)}>
+              <Card style={{ padding: 12, gap: 10 }}>
+                {caller && (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    <View style={{ flex: 1 }}>
+                      <T v="label">Who called</T>
+                      <T v="strong">
+                        {caller.name}
+                        {caller.role ? <Text style={{ fontFamily: font.ui, color: color.ink3 }}>{` · ${caller.role}`}</Text> : null}
+                      </T>
+                      {caller.phone ? <Text style={{ fontFamily: font.mono, fontSize: 12, color: color.ink2 }}>{caller.phone}</Text> : null}
+                    </View>
+                    {caller.phone && (
+                      <Pressable onPress={() => void Linking.openURL(`tel:${caller.phone!.replace(/[\s]+/g, "")}`)} accessibilityLabel={`Call ${caller.name}`} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700 }}>
+                        <Icon name="Phone" size={19} color={color.paper} />
+                      </Pressable>
+                    )}
+                  </View>
+                )}
+                {site && (site.address || site.access) ? (
+                  <View style={{ gap: 4, borderTopWidth: caller ? 1 : 0, borderTopColor: color.sand300, paddingTop: caller ? 10 : 0 }}>
+                    <T v="label">{site.name}</T>
+                    {site.address ? <T v="small">{[site.address, site.suburb].filter(Boolean).join(", ")}</T> : null}
+                    {site.access ? (
+                      <View style={{ borderLeftWidth: 2, borderLeftColor: color.sand400, backgroundColor: color.sand50, paddingHorizontal: 10, paddingVertical: 6 }}>
+                        <Text style={{ fontFamily: font.ui, fontSize: 13, color: color.ink2 }}>Getting in: {site.access}</Text>
+                      </View>
+                    ) : null}
+                    {site.lat !== null && site.lng !== null && (
+                      <Pressable onPress={() => void Linking.openURL(`geo:${site.lat},${site.lng}?q=${site.lat},${site.lng}(${encodeURIComponent(site.name)})`)} style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, height: 36, paddingHorizontal: 10, borderWidth: 1, borderColor: color.sand300, marginTop: 2 }}>
+                        <Icon name="Navigate" size={15} color={color.forest700} />
+                        <Text style={{ fontFamily: font.uiSemibold, fontSize: 13, color: color.ink }}>Open in Maps</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                ) : null}
+              </Card>
+            </Animated.View>
+          );
+        })()}
+
         {ticket.details ? (
           <Card style={{ padding: 14 }}>
             <T>{ticket.details}</T>
           </Card>
         ) : null}
 
-        <View style={{ gap: 8 }}>
-          <T v="label">Status · {STATUS[ticket.status]}</T>
-          <StatusTrack flow={FLOW[ticket.desk]} value={ticket.status} disabled={!canMove || busy} onChange={(st) => change({ status: st })} />
-          {!canMove && <T v="small">Only the person on this ticket, or an admin, moves its status.</T>}
-        </View>
+        <Animated.View entering={FadeInDown.delay(180).duration(380)}>
+          <MovePanel key={`${ticket.id}-${ticket.status}`} ticket={ticket} canMove={canMove} now={now} sinceMs={sinceMs} people={people} onMoved={() => void load()} />
+        </Animated.View>
 
         {isAdmin && (
           <>
@@ -308,6 +359,8 @@ export default function TicketScreen() {
           <VoiceRecorder onDone={(f) => void addFiles([f])} onError={setMsg} />
         </View>
 
+        <UpdateComposer ticketId={ticket.id} onPosted={() => void load()} />
+
         <View style={{ gap: 6 }}>
           <T v="label">History</T>
           {events.map((e, i) => (
@@ -320,7 +373,15 @@ export default function TicketScreen() {
                 <Text style={{ fontFamily: font.ui, fontSize: 13.5, color: color.ink2 }}>
                   <Text style={{ fontFamily: font.uiSemibold, color: color.ink }}>{e.actor ? nameOf(e.actor) : "Snaglist"}</Text> {describe(e)}
                 </Text>
-                <Text style={{ fontFamily: font.mono, fontSize: 10, color: color.ink3, marginTop: 2 }}>{fmt(e.at)}</Text>
+                {(() => {
+                  const q = e.kind === "update" ? e.detail.body : e.kind === "status" ? (e.detail.to === "done" ? e.detail.resolution : e.detail.note) : e.kind === "resolution" ? e.detail.resolution : e.kind === "waiting" ? e.detail.note : undefined;
+                  return typeof q === "string" && q ? (
+                    <View style={{ marginTop: 6, borderLeftWidth: 2, borderLeftColor: e.kind === "update" ? color.forest700 : color.sand400, backgroundColor: e.kind === "update" ? color.paper : color.sand50, paddingVertical: 7, paddingHorizontal: 10 }}>
+                      <Text style={{ fontFamily: font.ui, fontSize: 13.5, lineHeight: 19, color: color.ink2 }}>{q}</Text>
+                    </View>
+                  ) : null;
+                })()}
+                <Text style={{ fontFamily: font.mono, fontSize: 10, color: color.ink3, marginTop: 4 }}>{fmt(e.at)}</Text>
               </View>
             </Animated.View>
           ))}

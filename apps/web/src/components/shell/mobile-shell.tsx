@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { cn } from "@/lib/cn";
 import { LogoMark } from "@/components/brand/logo";
-import { IconBell, IconClose, IconHardHat, IconHeadset, IconMenu, IconOverview, IconPlus, IconSearch, IconTicket } from "@/components/icons";
+import { IconBell, IconChat, IconClose, IconHardHat, IconHeadset, IconMenu, IconOverview, IconPlus, IconSearch, IconTerminal, IconTicket } from "@/components/icons";
+import { pertains } from "@/lib/roles";
 import type { Viewer } from "@/lib/viewer";
 import { SidebarContent } from "./sidebar";
 
@@ -19,8 +20,15 @@ export function MobileShell({ viewer }: { viewer: Viewer }) {
     { href: "/dashboard", label: "Overview", icon: IconOverview },
     { href: "/tickets", label: "Tickets", icon: IconTicket },
     null,
-    { href: "/field", label: "Field", icon: IconHardHat },
-    { href: "/support", label: "Support", icon: IconHeadset },
+    // The two last slots: the desks that pertain to this person (by job title), then Chat.
+    ...[
+      { href: "/field", label: "Field", icon: IconHardHat, rel: "field" as const },
+      { href: "/support", label: "Support", icon: IconHeadset, rel: "support" as const },
+      { href: "/dev", label: "Dev", icon: IconTerminal, rel: "dev" as const },
+      { href: "/chat", label: "Chat", icon: IconChat, rel: null },
+    ]
+      .filter((d) => !d.rel || pertains(d.rel, viewer))
+      .slice(0, 2),
   ];
 
   return (
@@ -78,13 +86,13 @@ export function MobileShell({ viewer }: { viewer: Viewer }) {
           {tabs.map((tab) =>
             tab === null ? (
               <li key="new" className="grid place-items-center drop-shadow-[0_10px_14px_rgb(26_79_67/0.35)]">
-                <button
-                  type="button"
-                  aria-label="New ticket"
+                <Link
+                  href="/tickets/new"
+                  aria-label="Log a ticket"
                   className="-mt-7 grid h-14 w-16 place-items-center bg-forest-700 text-paper shadow-[inset_0_1px_0_rgb(255_255_255/0.15)] transition active:scale-95"
                 >
                   <IconPlus size={24} strokeWidth={2} />
-                </button>
+                </Link>
               </li>
             ) : (
               <li key={tab.href} className="h-full">
