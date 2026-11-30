@@ -141,6 +141,14 @@ async function findClient(p: AiPerson, name: unknown) {
   return (data ?? []) as Record<string, unknown>[];
 }
 
+/** Groups people name instead of people: what they say, and which job titles belong. */
+const GROUPS: { said: RegExp; arg: RegExp; title: RegExp; label: string }[] = [
+  { said: /\b(technicians|techs|field (team|guys|people|technicians))\b/, arg: /^(all )?(the )?(technicians?|techs?|field( team)?)$/, title: /technician|field/i, label: "the technicians" },
+  { said: /\b(developers|devs|dev team)\b/, arg: /^(all )?(the )?(developers?|devs?|dev team)$/, title: /develop|programmer|software/i, label: "the developers" },
+  { said: /\b(support team|support engineers|all (of )?support|the support desk)\b/, arg: /^(all )?(the )?support( team| engineers?| desk)?$/, title: /support|service desk|help ?desk/i, label: "the support team" },
+];
+const SELF = /\b(me|myself|i'll take|i will take|i'll do|i will do|i'm on it)\b/;
+
 /* ── The tools ── */
 
 const S = (type: string, description?: string, extra: Partial<Schema> = {}): Schema => ({ type, ...(description ? { description } : {}), ...extra });
@@ -437,7 +445,7 @@ export const TOOLS: ToolDef[] = [
         category: S("string", "A category from the workspace's list, if one clearly fits"),
         client: S("string", "Client name, whenever the person names one"),
         site: S("string", "Site name at that client, if named"),
-        people: S("array", "Everyone the person says to put on it, by first name; 'me' for the person asking. Always include names they mention.", { items: S("string") }),
+        people: S("array", "Everyone the person says to put on it: first names, 'me' only if they say themselves, or a group: 'technicians', 'developers', 'support'. Always include names and groups they mention.", { items: S("string") }),
       },
       required: ["desk", "title", "priority"],
     }),
@@ -445,21 +453,29 @@ export const TOOLS: ToolDef[] = [
       // Always pass client, site and people when the person names them (the server double-checks against their words).
       const title = str(a.title, 140);
       if (title.length < 3) return { result: { error: "The title needs at least 3 characters." } };
-      const desk = (["support", "field", "dev"] as const).find((d) => d === a.desk) ?? "support";
+      let desk: "support" | "field" | "dev" = (["support", "field", "dev"] as const).find((d) => d === a.desk) ?? "support";
       const priority = PRIOS.includes(String(a.priority)) ? String(a.priority) : "medium";
       const said = (p.said ?? "").toLowerCase();
       // The model sometimes drops a client or a name the person clearly said: check their words against real names.
       if (!str(a.client) && said) {
         const { data: names } = await p.supabase.from("clients").select("name").eq("org_id", p.orgId).is("archived_at", null);
-        const hit = (names ?? []).map((c) => c.name as string).filter((n) => said.includes(n.toLowerCase())).sort((x, y) => y.length - x.length)[0];
+        const all = (names ?? []).map((c) => c.name as string);
+        const whole = all.filter((n) => said.includes(n.toLowerCase())).sort((x, y) => y.length - x.length)[0];
+        // Or a distinctive word of the name ("Fenwick" for "Fenwick & Co"), when only one client has it.
+        const COMMON = /^(the|and|hotel|college|school|centre|center|medical|dental|logistics|group|company|limited|ltd|pty|holdings|services|solutions|studios?|freight)$/;
+        const word = (n: string) => n.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !COMMON.test(w));
+        const byWord = all.filter((n) => word(n).some((w) => new RegExp(`\\b${w}\\b`).test(said)));
+        const hit = whole ?? (byWord.length === 1 ? byWord[0] : undefined);
         if (hit) a.client = hit;
       }
       const [{ data: cats }, people, clients] = await Promise.all([p.supabase.from("ticket_categories").select("name").eq("org_id", p.orgId), members(p), a.client ? findClient(p, a.client) : Promise.resolve([])]);
-      if ((!Array.isArray(a.people) || !a.people.length) && said) {
-        const named = people.filter((m) => m.id !== p.userId && new RegExp(`\\b${first(m.name).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(said)).map((m) => first(m.name));
-        const me = /\b(me|myself|i'll take it|assign (it )?to me)\b/.test(said) ? ["me"] : [];
-        if (named.length || me.length) a.people = [...me, ...named];
-      }
+      // People: what the model passed, checked against what the person actually said.
+      const asked = (Array.isArray(a.people) ? a.people : []).map((x) => str(x, 60).toLowerCase()).filter(Boolean);
+      const groups = GROUPS.filter((g) => g.said.test(said) || asked.some((x) => g.arg.test(x)));
+      const namedInWords = people.filter((m) => m.id !== p.userId && new RegExp(`\\b${first(m.name).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(said)).map((m) => first(m.name).toLowerCase());
+      const selfSaid = SELF.test(said);
+      const fromArgs = asked.filter((x) => !groups.some((g) => g.arg.test(x)) && !(x === "me" || x === "myself" || x === first(people.find((m) => m.id === p.userId)?.name ?? "").toLowerCase()) );
+      a.people = [...new Set([...(selfSaid ? ["me"] : []), ...fromArgs, ...namedInWords])];
       const category = (cats ?? []).map((c) => c.name as string).find((c) => c.toLowerCase() === str(a.category).toLowerCase()) ?? null;
       const wanted = str(a.client, 120);
       const client = clients.find((c) => (c.name as string).toLowerCase() === wanted.toLowerCase()) ?? (clients.length === 1 ? clients[0] : undefined);
@@ -468,6 +484,14 @@ export const TOOLS: ToolDef[] = [
       const site = siteWanted ? sites.find((s) => (s.name as string).toLowerCase().includes(siteWanted.toLowerCase())) : sites.length === 1 ? sites[0] : undefined;
       const notes: string[] = [];
       const team: string[] = [];
+      // Sending the technicians means someone goes on site, unless they said otherwise.
+      if (groups.some((g) => g.label === "the technicians") && !/\b(support desk|dev desk|bug|remote(ly)?)\b/.test(said)) desk = "field";
+      for (const g of groups) {
+        const inGroup = people.filter((m) => m.title && g.title.test(m.title));
+        if (!inGroup.length) notes.push(`Nobody here has a job title for ${g.label}.`);
+        else if (!p.isAdmin) notes.push(`Only admins put other people on tickets; ${g.label} weren't added.`);
+        else for (const m of inGroup) if (!team.includes(m.id) && team.length < 12) team.push(m.id);
+      }
       for (const raw of Array.isArray(a.people) ? a.people.slice(0, 12) : []) {
         const n = str(raw, 60).toLowerCase();
         const m = n === "me" || n === "myself" ? people.find((x) => x.id === p.userId) : people.find((x) => x.name.toLowerCase() === n) ?? people.find((x) => x.name.toLowerCase().startsWith(n));
@@ -485,6 +509,7 @@ export const TOOLS: ToolDef[] = [
       if (category) lines.push(["Category", category]);
       if (team.length) lines.push(["On it", team.map((id) => first(people.find((m) => m.id === id)?.name ?? "someone")).join(", ")]);
       if (payload.details) lines.push(["Details", payload.details.length > 160 ? `${payload.details.slice(0, 157)}…` : payload.details]);
+      if (notes.length) lines.push(["Note", notes.join(" ")]);
       return { result: { prepared: true, shown_to_person: lines, notes }, cards: [{ type: "proposal", id: crypto.randomUUID(), kind: "log_ticket", heading: title, lines, payload }] };
     },
   },

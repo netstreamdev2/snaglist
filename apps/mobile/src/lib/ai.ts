@@ -8,17 +8,34 @@ import { API_URL } from "./trips";
  * this person (RLS), and it changes nothing until they confirm a card.
  */
 
+/** A fresh access token: refreshed first when it's about to run out (the app may have slept). */
+async function token(force = false): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  const s = data.session;
+  if (!s) return null;
+  const soon = (s.expires_at ?? 0) * 1000 - Date.now() < 60_000;
+  if (force || soon) {
+    const { data: fresh } = await supabase.auth.refreshSession();
+    return fresh.session?.access_token ?? null;
+  }
+  return s.access_token;
+}
+
 async function post<T>(path: string, body: Record<string, unknown>, fallback: T): Promise<T> {
   try {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (!token) return fallback;
-    const res = await fetch(`${API_URL}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify(body),
-    });
-    return (await res.json()) as T;
+    for (const force of [false, true]) {
+      const t = await token(force);
+      if (!t) return fallback;
+      const res = await fetch(`${API_URL}${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` },
+        body: JSON.stringify(body),
+      });
+      // An expired sign-in: refresh it once and try again, quietly.
+      if (res.status === 401 && !force) continue;
+      return (await res.json()) as T;
+    }
+    return fallback;
   } catch {
     return fallback;
   }

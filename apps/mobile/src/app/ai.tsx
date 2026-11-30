@@ -1,7 +1,7 @@
 import * as Haptics from "@/lib/haptics";
 import { router } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeInUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SnagAvatar } from "@/components/ai-mark";
@@ -19,7 +19,7 @@ import { color, font } from "@/lib/theme";
  * conversation stays while the app is open.
  */
 
-type Turn = AiTurn & { id: number; done?: Record<string, AiActResult> };
+type Turn = AiTurn & { id: number; done?: Record<string, AiActResult>; failed?: boolean; question?: string };
 let turns: Turn[] = [];
 let busy = false;
 const listeners = new Set<() => void>();
@@ -67,14 +67,14 @@ function CardView({ card, done, onDo }: { card: AiCard; done?: AiActResult; onDo
     );
   const verb = card.kind === "log_ticket" ? "Log it" : card.kind === "move_ticket" ? "Do it" : card.kind === "ticket_update" ? "Post it" : "Add it";
   return (
-    <Animated.View entering={FadeInUp.duration(260)} style={{ borderWidth: 1, borderColor: left ? color.sand300 : SNAG_AI.bg, borderLeftWidth: 4, backgroundColor: color.paper, opacity: left ? 0.6 : 1 }}>
+    <Animated.View entering={FadeInUp.duration(260)} style={{ alignSelf: "stretch", borderWidth: 1, borderColor: left ? color.sand300 : SNAG_AI.bg, borderLeftWidth: 4, backgroundColor: color.paper, opacity: left ? 0.6 : 1 }}>
       <View style={{ padding: 12, gap: 6 }}>
         <Text style={{ fontFamily: font.monoMedium, fontSize: 9.5, letterSpacing: 1, color: SNAG_AI.bg, textTransform: "uppercase" }}>Ready when you are</Text>
         <Text style={{ fontFamily: font.uiSemibold, fontSize: 15, color: color.ink }}>{card.heading}</Text>
         {card.lines.map(([k, v]) => (
-          <View key={k} style={{ flexDirection: "row", gap: 10 }}>
-            <Text style={{ width: 78, fontFamily: font.ui, fontSize: 12.5, color: color.ink3 }}>{k}</Text>
-            <Text style={{ flex: 1, fontFamily: font.ui, fontSize: 12.5, color: color.ink }}>{v}</Text>
+          <View key={k} style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
+            <Text style={{ width: 78, fontFamily: font.ui, fontSize: 13, color: color.ink3 }}>{k}</Text>
+            <Text style={{ flex: 1, flexShrink: 1, fontFamily: font.ui, fontSize: 13.5, lineHeight: 19, color: color.ink }}>{v}</Text>
           </View>
         ))}
       </View>
@@ -120,6 +120,7 @@ export default function AiScreen() {
   const thinking = useSyncExternalStore(subscribe, () => busy);
   const [text, setText] = useState("");
   const scroller = useRef<ScrollViewInstance>(null);
+  const input = useRef<TextInputInstance>(null);
   const orgId = viewer?.workspace?.id;
   const first = viewer?.firstName ?? "there";
   const isAdmin = viewer?.role === "admin";
@@ -134,14 +135,17 @@ export default function AiScreen() {
   const send = async (q: string) => {
     const question = q.trim();
     if (!question || busy || !orgId) return;
+    // Android keyboards can re-commit text still being composed: clear the field itself too.
     setText("");
+    input.current?.clear();
     void Haptics.selectionAsync();
     const next: Turn[] = [...turns, { id: ++seq, role: "user", text: question }];
     setTurns(next);
     setBusy(true);
-    const answer = await askAi(orgId, next, { page: "phone" });
+    const history = next.filter((t, i) => !t.failed && !(t.role === "user" && next[i + 1]?.failed));
+    const answer = await askAi(orgId, history, { page: "phone" });
     setBusy(false);
-    setTurns([...turns, { id: ++seq, role: "assistant", text: answer.ok ? answer.reply : answer.error, cards: answer.ok ? answer.cards : [] }]);
+    setTurns([...turns, answer.ok ? { id: ++seq, role: "assistant", text: answer.reply, cards: answer.cards } : { id: ++seq, role: "assistant", text: answer.error, cards: [], failed: true, question }]);
   };
 
   const act = async (turnId: number, card: Extract<AiCard, { type: "proposal" }>) => {
@@ -199,9 +203,20 @@ export default function AiScreen() {
             <Animated.View key={t.id} entering={FadeInDown.duration(260)} style={{ flexDirection: "row", gap: 10 }}>
               <SnagAvatar size={26} />
               <View style={{ flex: 1, gap: 8 }}>
-                <Text style={{ fontFamily: font.ui, fontSize: 15, lineHeight: 21, color: color.ink }}>{t.text}</Text>
+                <Text style={{ fontFamily: font.ui, fontSize: 15, lineHeight: 21, color: t.failed ? color.breach : color.ink }}>{t.text}</Text>
+                {t.failed && t.question ? (
+                  <Pressable
+                    onPress={() => {
+                      setTurns(turns.filter((x) => x.id !== t.id && !(x.role === "user" && x.text === t.question && x.id === t.id - 1)));
+                      void send(t.question!);
+                    }}
+                    style={{ alignSelf: "flex-start", height: 36, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }}
+                  >
+                    <Text style={{ fontFamily: font.uiSemibold, fontSize: 13, color: color.ink }}>Try again</Text>
+                  </Pressable>
+                ) : null}
                 {t.cards && t.cards.length > 0 && (
-                  <View style={{ gap: 6, flexDirection: t.cards.every((c) => c.type === "figure") ? "row" : "column", flexWrap: "wrap" }}>
+                  <View style={t.cards.every((c) => c.type === "figure") ? { gap: 6, flexDirection: "row", flexWrap: "wrap" } : { gap: 6, alignSelf: "stretch" }}>
                     {t.cards.map((c, i) => (
                       <CardView key={c.type === "proposal" ? c.id : `${c.type}-${i}`} card={c} done={c.type === "proposal" ? t.done?.[c.id] : undefined} onDo={(card) => act(t.id, card)} />
                     ))}
@@ -222,6 +237,7 @@ export default function AiScreen() {
       <View style={{ padding: 10, paddingBottom: insets.bottom + 10, borderTopWidth: 1, borderTopColor: color.sand300, backgroundColor: color.paper }}>
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, borderWidth: 1, borderColor: text ? SNAG_AI.bg : color.sand300, paddingLeft: 12, paddingRight: 6, paddingVertical: 6 }}>
           <TextInput
+            ref={input}
             value={text}
             onChangeText={setText}
             multiline
