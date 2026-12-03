@@ -6,7 +6,7 @@ import { SupportCard } from "@/components/support-card";
 import { ScreenHeader, T } from "@/components/ui";
 import { loadSupport, type Grant, type Request } from "@/lib/data";
 import { useAuth } from "@/lib/session";
-import { supabase } from "@/lib/supabase";
+import { supabase, topic } from "@/lib/supabase";
 import { color } from "@/lib/theme";
 
 /** Support access, for admins: answer Snaglist support's request, or watch and end live access. */
@@ -25,7 +25,7 @@ export default function Support() {
     let live = true;
     loadSupport(orgId).then((s) => live && setState(s));
     const ch = supabase
-      .channel(`support-screen:${orgId}`)
+      .channel(topic(`support-screen:${orgId}`))
       .on("postgres_changes", { event: "*", schema: "public", table: "support_grants", filter: `org_id=eq.${orgId}` }, () => void loadSupport(orgId).then((s) => live && setState(s)))
       .on("postgres_changes", { event: "*", schema: "public", table: "support_requests", filter: `org_id=eq.${orgId}` }, () => void loadSupport(orgId).then((s) => live && setState(s)))
       .subscribe();

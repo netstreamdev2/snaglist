@@ -2,6 +2,7 @@ import * as Haptics from "@/lib/haptics";
 import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { router } from "expo-router";
 import { Thermo } from "@/components/tickets";
 import { Button, Icon, T, type IconName } from "@/components/ui";
 import { fmt, moveTicket, postTicketUpdate, type Person } from "@/lib/data";
@@ -340,6 +341,20 @@ export function MovePanel({ ticket, canMove, now, sinceMs, people, onMoved }: { 
                 <Icon name={closingMs >= 0 ? "Check" : "Alert"} size={15} color={closingMs >= 0 ? color.ok : color.breach} />
                 <Text style={{ fontFamily: font.uiMedium, fontSize: 13, color: closingMs >= 0 ? color.ok : color.breach }}>Closing now: SLA {closingMs >= 0 ? `met with ${span(closingMs / 60000)} to spare` : `missed by ${span(-closingMs / 60000)}`}</Text>
               </View>
+              {/* On site: the client signs on this phone, and that closes it. */}
+              <Pressable
+                onPress={() => router.push({ pathname: "/sign-off", params: { id: ticket.id, resolution } })}
+                style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderWidth: 1.5, borderColor: color.forest700, backgroundColor: pressed ? color.forest50 : color.paper })}
+              >
+                <View style={{ width: 38, height: 38, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700 }}>
+                  <Icon name="Signature" size={20} color={color.paper} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: font.uiBold, fontSize: 15, color: color.forest800 }}>Client signs on this phone</Text>
+                  <Text style={{ fontFamily: font.ui, fontSize: 12.5, color: color.ink3 }}>{ticket.desk === "field" ? "Hand it over: they check the work, sign and rate it" : "If they're with you: they check the work and sign"}</Text>
+                </View>
+                <Icon name="ChevronRight" size={18} color={color.forest700} />
+              </Pressable>
             </>
           ) : (
             <>

@@ -7,7 +7,7 @@ import { TicketRow, useNow } from "@/components/tickets";
 import { Icon, T } from "@/components/ui";
 import { loadDirectory, loadTickets, type Person } from "@/lib/data";
 import { useAuth } from "@/lib/session";
-import { supabase } from "@/lib/supabase";
+import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
 import { code, isOn, isOpen, sla, type Ticket } from "@/lib/tickets";
 
@@ -48,7 +48,7 @@ export default function Tickets() {
       }, 200);
     };
     reload();
-    const ch = supabase.channel(`tickets:${orgId}`).on("postgres_changes", { event: "*", schema: "public", table: "tickets", filter: `org_id=eq.${orgId}` }, reload).subscribe();
+    const ch = supabase.channel(topic(`tickets:${orgId}`)).on("postgres_changes", { event: "*", schema: "public", table: "tickets", filter: `org_id=eq.${orgId}` }, reload).subscribe();
     return () => {
       live = false;
       if (timer.current) clearTimeout(timer.current);

@@ -12,12 +12,12 @@ import { loadClients } from "@/lib/clients-data";
 export const metadata: Metadata = { title: "Log a ticket" };
 
 /** Everyone logs tickets. The workspace's categories and SLA times come from the database (as the signed-in person). */
-async function NewTicket({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
+async function NewTicket({ searchParams }: { searchParams: Promise<{ client?: string; desk?: string }> }) {
   const viewer = await getViewer();
   if (!viewer.workspace) redirect("/platform");
   if (viewer.support) redirect("/tickets");
   const supabase = await createClient();
-  const [{ client: startClient }, records] = await Promise.all([searchParams, loadClients(viewer.workspace.id)]);
+  const [{ client: startClient, desk: startDesk }, records] = await Promise.all([searchParams, loadClients(viewer.workspace.id)]);
   const [cats, sla] = await Promise.all([
     supabase.from("ticket_categories").select("name").eq("org_id", viewer.workspace.id).order("name"),
     supabase.from("sla_policies").select("priority, minutes").eq("org_id", viewer.workspace.id),
@@ -42,12 +42,13 @@ async function NewTicket({ searchParams }: { searchParams: Promise<{ client?: st
         sla={Object.fromEntries((sla.data ?? []).map((r) => [r.priority as Level, r.minutes as number]))}
         clients={records}
         startClient={typeof startClient === "string" ? startClient : undefined}
+        startDesk={startDesk === "support" || startDesk === "field" || startDesk === "dev" ? startDesk : undefined}
       />
     </div>
   );
 }
 
-export default function Page({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
+export default function Page({ searchParams }: { searchParams: Promise<{ client?: string; desk?: string }> }) {
   return (
     <Suspense fallback={null}>
       <NewTicket searchParams={searchParams} />

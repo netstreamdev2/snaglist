@@ -1,6 +1,13 @@
 // Phone-only icons, drawn to the same grammar as the web set (24px grid, 1.6 stroke, square caps,
 // one soft accent fill). Kept apart from icon-data.ts, which is regenerated from the web.
 export const EXTRA_ICONS = {
+  // A signature over a line, copied from the web's IconSignature (client sign-off).
+  Signature: [{ tag: "path", accent: false, d: "M3.5 16.5c1.8-2.6 3.4-8.5 5.4-8.5 2.3 0-.7 8.4 1.5 8.4 1.3 0 2.2-3 3.5-3 1.1 0 .9 2 2.1 2 .8 0 1.6-.5 2.5-1.2M3.5 20.5h17" }],
+  // Two sharp links joined, copied from the web's IconLink (customer links).
+  Link: [
+    { tag: "path", accent: true, d: "M3.5 9h8v6h-8z" },
+    { tag: "path", accent: false, d: "M10 9H3.5v6H10M14 9h6.5v6H14M8.5 12h7" },
+  ],
   // A microphone: a sharp capsule on a stand (the stand curves because a mic stand does).
   Mic: [
     { tag: "path", accent: true, d: "M9 3.5h6v9.5H9z" },

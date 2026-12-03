@@ -12,7 +12,7 @@ import { loadChannels, openDm } from "@/lib/chat-data";
 import { chatPeople, lastMessages, usePresence } from "@/lib/chat-mobile";
 import { kitFor } from "@/lib/kits";
 import { useAuth } from "@/lib/session";
-import { supabase } from "@/lib/supabase";
+import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
 
 const ORDER = ["general", "support", "field", "dev"];
@@ -60,7 +60,7 @@ export default function Chat() {
       timer.current = setTimeout(() => void load(), 300);
     };
     const ch = supabase
-      .channel(`chat-list:${orgId}:${me}`)
+      .channel(topic(`chat-list:${orgId}:${me}`))
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages", filter: `org_id=eq.${orgId}` }, reload)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_channels", filter: `org_id=eq.${orgId}` }, reload)
       .subscribe();

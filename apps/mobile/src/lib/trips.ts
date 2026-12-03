@@ -4,7 +4,7 @@ import * as Location from "expo-location";
 import * as Sharing from "expo-sharing";
 import { extractTextFromImage, isSupported as canRead } from "expo-text-extractor";
 import type { Viewer } from "./session";
-import { supabase } from "./supabase";
+import { supabase, topic } from "./supabase";
 
 /*
  * Trips: four ways to log kilometres, all ending in one record.
@@ -336,7 +336,7 @@ export function useTripsLive(me: string | undefined, onChange: () => void) {
     if (!me) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ch = supabase
-      .channel(`my-trips:${me}`)
+      .channel(topic(`my-trips:${me}`))
       .on("postgres_changes", { event: "*", schema: "public", table: "trips", filter: `user_id=eq.${me}` }, () => {
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => latest.current(), 300);

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { IconArrowRight, IconHardHat, IconNavigate, IconPin, IconTimer } from "@/components/icons";
+import { IconArrowRight, IconHardHat, IconNavigate, IconPin, IconSignature, IconTimer } from "@/components/icons";
 import { useLive, usePeople } from "@/components/live/live-data";
 import { Avatar } from "@/components/ui/avatar";
 import { PriorityMark, SlaChip } from "@/components/ui/primitives";
@@ -70,7 +70,10 @@ function Check({ size = 16 }: { size?: number }) {
   );
 }
 
-function JobRow({ t, me, isAdmin, readOnly, index }: { t: Ticket; me: string; isAdmin: boolean; readOnly: boolean; index: number }) {
+/** How the client signed off a closed job (from ticket_signoffs). */
+export type FieldSignoff = { name: string | null; signed: boolean; rating: number | null; why: string | null };
+
+function JobRow({ t, me, isAdmin, readOnly, index, signoff }: { t: Ticket; me: string; isAdmin: boolean; readOnly: boolean; index: number; signoff?: FieldSignoff }) {
   const router = useRouter();
   const [moving, setMoving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -214,7 +217,19 @@ function JobRow({ t, me, isAdmin, readOnly, index }: { t: Ticket; me: string; is
                 <IconArrowRight size={15} />
               </button>
             ) : t.status === "done" ? (
-              <span className="text-[12.5px] font-semibold whitespace-nowrap text-ok">Signed off</span>
+              signoff?.signed ? (
+                <span className="flex items-center gap-1.5 text-[12.5px] font-semibold whitespace-nowrap text-ok" title={signoff.rating ? `Rated ${signoff.rating}/5` : undefined}>
+                  <IconSignature size={16} />
+                  Signed by {signoff.name?.split(" ")[0]}
+                  {signoff.rating ? <span className="code-tag text-[11px] text-ink-3">{signoff.rating}/5</span> : null}
+                </span>
+              ) : signoff ? (
+                <span className="text-[12.5px] font-semibold whitespace-nowrap text-ink-3" title={signoff.why ?? undefined}>
+                  Closed · no signature
+                </span>
+              ) : (
+                <span className="text-[12.5px] font-semibold whitespace-nowrap text-ok">Signed off</span>
+              )
             ) : (
               <Link href={`/tickets?ticket=${t.code}`} className="flex h-9 shrink-0 items-center gap-1.5 border border-sand-300 px-3 text-[13px] font-semibold whitespace-nowrap text-ink-2 hover:bg-sand-50">
                 Open <IconArrowRight size={14} />
@@ -300,7 +315,7 @@ function JobRow({ t, me, isAdmin, readOnly, index }: { t: Ticket; me: string; is
 
 /* ── The page ─────────────────────────────────────────────── */
 
-export function FieldBoard({ me, isAdmin, readOnly, onRoad, kmMonth, closedToday }: { me: string; isAdmin: boolean; readOnly: boolean; onRoad: Road[]; kmMonth: Record<string, number>; closedToday: string[] }) {
+export function FieldBoard({ me, isAdmin, readOnly, onRoad, kmMonth, closedToday, signoffs = {} }: { me: string; isAdmin: boolean; readOnly: boolean; onRoad: Road[]; kmMonth: Record<string, number>; closedToday: string[]; signoffs?: Record<string, FieldSignoff> }) {
   const { tickets } = useLive();
   const people = usePeople();
   const [mineOnly, setMineOnly] = useState(false);
@@ -458,7 +473,7 @@ export function FieldBoard({ me, isAdmin, readOnly, onRoad, kmMonth, closedToday
           )}
         </div>
         {shown.map((t, i) => (
-          <JobRow key={t.id} t={t} me={me} isAdmin={isAdmin} readOnly={readOnly} index={i} />
+          <JobRow key={t.id} t={t} me={me} isAdmin={isAdmin} readOnly={readOnly} index={i} signoff={signoffs[t.id]} />
         ))}
         {!shown.length && <p className="border border-dashed border-sand-400 bg-paper px-5 py-10 text-center text-[14px] text-ink-3">{stage ? "Nothing at this stage right now." : mineOnly ? "You're not on any field jobs." : "No field jobs open."}</p>}
       </section>

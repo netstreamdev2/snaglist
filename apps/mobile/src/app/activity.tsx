@@ -7,7 +7,7 @@ import { Card, Icon, ScreenHeader, T, type IconName } from "@/components/ui";
 import { loadAlerts, type Alert } from "@/lib/data";
 import { KITS, type Kit } from "@/lib/kits";
 import { useAuth } from "@/lib/session";
-import { supabase } from "@/lib/supabase";
+import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
 
 /** Each kind of event wears its own kit, so the feed reads at a glance. */
@@ -45,7 +45,7 @@ export default function Activity() {
   useEffect(() => {
     if (!orgId || !isAdmin) return;
     const ch = supabase
-      .channel(`alerts:${orgId}`)
+      .channel(topic(`alerts:${orgId}`))
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "audit_events", filter: `org_id=eq.${orgId}` }, () => void load())
       .subscribe();
     return () => {

@@ -11,7 +11,7 @@ import { loadHomeAlerts, loadSupport, type HomeAlert, type Request } from "@/lib
 import { lastSeen, markSeen } from "@/lib/alerts-seen";
 import { KITS } from "@/lib/kits";
 import { useAuth } from "@/lib/session";
-import { supabase } from "@/lib/supabase";
+import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
 
 /** Alerts: what changed on tickets that concern you (admins: the whole desk, and support asking for access). */
@@ -53,7 +53,7 @@ export default function Alerts() {
       }, 200);
     };
     reload();
-    let ch = supabase.channel(`alerts-page:${orgId}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "ticket_events", filter: `org_id=eq.${orgId}` }, reload);
+    let ch = supabase.channel(topic(`alerts-page:${orgId}`)).on("postgres_changes", { event: "INSERT", schema: "public", table: "ticket_events", filter: `org_id=eq.${orgId}` }, reload);
     if (isAdmin) ch = ch.on("postgres_changes", { event: "*", schema: "public", table: "support_requests", filter: `org_id=eq.${orgId}` }, reload);
     ch.subscribe();
     return () => {

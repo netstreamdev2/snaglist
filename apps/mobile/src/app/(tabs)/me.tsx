@@ -13,7 +13,7 @@ import { permission, type Permission } from "@/lib/notifications";
 import { useNotifyPrefs } from "@/lib/notify-prefs";
 import { useAuth } from "@/lib/session";
 import { drivesForWork } from "@/lib/trips";
-import { supabase } from "@/lib/supabase";
+import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
 
 /** A row that opens a screen: a kit block with an icon, the label, a line under it, and a chevron. */
@@ -65,7 +65,7 @@ export default function Me() {
     const read = () => loadSupport(orgId).then((s) => live && setSupport(s.live ? "live" : s.request ? "asking" : "locked"));
     void read();
     const ch = supabase
-      .channel(`me-support:${orgId}`)
+      .channel(topic(`me-support:${orgId}`))
       .on("postgres_changes", { event: "*", schema: "public", table: "support_grants", filter: `org_id=eq.${orgId}` }, () => void read())
       .on("postgres_changes", { event: "*", schema: "public", table: "support_requests", filter: `org_id=eq.${orgId}` }, () => void read())
       .subscribe();

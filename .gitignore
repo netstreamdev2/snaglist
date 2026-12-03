@@ -18,3 +18,5 @@ npm-debug.log*
 # Supabase CLI cache
 supabase/.temp/
 *.local.mjs
+.vercel
+.env*

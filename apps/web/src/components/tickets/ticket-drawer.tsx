@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PriorityEditor, SlaClock, TeamEditor, UpdateComposer, useCanMove, WorkPanel } from "./ticket-handling";
 import { TicketFiles } from "./ticket-files";
+import { TicketSignoff } from "./ticket-signoff";
+import { CustomerLink } from "./customer-link";
 import { cn } from "@/lib/cn";
 import { addMinutes, formatDuration, formatWhen, minutesBetween } from "@/lib/datetime";
 import { isClosed, statusMeta, type Person, type Ticket } from "@/lib/mock-data";
@@ -98,6 +100,14 @@ function stepsFromEvents(rows: EventRow[], people: Record<string, Person>): Step
     if (e.kind === "waiting") return { key, when, title: `${who} updated the wait`, detail: `On ${str(d.waiting_on) ?? "—"}${str(d.waiting_ref) ? ` · ref ${d.waiting_ref}` : ""}`, quote: str(d.note), tone: "done" as const };
     if (e.kind === "resolution") return { key, when, title: `${who} edited the resolution`, quote: str(d.resolution), tone: "done" as const };
     if (e.kind === "priority") return { key, when, title: `${who} made it ${LEVEL_LABEL[String(d.to)] ?? d.to}`, detail: `Was ${LEVEL_LABEL[String(d.from)] ?? d.from}`, tone: "warn" as const };
+    if (e.kind === "customer_link") return { key, when, title: d.action === "revoked" ? `${who} stopped the customer link` : d.action === "renewed" ? `${who} sent the customer a new link` : `${who} shared the ticket with the customer`, detail: str(d.hint) ? `Link ending …${d.hint}` : undefined, tone: "done" as const };
+    if (e.kind === "customer_message") return d.from_customer ? { key, when, title: `${str(d.name) ?? "The customer"} wrote (customer)`, quote: str(d.body), tone: "warn" as const } : { key, when, title: `${who} wrote to the customer`, quote: str(d.body), tone: "done" as const };
+    if (e.kind === "signoff") {
+      const rated = typeof d.rating === "number" ? `Rated ${d.rating}/5` : undefined;
+      return d.signed
+        ? { key, when, title: `${who} collected the client’s signature`, detail: [str(d.name) && `Signed by ${d.name}`, rated].filter(Boolean).join(" · ") || undefined, quote: str(d.comment), tone: "done" as const }
+        : { key, when, title: `${who} closed it without a client signature`, detail: str(d.no_signature), tone: "warn" as const };
+    }
     if (e.kind === "attachment") return { key, when, title: `${who} added ${d.what === "voice" ? "a voice note" : "a photo"}`, tone: "done" as const };
     if (e.kind === "sla_risk") return { key, when, title: "SLA at risk", detail: "Snaglist warned the team", tone: "warn" as const };
     if (e.kind === "sla_breached") return { key, when, title: "SLA breached", detail: "Snaglist told the team and the admins", tone: "warn" as const };
@@ -291,6 +301,8 @@ export function TicketDrawer({
                 </div>
               )}
               {live && t.dueAtMs !== undefined && <WorkPanel key={`${t.id}-${t.status}`} t={t} sinceMs={sinceMs} id="ticket-work" />}
+              {live && t.dueAtMs !== undefined && <CustomerLink t={t} version={version + (events?.rows.length ?? 0)} />}
+              {live && t.dueAtMs !== undefined && isClosed(t.status) && <TicketSignoff ticketId={t.id} version={version + (events?.rows.length ?? 0)} people={people} />}
 
               <section>
                 <h3 className="print-label mb-2 text-ink-3">What&rsquo;s wrong</h3>

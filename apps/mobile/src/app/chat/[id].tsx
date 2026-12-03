@@ -22,7 +22,7 @@ import { chatPeople, saveToGallery, setOpenChat, stoppedTyping, uploadFromPhone,
 import { loadTickets } from "@/lib/data";
 import { kitFor, type Kit } from "@/lib/kits";
 import { useAuth } from "@/lib/session";
-import { supabase } from "@/lib/supabase";
+import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
 import { DESKS, type Ticket } from "@/lib/tickets";
 
@@ -326,7 +326,7 @@ export default function ConversationScreen() {
   useEffect(() => {
     if (!id || !orgId) return;
     const ch = supabase
-      .channel(`chat-room:${id}:${me}`)
+      .channel(topic(`chat-room:${id}:${me}`))
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages", filter: `channel_id=eq.${id}` }, (p) => {
         const m = messageFromRow(p.new);
         setMessages((prev) => (prev?.some((x) => x.id === m.id) ? prev : [...(prev ?? []), m]));

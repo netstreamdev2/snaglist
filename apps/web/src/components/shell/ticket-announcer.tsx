@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { usePeople } from "@/components/live/live-data";
 import { IconArrowRight, IconChat, IconClose, IconPlus, IconTeam, IconTimer } from "@/components/icons";
 
-type Notice = { key: string; kind: "created" | "added" | "risk" | "breached" | "update" | "moved"; code: string; title: string; actor: string | null; line?: string; leaving?: boolean };
+type Notice = { key: string; kind: "created" | "added" | "risk" | "breached" | "update" | "moved" | "customer"; code: string; title: string; actor: string | null; line?: string; leaving?: boolean };
 
 const SLA_LOOK = {
   risk: { bg: "#b45309", label: "About to breach", line: "Update it now, or pause it if you're waiting on a third party" },
@@ -58,7 +58,7 @@ export function TicketAnnouncer({ orgId, me, isAdmin }: { orgId: string; me: str
     const channel = supabase
       .channel(`announcer:${orgId}:${me}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "ticket_events", filter: `org_id=eq.${orgId}` }, (p) => {
-        const e = p.new as { id: number; kind: string; actor: string | null; ticket_id: string; detail: { number?: number; title?: string; added?: string[]; body?: string; to?: string; reopened?: boolean; waiting_on?: string } };
+        const e = p.new as { id: number; kind: string; actor: string | null; ticket_id: string; detail: { number?: number; title?: string; added?: string[]; body?: string; to?: string; reopened?: boolean; waiting_on?: string; from_customer?: boolean; name?: string } };
         if (e.actor === me || !allowed("popup", true)) return;
         // SLA about to breach / breached (the database checks every minute): admins hear about any ticket, others about theirs.
         if (e.kind === "sla_risk" || e.kind === "sla_breached") {
@@ -77,6 +77,19 @@ export function TicketAnnouncer({ orgId, me, isAdmin }: { orgId: string; me: str
               .eq("user_id", me)
               .maybeSingle()
               .then(({ data }) => data && show());
+          return;
+        }
+        // The customer wrote through their link: the ticket's people, whoever logged it, and admins ("Ticket updates").
+        if (e.kind === "customer_message" && e.detail.from_customer && allowed("ticketUpdates", true)) {
+          void Promise.all([
+            supabase.from("ticket_assignees").select("user_id").eq("ticket_id", e.ticket_id).eq("user_id", me).maybeSingle(),
+            supabase.from("tickets").select("created_by").eq("id", e.ticket_id).maybeSingle(),
+          ]).then(([a, t]) => {
+            if (!isAdmin && !a.data && t.data?.created_by !== me) return;
+            const notice: Notice = { key: String(e.id), kind: "customer", code: `SNG-${e.detail.number ?? ""}`, title: e.detail.title ?? "", actor: null, line: `${e.detail.name ?? "The customer"}: ${(e.detail.body ?? "").slice(0, 120)}` };
+            setNotices((n) => [notice, ...n].slice(0, 4));
+            timers.current.set(notice.key, window.setTimeout(() => dismiss(notice.key), LIFE_MS * 1.5));
+          });
           return;
         }
         // Updates and moves on a ticket you're on (or logged): by "Ticket updates" in your settings.
@@ -115,7 +128,8 @@ export function TicketAnnouncer({ orgId, me, isAdmin }: { orgId: string; me: str
       {notices.map((n) => {
         const actor = n.actor ? people[n.actor] : undefined;
         const sla = n.kind === "risk" || n.kind === "breached" ? SLA_LOOK[n.kind] : null;
-        const kit = sla ? { bg: sla.bg, fg: "#fffdf9" } : kitFor(n.actor ?? n.key);
+        // Customers aren't members, so no kit: the customer thread's amber.
+        const kit = sla ? { bg: sla.bg, fg: "#fffdf9" } : n.kind === "customer" ? { bg: "#b8873a", fg: "#fffdf9" } : kitFor(n.actor ?? n.key);
         return (
           <div
             key={n.key}
@@ -132,11 +146,11 @@ export function TicketAnnouncer({ orgId, me, isAdmin }: { orgId: string; me: str
               className="flex w-full text-left"
             >
               <span className="grid w-14 shrink-0 place-items-center" style={{ backgroundColor: kit.bg, color: kit.fg }}>
-                {sla ? <IconTimer size={22} /> : n.kind === "created" ? <IconPlus size={22} /> : n.kind === "update" ? <IconChat size={22} /> : n.kind === "moved" ? <IconArrowRight size={22} /> : <IconTeam size={22} />}
+                {sla ? <IconTimer size={22} /> : n.kind === "created" ? <IconPlus size={22} /> : n.kind === "update" || n.kind === "customer" ? <IconChat size={22} /> : n.kind === "moved" ? <IconArrowRight size={22} /> : <IconTeam size={22} />}
               </span>
               <span className="min-w-0 flex-1 px-4 py-3">
                 <span className="code-tag block text-[10.5px] tracking-[0.08em] text-sand-400 uppercase">
-                  {sla ? sla.label : n.kind === "created" ? "New ticket" : n.kind === "update" ? `Update from ${actor?.name.split(" ")[0] ?? "someone"}` : n.kind === "moved" ? `${actor?.name.split(" ")[0] ?? "Someone"} moved it` : "You're on a ticket"} · {n.code}
+                  {sla ? sla.label : n.kind === "created" ? "New ticket" : n.kind === "customer" ? "The customer wrote" : n.kind === "update" ? `Update from ${actor?.name.split(" ")[0] ?? "someone"}` : n.kind === "moved" ? `${actor?.name.split(" ")[0] ?? "Someone"} moved it` : "You're on a ticket"} · {n.code}
                 </span>
                 <span className="mt-0.5 block truncate text-[14px] font-semibold text-paper">{n.title}</span>
                 <span className="block truncate text-[12px] text-on-dark-2">{sla ? sla.line : n.line ? n.line : n.kind === "created" ? `Logged by ${actor?.name ?? "someone"}` : `${actor?.name ?? "An admin"} put you on it`}</span>

@@ -15,7 +15,7 @@ import { SnagAvatar } from "@/components/ai-mark";
 import { FollowUpsCard } from "@/components/crm";
 import { KITS, kitFor } from "@/lib/kits";
 import { useAuth } from "@/lib/session";
-import { supabase } from "@/lib/supabase";
+import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
 import { isOn, isOpen, sla, type Ticket } from "@/lib/tickets";
 
@@ -79,7 +79,7 @@ export default function Today() {
     };
     reload();
     let ch = supabase
-      .channel(`today:${orgId}`)
+      .channel(topic(`today:${orgId}`))
       .on("postgres_changes", { event: "*", schema: "public", table: "tickets", filter: `org_id=eq.${orgId}` }, reload)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "ticket_events", filter: `org_id=eq.${orgId}` }, reload);
     if (isAdmin) ch = ch.on("postgres_changes", { event: "*", schema: "public", table: "support_requests", filter: `org_id=eq.${orgId}` }, reload);

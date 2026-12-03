@@ -5,6 +5,8 @@ import { parseSupportCookie, SUPPORT_COOKIE, SUPPORT_SEEN_COOKIE, supportPageNam
 
 /** Pages anyone can open without signing in. */
 const PUBLIC_PATHS = ["/login"];
+/** Pages for everyone, signed in or not: a customer's private ticket link (/t/<token>). The token is checked by the database. */
+const OPEN_PATHS = ["/t/"];
 
 /**
  * Runs before every page request (Next 16 "proxy", formerly middleware):
@@ -35,6 +37,12 @@ export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   // API routes check their own sign-in (the phone sends a Bearer token, not a browser cookie).
   if (pathname.startsWith("/api/")) return response;
+  if (OPEN_PATHS.some((p) => pathname.startsWith(p))) {
+    // The token is in the path: never send it on as a referrer.
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return response;
+  }
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   if (!signedIn && !isPublic) {

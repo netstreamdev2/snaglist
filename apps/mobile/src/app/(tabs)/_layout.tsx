@@ -12,7 +12,7 @@ import { TicketShape } from "@/components/tickets";
 import { Icon, type IconName } from "@/components/ui";
 import { notify } from "@/lib/notifications";
 import { useAuth } from "@/lib/session";
-import { supabase } from "@/lib/supabase";
+import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
 import { code, STATUS } from "@/lib/tickets";
 
@@ -121,7 +121,7 @@ function useLiveAlerts() {
   }, [me, isAdmin]);
   useEffect(() => {
     if (!orgId || !me) return;
-    let channel = supabase.channel(`phone-alerts:${orgId}:${me}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "ticket_events", filter: `org_id=eq.${orgId}` }, (p) => {
+    let channel = supabase.channel(topic(`phone-alerts:${orgId}:${me}`)).on("postgres_changes", { event: "INSERT", schema: "public", table: "ticket_events", filter: `org_id=eq.${orgId}` }, (p) => {
       const e = p.new as { kind: string; actor: string | null; ticket_id: string; detail: { number?: number; title?: string; to?: string; added?: string[]; reopened?: boolean; body?: string } };
       if (e.actor === me) return;
       const want = prefs();
@@ -154,6 +154,18 @@ function useLiveAlerts() {
             .eq("user_id", me)
             .maybeSingle()
             .then(({ data }) => data && say());
+        return;
+      }
+      // The customer wrote through their private link: the team, whoever logged it, and admins.
+      if (e.kind === "customer_message") {
+        const d = e.detail as { from_customer?: boolean; name?: string; body?: string; number?: number };
+        if (!d.from_customer || !want.ticketUpdates) return;
+        const say = () => void notify(`${d.number ? code(d.number) : "A ticket"}: ${d.name ?? "The customer"} wrote`, String(d.body ?? "").slice(0, 140), { kind: "ticket", url });
+        if (isAdmin) return say();
+        void Promise.all([
+          supabase.from("ticket_assignees").select("user_id").eq("ticket_id", e.ticket_id).eq("user_id", me).maybeSingle(),
+          supabase.from("tickets").select("created_by").eq("id", e.ticket_id).maybeSingle(),
+        ]).then(([a, t]) => (a.data || t.data?.created_by === me) && say());
         return;
       }
       // Changes to a ticket you're on: status, priority, photos and voice notes.

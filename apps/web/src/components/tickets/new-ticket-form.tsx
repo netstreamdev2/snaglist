@@ -59,11 +59,11 @@ function Step({ n, title, hint, children }: { n: string; title: string; hint?: s
 
 type Photo = { id: string; file: File; preview: string };
 
-export function NewTicketForm({ me, orgId, isAdmin, categories, sla, clients: records, startClient }: { me: string; orgId: string; isAdmin: boolean; categories: string[]; sla: Partial<Record<Level, number>>; clients: ClientRecord[]; startClient?: string }) {
+export function NewTicketForm({ me, orgId, isAdmin, categories, sla, clients: records, startClient, startDesk }: { me: string; orgId: string; isAdmin: boolean; categories: string[]; sla: Partial<Record<Level, number>>; clients: ClientRecord[]; startClient?: string; startDesk?: Desk }) {
   const router = useRouter();
   const people = usePeople();
   const { tickets } = useLive();
-  const [desk, setDesk] = useState<Desk | null>(null);
+  const [desk, setDesk] = useState<Desk | null>(startDesk ?? null);
   const [title, setTitle] = useState("");
   const [details, setDetails] = useState("");
   const [category, setCategory] = useState<string | null>(null);

@@ -10,12 +10,14 @@ import { PhotoTray, VoiceNote, VoiceRecorder } from "@/components/attachments";
 import { PersonSelect, TeamStack } from "@/components/person-select";
 import { CategoryGrid, PriorityMeter } from "@/components/pickers";
 import { MovePanel, SlaClock, span, UpdateComposer } from "@/components/ticket-work";
+import { SignoffCard } from "@/components/signoff-card";
+import { CustomerLink } from "@/components/customer-link";
 import { useNow } from "@/components/tickets";
 import { Button, Card, Icon, ScreenHeader, T } from "@/components/ui";
 import { attachFile, fmt, setTeam, loadAttachments, loadDirectory, loadTicket, loadTickets, loadTicketSetup, updateTicket, type Attachment, type LocalFile, type Person, type TicketEvent } from "@/lib/data";
 import { useAuth } from "@/lib/session";
 import { loadClient, type Client } from "@/lib/clients";
-import { supabase } from "@/lib/supabase";
+import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
 import { canMoveTicket, code, DESKS, duration, PRIORITY, STATUS, type Priority, type Status, type Ticket } from "@/lib/tickets";
 
@@ -86,7 +88,7 @@ export default function TicketScreen() {
       setWorkload(counts);
     });
     const ch = supabase
-      .channel(`ticket:${id}`)
+      .channel(topic(`ticket:${id}`))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "tickets", filter: `id=eq.${id}` }, () => void reload())
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "ticket_events", filter: `ticket_id=eq.${id}` }, () => void reload())
       .subscribe();
@@ -163,6 +165,9 @@ export default function TicketScreen() {
       return head + (facts.length ? ` · ${facts.join(" · ")}` : "");
     }
     if (e.kind === "priority") return `changed priority to ${PRIORITY[d.to as Priority]?.label ?? d.to}`;
+    if (e.kind === "customer_link") return d.action === "revoked" ? "stopped the customer link" : d.action === "renewed" ? "sent the customer a new link" : "shared the ticket with the customer";
+    if (e.kind === "customer_message") return d.from_customer ? "(customer) wrote through their link" : "wrote to the customer";
+    if (e.kind === "signoff") return d.signed ? `collected the client's signature from ${d.name ?? "the client"}${typeof d.rating === "number" ? ` · rated ${d.rating}/5` : ""}` : `closed it without a client signature · ${d.no_signature ?? ""}`;
     if (e.kind === "attachment") return d.what === "voice" ? "added a voice note" : "added a photo";
     return e.kind;
   };
@@ -281,6 +286,11 @@ export default function TicketScreen() {
           </Card>
         ) : null}
 
+        <SignoffCard ticketId={ticket.id} refreshKey={`${ticket.status}-${events.length}`} people={people} closed={ticket.status === "done"} canCollect={canMove} />
+        {orgId && (
+          <CustomerLink ticket={ticket} orgId={orgId} canShare={canMove} refreshKey={`${ticket.status}-${events.length}`} contactName={clientRec && clientRec.id === ticket.clientId ? clientRec.contacts.find((k) => k.id === ticket.contactId)?.name : undefined} />
+        )}
+
         <Animated.View entering={FadeInDown.delay(180).duration(380)}>
           <MovePanel key={`${ticket.id}-${ticket.status}`} ticket={ticket} canMove={canMove} now={now} sinceMs={sinceMs} people={people} onMoved={() => void load()} />
         </Animated.View>
@@ -371,10 +381,10 @@ export default function TicketScreen() {
               </View>
               <View style={{ flex: 1, paddingBottom: 12 }}>
                 <Text style={{ fontFamily: font.ui, fontSize: 13.5, color: color.ink2 }}>
-                  <Text style={{ fontFamily: font.uiSemibold, color: color.ink }}>{e.actor ? nameOf(e.actor) : "Snaglist"}</Text> {describe(e)}
+                  <Text style={{ fontFamily: font.uiSemibold, color: color.ink }}>{e.actor ? nameOf(e.actor) : e.kind === "customer_message" && typeof e.detail.name === "string" ? e.detail.name : "Snaglist"}</Text> {describe(e)}
                 </Text>
                 {(() => {
-                  const q = e.kind === "update" ? e.detail.body : e.kind === "status" ? (e.detail.to === "done" ? e.detail.resolution : e.detail.note) : e.kind === "resolution" ? e.detail.resolution : e.kind === "waiting" ? e.detail.note : undefined;
+                  const q = e.kind === "update" ? e.detail.body : e.kind === "status" ? (e.detail.to === "done" ? e.detail.resolution : e.detail.note) : e.kind === "resolution" ? e.detail.resolution : e.kind === "waiting" ? e.detail.note : e.kind === "signoff" ? e.detail.comment : e.kind === "customer_message" ? e.detail.body : undefined;
                   return typeof q === "string" && q ? (
                     <View style={{ marginTop: 6, borderLeftWidth: 2, borderLeftColor: e.kind === "update" ? color.forest700 : color.sand400, backgroundColor: e.kind === "update" ? color.paper : color.sand50, paddingVertical: 7, paddingHorizontal: 10 }}>
                       <Text style={{ fontFamily: font.ui, fontSize: 13.5, lineHeight: 19, color: color.ink2 }}>{q}</Text>

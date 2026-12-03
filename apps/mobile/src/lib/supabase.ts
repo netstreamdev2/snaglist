@@ -21,3 +21,12 @@ AppState.addEventListener("change", (state) => {
   if (state === "active") supabase.auth.startAutoRefresh();
   else supabase.auth.stopAutoRefresh();
 });
+
+let channelSeq = 0;
+/**
+ * A Realtime channel name that's unique in this app. supabase.channel(name)
+ * hands back an existing channel with the same name, and adding listeners to
+ * one that's already subscribed throws. Pushed screens can be open twice
+ * (ticket → sign-off → ticket), so every screen names its channel through this.
+ */
+export const topic = (name: string) => `${name}:${++channelSeq}`;

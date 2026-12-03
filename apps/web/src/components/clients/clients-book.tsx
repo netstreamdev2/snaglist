@@ -130,6 +130,9 @@ function Activity({ tickets }: { tickets: Ticket[] }) {
     if (e.kind === "assigned") return "changed the team";
     if (e.kind === "priority") return `made it ${String(d.to)}`;
     if (e.kind === "attachment") return d.what === "voice" ? "added a voice note" : "added a photo";
+    if (e.kind === "customer_message") return d.from_customer ? `heard from ${String(d.name ?? "the customer")}: “${String(d.body ?? "").slice(0, 90)}”` : "wrote to the customer";
+    if (e.kind === "customer_link") return d.action === "revoked" ? "stopped the customer link" : "shared it with the customer";
+    if (e.kind === "signoff") return d.signed ? `signed off by ${String(d.name ?? "the client")}${typeof d.rating === "number" ? ` · ${d.rating}/5` : ""}` : "closed it without a client signature";
     if (e.kind === "sla_risk") return "SLA at risk";
     if (e.kind === "sla_breached") return "SLA breached";
     if (e.kind === "status") return d.reopened ? "reopened it" : d.to === "done" ? "closed it" : `moved it to ${String(d.to).replace("_", " ")}`;
