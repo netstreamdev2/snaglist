@@ -4,7 +4,9 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Logo } from "@/brand/logo";
+import { Square } from "@/components/person-select";
 import { Avatar, Button, Icon, T, Tag, type IconName } from "@/components/ui";
+import { useAvatar } from "@/lib/avatars";
 import { loadSupport } from "@/lib/data";
 import { kitFor, KITS, type Kit } from "@/lib/kits";
 import { permission, type Permission } from "@/lib/notifications";
@@ -43,6 +45,7 @@ function Row({ icon, kit, label, sub, href, badge }: { icon: IconName; kit: Kit;
 export default function Me() {
   const insets = useSafeAreaInsets();
   const { viewer, signOut } = useAuth();
+  const photo = useAvatar(viewer?.id);
   const [perm, setPerm] = useState<Permission | null>(null);
   const want = useNotifyPrefs(viewer?.id, viewer?.role === "admin");
   const kinds = (["ticketAssigned", "ticketUpdates", "ticketNew", "chatDm", "chatMention", "chatAll", ...(viewer?.role === "admin" ? (["support"] as const) : [])] as const).map((k) => want[k]);
@@ -79,7 +82,7 @@ export default function Me() {
     <ScrollView style={{ flex: 1, backgroundColor: color.sand200 }} contentContainerStyle={{ paddingTop: insets.top + 16, padding: 16, gap: 14, paddingBottom: 40 }}>
       {/* Your kit */}
       <Animated.View entering={FadeInDown.duration(420)} style={{ backgroundColor: kit.bg, padding: 18, flexDirection: "row", alignItems: "center", gap: 14 }}>
-        <Avatar name={viewer.name} kit={{ ...kit, bg: kit.away }} size={58} />
+        {photo ? <Square person={{ id: viewer.id, name: viewer.name, role: viewer.role, title: viewer.title, management: false, joined: "" }} size={58} ring={kit.away} /> : <Avatar name={viewer.name} kit={{ ...kit, bg: kit.away }} size={58} />}
         <View style={{ flex: 1 }}>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: font.uiBlack, fontSize: 21, letterSpacing: 0.3, textTransform: "uppercase", color: kit.fg }}>
             {viewer.name}

@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { addCategory, addChannel, removeCategory, saveMileageRate, setChannelTopic, updateMyName, updateSlaMinutes, updateWorkspaceName, type SettingsResult } from "@/app/actions/settings";
 import { IconArrowRight, IconAt, IconBell, IconChat, IconCheck, IconClose, IconHash, IconKey, IconLock, IconMail, IconPeople, IconPlus, IconRoute, IconShield, IconSliders, IconTeam, IconTicket, IconTimer, type IconProps } from "@/components/icons";
+import { usePeople } from "@/components/live/live-data";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/cn";
 import { kitFor } from "@/lib/kits";
@@ -93,6 +95,51 @@ const button = "h-10 bg-forest-700 px-4 text-[13.5px] font-semibold text-paper t
 
 /* ── Sections ─────────────────────────────────────────────── */
 
+/** Upload, replace or remove your profile photo (the server crops and shrinks it). */
+function PhotoControls({ id, disabled }: { id: string; disabled: boolean }) {
+  const router = useRouter();
+  const has = Boolean(usePeople()[id]?.photo);
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<"up" | "off" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const send = async (file: File) => {
+    if (!file.type.startsWith("image/")) return setError("Choose a photo (JPEG, PNG, WebP or HEIC).");
+    if (file.size > 15 * 1024 * 1024) return setError("That photo is too big (15 MB at most).");
+    setBusy("up");
+    setError(null);
+    const form = new FormData();
+    form.append("photo", file);
+    const r = await fetch("/api/avatar", { method: "POST", body: form }).then((x) => x.json()).catch(() => ({ ok: false, error: "Couldn't reach the server. Try again." }));
+    setBusy(null);
+    if (!r.ok) return setError(r.error ?? "That didn't work. Try again.");
+    router.refresh();
+  };
+  const remove = async () => {
+    setBusy("off");
+    setError(null);
+    const r = await fetch("/api/avatar", { method: "DELETE" }).then((x) => x.json()).catch(() => ({ ok: false, error: "Couldn't reach the server. Try again." }));
+    setBusy(null);
+    if (!r.ok) return setError(r.error ?? "That didn't work. Try again.");
+    router.refresh();
+  };
+  return (
+    <div className="grid gap-1.5">
+      <div className="flex flex-wrap gap-2">
+        <input ref={input} type="file" accept="image/*" hidden onChange={(e) => (e.target.files?.[0] && void send(e.target.files[0]), (e.target.value = ""))} />
+        <button type="button" disabled={disabled || busy !== null} onClick={() => input.current?.click()} className={button}>
+          {busy === "up" ? "Uploading…" : has ? "Change photo" : "Add a photo"}
+        </button>
+        {has && (
+          <button type="button" disabled={disabled || busy !== null} onClick={() => void remove()} className="h-10 border border-sand-300 px-4 text-[13.5px] font-semibold text-ink-2 transition-colors hover:bg-sand-50 disabled:opacity-45">
+            {busy === "off" ? "Removing…" : "Use initials"}
+          </button>
+        )}
+      </div>
+      {error && <p role="alert" className="text-[12.5px] text-breach">{error}</p>}
+    </div>
+  );
+}
+
 function Profile({ me, support }: { me: SettingsData["me"]; support: boolean }) {
   const [name, setName] = useState(me.name);
   const [res, setRes] = useState<SettingsResult | null>(null);
@@ -116,6 +163,9 @@ function Profile({ me, support }: { me: SettingsData["me"]; support: boolean }) 
           </p>
         </div>
       </div>
+      <Row label="Photo" hint="A real photo of you, framed in your colour. Cropped square around your face and kept small; only people in your workspace see it.">
+        <PhotoControls id={me.id} disabled={support} />
+      </Row>
       <Row label="Your name" hint="Shown on tickets, in chat and on the team." stack>
         <form
           className="flex flex-wrap gap-2"

@@ -1,10 +1,12 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { AiMark } from "@/components/brand/ai-mark";
 import { IconClose } from "@/components/icons";
+import { SNAG_AI } from "@/lib/ai-types";
 import { cn } from "@/lib/cn";
-import { fileKind, LIMITS, type ChatFile } from "@/lib/chat-core";
+import { fileKind, LIMITS, type ChatFile, type ChatTranscript } from "@/lib/chat-core";
 
 /* ── Uploads ──────────────────────────────────────────────── */
 
@@ -221,7 +223,8 @@ export function VoicePlayer({ url, file, tone = "light" }: { url?: string; file:
   };
 
   return (
-    <div className={cn("flex w-[300px] max-w-full items-center gap-3 border px-2.5 py-2", dark ? "border-forest-700 bg-forest-800" : "border-sand-300 bg-paper")}>
+    <div className="grid w-[300px] max-w-full gap-1">
+    <div className={cn("flex items-center gap-3 border px-2.5 py-2", dark ? "border-forest-700 bg-forest-800" : "border-sand-300 bg-paper")}>
       <button type="button" onClick={toggle} disabled={!url} aria-label={playing ? "Pause voice note" : "Play voice note"} className={cn("grid size-9 shrink-0 place-items-center", dark ? "bg-sand-400 text-forest-950" : "bg-forest-700 text-paper")}>
         {playing ? (
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
@@ -248,6 +251,117 @@ export function VoicePlayer({ url, file, tone = "light" }: { url?: string; file:
         ))}
       </div>
       <span className={cn("w-10 shrink-0 text-right font-mono text-[11px]", dark ? "text-sand-300" : "text-ink-3")}>{fmt(playing || at ? at : total)}</span>
+    </div>
+    <VoiceTranscript path={file.path} dark={dark} />
+    </div>
+  );
+}
+
+/* ── Transcripts: Snag AI writes a voice note out, once, for everyone ── */
+
+export type TranscriptsApi = {
+  get: (path: string) => ChatTranscript | undefined;
+  /** False in support sessions (read only): they see transcripts but can't ask for new ones. */
+  canAsk: boolean;
+  /** Asks the server; resolves with an error message, or null when it worked. */
+  request: (path: string) => Promise<string | null>;
+};
+export const TranscriptsContext = createContext<TranscriptsApi | null>(null);
+
+/** Asks /api/chat/transcribe (the session cookie says who's asking). */
+export async function requestTranscript(path: string): Promise<{ transcript: ChatTranscript } | { error: string }> {
+  try {
+    const res = await fetch("/api/chat/transcribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
+    const j = (await res.json().catch(() => null)) as { ok?: boolean; transcript?: ChatTranscript; error?: string } | null;
+    if (j?.ok && j.transcript) return { transcript: j.transcript };
+    return { error: j?.error ?? "Couldn't write that out. Try again." };
+  } catch {
+    return { error: "Couldn't reach the server. Try again." };
+  }
+}
+
+function VoiceTranscript({ path, dark }: { path: string; dark: boolean }) {
+  const api = useContext(TranscriptsContext);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [english, setEnglish] = useState(false);
+  const [all, setAll] = useState(false);
+  const [copied, setCopied] = useState(false);
+  if (!api) return null;
+  const t = api.get(path);
+
+  const ask = async () => {
+    setBusy(true);
+    setError(null);
+    const e = await api.request(path);
+    setBusy(false);
+    setError(e);
+  };
+
+  if (!t && !api.canAsk) return null;
+  if (!t)
+    return (
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void ask()}
+          disabled={busy}
+          className={cn("inline-flex h-6 items-center gap-1.5 px-1 text-[11.5px] font-medium transition-colors disabled:cursor-wait", dark ? "text-sand-300 hover:text-paper" : "hover:bg-[#efedff]")}
+          style={dark ? undefined : { color: SNAG_AI.bg }}
+          aria-live="polite"
+        >
+          <AiMark size={14} thinking={busy} node={dark ? SNAG_AI.node : undefined} />
+          {busy ? "Writing it out…" : "Transcribe"}
+        </button>
+        {error && <span className={cn("text-[11px]", dark ? "text-[#ffb4a8]" : "text-[#b3261e]")}>{error}</span>}
+      </div>
+    );
+
+  const text = english && t.english ? t.english : t.body;
+  const long = text.length > 320;
+  return (
+    <div
+      className={cn("rise border border-l-2 px-2.5 py-2 text-[13px] leading-relaxed", dark ? "border-forest-700 bg-forest-800/70 text-sand-100" : "border-sand-300 bg-paper text-ink")}
+      style={{ borderLeftColor: dark ? SNAG_AI.node : SNAG_AI.bg, ["--dur" as string]: "380ms" }}
+    >
+      <div className={cn("mb-1 flex items-center gap-1.5 text-[10.5px] font-medium tracking-wide uppercase", dark ? "text-sand-300" : "text-ink-3")}>
+        <AiMark size={12} node={dark ? SNAG_AI.node : undefined} className={dark ? undefined : "text-[#4b3fd1]"} />
+        <span>Transcript</span>
+        {t.language && text && <span className={cn("border px-1 py-px font-mono text-[9.5px] tracking-normal normal-case", dark ? "border-forest-600" : "border-sand-300")}>{english && t.english ? "English" : t.language}</span>}
+        <span className="ml-auto flex items-center gap-3 tracking-normal normal-case">
+          {t.english && (
+            <button type="button" onClick={() => setEnglish((v) => !v)} className={cn("text-[10.5px] underline underline-offset-2", dark ? "hover:text-paper" : "hover:text-ink")}>
+              {english ? `Show ${t.language ?? "original"}` : "Show English"}
+            </button>
+          )}
+          {text && (
+            <button
+              type="button"
+              onClick={() =>
+                void navigator.clipboard.writeText(text).then(() => {
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 1600);
+                })
+              }
+              aria-label="Copy transcript"
+              className={cn("text-[10.5px] underline underline-offset-2", dark ? "hover:text-paper" : "hover:text-ink")}
+              aria-live="polite"
+            >
+              {copied ? "Copied" : "Copy"}
+            </button>
+          )}
+        </span>
+      </div>
+      {text ? (
+        <p className={cn("whitespace-pre-wrap break-words select-text", long && !all && "line-clamp-5")}>{text}</p>
+      ) : (
+        <p className={cn("italic", dark ? "text-sand-300" : "text-ink-3")}>No speech in this voice note.</p>
+      )}
+      {long && (
+        <button type="button" onClick={() => setAll((v) => !v)} className={cn("mt-1 text-[11px] underline underline-offset-2", dark ? "text-sand-300 hover:text-paper" : "text-ink-3 hover:text-ink")}>
+          {all ? "Show less" : "Show all"}
+        </button>
+      )}
     </div>
   );
 }

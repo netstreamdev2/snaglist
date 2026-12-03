@@ -22,6 +22,8 @@ export type Person = {
   role: string;
   /** Hue for the avatar's tint — taken from the brand ramps, not the desk colours */
   tint: "forest" | "sand" | "moss" | "clay";
+  /** Their profile photo (/api/avatar/<id>?v=…), when they've added one. */
+  photo?: string | null;
 };
 
 export type Ticket = {

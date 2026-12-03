@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { IconArrowDown, IconArrowRight, IconAt, IconCamera, IconCheck, IconClose, IconHash, IconPlus, IconSearch, IconSend, IconTerminal } from "@/components/icons";
 import { useLive, usePeople } from "@/components/live/live-data";
 import { Avatar } from "@/components/ui/avatar";
-import { COMMANDS, clockOf, dayLabel, EMOJIS, firstName, LIMITS, mentionFor, messageFromRow, nameIndex, parseCommand, QUICK_REACTIONS, sizeLabel, TOKEN, type ChatChannel, type ChatFile, type ChatMessage, type ChatPerson, type ChatReaction } from "@/lib/chat-core";
-import { deleteMessage, editMessage, loadChannels, loadMessage, loadMessages, loadReactions, markRead, openDm, runCommand, sendMessage, signFiles, toggleReaction } from "@/lib/chat-data";
+import { COMMANDS, clockOf, dayLabel, EMOJIS, firstName, LIMITS, mentionFor, messageFromRow, nameIndex, parseCommand, pickTickets, QUICK_REACTIONS, sizeLabel, TOKEN, type ChatChannel, type ChatFile, type ChatMessage, type ChatPerson, type ChatReaction, type ChatTranscript } from "@/lib/chat-core";
+import { deleteMessage, editMessage, loadChannels, loadMessage, loadMessages, loadReactions, loadTranscripts, markRead, openDm, runCommand, sendMessage, signFiles, toggleReaction } from "@/lib/chat-data";
 import { cn } from "@/lib/cn";
 import { kitFor } from "@/lib/kits";
 import { deskMeta, statusMeta, type Ticket } from "@/lib/mock-data";
 import { createClient } from "@/lib/supabase/client";
-import { Attachments, Lightbox, refuse, uploadChatFile, useRecorder, type Recording, type Viewable } from "./media";
+import { TicketPeek, TicketPeekContext } from "./ticket-peek";
+import { TicketPicker, TicketRow, ticketLike } from "./ticket-picker";
+import { Attachments, Lightbox, refuse, requestTranscript, TranscriptsContext, uploadChatFile, useRecorder, type Recording, type TranscriptsApi, type Viewable } from "./media";
 
 /* ─────────────────────────────────────────────────────────────
    Chat on the console, on real data, the same conversations as the
@@ -32,6 +34,18 @@ type Suggestion = { key: string; insert: string; label: ReactNode; hint?: string
 /* ── Little pieces ────────────────────────────────────────── */
 
 function TicketChip({ t }: { t: Ticket }) {
+  const peek = useContext(TicketPeekContext);
+  if (peek)
+    return (
+      <span className="ticket-chip-edge mx-0.5 inline-flex max-w-full align-baseline">
+        <button type="button" onClick={() => peek(t)} title={`${t.code} · ${t.title}`} className="ticket-chip inline-flex max-w-full items-center gap-1.5 bg-paper py-px pr-2.5 pl-2.5 text-[12.5px] transition-colors hover:bg-forest-50">
+          <span className="size-1.5 shrink-0" style={{ background: deskMeta[t.desk].color }} aria-hidden="true" />
+          <span className="font-mono text-[11px] font-semibold text-ink">{t.code}</span>
+          <span className="h-3 shrink-0 border-l border-dashed border-sand-400" aria-hidden="true" />
+          <span className="max-w-[24ch] truncate text-ink-2">{t.title}</span>
+        </button>
+      </span>
+    );
   return (
     <Link href={`/tickets?ticket=${t.code}`} className="group/ref relative mx-0.5 inline-flex max-w-full items-center gap-1.5 border border-sand-300 bg-paper px-1.5 py-px align-baseline text-[12.5px] transition-colors hover:border-forest-700">
       <span className="size-1.5 shrink-0" style={{ background: deskMeta[t.desk].color }} aria-hidden="true" />
@@ -92,7 +106,7 @@ function Typing({ names }: { names: string[] }) {
 
 function EmojiGrid({ onPick, className }: { onPick: (e: string) => void; className?: string }) {
   return (
-    <div className={cn("toast-in grid w-[296px] grid-cols-8 gap-0.5 border border-sand-300 bg-paper p-2 shadow-[0_18px_40px_-18px_rgba(10,33,28,0.45)]", className)} role="listbox" aria-label="Emoji">
+    <div className={cn("[animation:rise_.24s_cubic-bezier(0.22,0.8,0.24,1)_both] grid w-[296px] grid-cols-8 gap-0.5 border border-sand-300 bg-paper p-2 shadow-[0_18px_40px_-18px_rgba(10,33,28,0.45)]", className)} role="listbox" aria-label="Emoji">
       {EMOJIS.map((e) => (
         <button key={e} type="button" role="option" aria-selected={false} onClick={() => onPick(e)} className="grid size-8 place-items-center text-[18px] transition-transform hover:scale-125 hover:bg-sand-100">
           {e}
@@ -283,6 +297,7 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
   const [more, setMore] = useState<Record<string, boolean>>({});
   const [reactions, setReactions] = useState<Record<string, ChatReaction[]>>({});
   const [urls, setUrls] = useState<Record<string, string>>({});
+  const [transcripts, setTranscripts] = useState<Record<string, ChatTranscript>>({});
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [online, setOnline] = useState<Set<string>>(new Set());
   const [typing, setTyping] = useState<Record<string, Record<string, number>>>({});
@@ -345,8 +360,9 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
       setChannels((cs) => cs.map((c) => (c.id === active ? { ...c, unread: 0 } : c)));
       setMessages((all) => ({ ...all, [active]: ms }));
       setMore((m) => ({ ...m, [active]: ms.length >= 60 }));
-      const rx = await loadReactions(sb, ms.map((m) => m.id));
+      const [rx, tx] = await Promise.all([loadReactions(sb, ms.map((m) => m.id)), loadTranscripts(sb, ms.filter((m) => m.files.some((f) => f.kind === "audio")).map((m) => m.id))]);
       if (live) setReactions((r) => ({ ...r, ...rx }));
+      if (live) setTranscripts((t) => ({ ...t, ...tx }));
       void sign(ms);
       atBottom.current = true;
       requestAnimationFrame(() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight }));
@@ -364,8 +380,9 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
     const older = await loadMessages(sb, active, list[0]!.createdAt);
     setMessages((all) => ({ ...all, [active]: [...older, ...(all[active] ?? [])] }));
     setMore((m) => ({ ...m, [active]: older.length >= 60 }));
-    const rx = await loadReactions(sb, older.map((m) => m.id));
+    const [rx, tx] = await Promise.all([loadReactions(sb, older.map((m) => m.id)), loadTranscripts(sb, older.filter((m) => m.files.some((f) => f.kind === "audio")).map((m) => m.id))]);
     setReactions((r) => ({ ...r, ...rx }));
+    setTranscripts((t) => ({ ...t, ...tx }));
     void sign(older);
     requestAnimationFrame(() => el && (el.scrollTop = el.scrollHeight - before));
   };
@@ -399,6 +416,8 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
         const m = messageFromRow(p.new);
         setMessages((all) => (all[m.channelId] ? { ...all, [m.channelId]: all[m.channelId]!.map((x) => (x.id === m.id ? m : x)) } : all));
         void loadReactions(sb, [m.id]).then((rx) => setReactions((r) => ({ ...r, ...rx })));
+        // A transcript also arrives as a message update.
+        if (m.files.some((f) => f.kind === "audio")) void loadTranscripts(sb, [m.id]).then((tx) => setTranscripts((t) => ({ ...t, ...tx })));
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_channels", filter }, () => void refreshChannels())
       .subscribe();
@@ -447,6 +466,10 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
   const [notice, setNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [emoji, setEmoji] = useState(false);
+  const [ticketPicker, setTicketPicker] = useState(false);
+  const [peek, setPeek] = useState<Ticket | null>(null);
+  const closePeek = () => setPeek(null);
+  const closeTicketPicker = () => setTicketPicker(false);
   const [drag, setDrag] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -595,6 +618,13 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
   };
 
   const onType = (value: string, pos: number) => {
+    // A # starting a word opens "Mention a ticket" (4 tickets, then search); the # isn't kept.
+    if (value.length === draft.length + 1 && value[pos - 1] === "#" && (pos === 1 || /\s/.test(value[pos - 2]!))) {
+      setCaret(pos - 1);
+      setEmoji(false);
+      setTicketPicker(true);
+      return;
+    }
     setDraft(value);
     setCaret(pos);
     setPick(0);
@@ -612,6 +642,11 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
       const q = upto.slice(1).toLowerCase();
       return COMMANDS.filter((c) => c.name.startsWith(q)).map((c) => ({ key: c.name, insert: `/${c.name} `, label: <span className="font-mono text-[13px] text-ink">/{c.name}</span>, hint: `${c.hint} · ${c.usage}` }));
     }
+    // # for tickets: #1036, #router, or just # for yours.
+    const hash = upto.match(/(?:^|\s)#([\w-]*)$/);
+    if (hash) {
+      return pickTickets(liveTickets, hash[1]!, ticketLike(me), hash[1] ? 5 : 4).map((t) => ({ key: t.id, insert: `@${t.code} `, label: <TicketRow t={t} me={me} /> }));
+    }
     const at = upto.match(/@([\w-]*)$/);
     if (!at) return [];
     const q = at[1]!.toLowerCase();
@@ -624,17 +659,8 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
           <span className="font-semibold text-ink">{p.name}</span>
         </span>
       ), hint: p.title ?? undefined }));
-    const ts = q.length >= 1 && /^(s|sn|sng|sng-\d*|\d+)/.test(q)
-      ? liveTickets
-          .filter((t) => !t.closedAt && (t.code.toLowerCase().includes(q) || t.title.toLowerCase().includes(q)))
-          .slice(0, 5)
-          .map((t) => ({ key: t.id, insert: `@${t.code} `, label: (
-            <span className="flex items-center gap-2.5">
-              <span className="size-2" style={{ background: deskMeta[t.desk].color }} />
-              <span className="font-mono text-[12px] text-ink">{t.code}</span>
-              <span className="truncate text-ink-2">{t.title}</span>
-            </span>
-          ) }))
+    const ts = q.length >= 1 && /^(s|sn|sng|sng-\d*|\d+)$/.test(q)
+      ? pickTickets(liveTickets, q.replace(/^s(ng?)?-?$/, ""), ticketLike(me), 5).map((t) => ({ key: t.id, insert: `@${t.code} `, label: <TicketRow t={t} me={me} /> }))
       : [];
     const here = "here".startsWith(q) ? [{ key: "here", insert: "@here ", label: <span className="font-semibold text-desk-dev">@here</span>, hint: "Everyone in this conversation" }] : [];
     return [...ps, ...ts, ...here];
@@ -642,11 +668,26 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
 
   const applySuggestion = (s: Suggestion) => {
     const upto = draft.slice(0, caret);
-    const start = upto.startsWith("/") && !upto.includes(" ") ? 0 : upto.lastIndexOf("@");
+    const start = upto.startsWith("/") && !upto.includes(" ") ? 0 : Math.max(upto.lastIndexOf("@"), upto.lastIndexOf("#"));
     const next = draft.slice(0, start) + s.insert + draft.slice(caret);
     setDraft(next);
     const pos = start + s.insert.length;
     setCaret(pos);
+    requestAnimationFrame(() => {
+      box.current?.focus();
+      box.current?.setSelectionRange(pos, pos);
+    });
+  };
+
+  /** From the ticket picker: @SNG-1036 at the caret, with a space either side. */
+  const insertTicket = (t: Ticket) => {
+    const before = draft.slice(0, caret);
+    const chip = `${before && !/\s$/.test(before) ? " " : ""}@${t.code} `;
+    const next = before + chip + draft.slice(caret);
+    const pos = before.length + chip.length;
+    setDraft(next);
+    setCaret(pos);
+    setTicketPicker(false);
     requestAnimationFrame(() => {
       box.current?.focus();
       box.current?.setSelectionRange(pos, pos);
@@ -700,6 +741,17 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
   const typingHere = active ? Object.keys(typing[active] ?? {}).map((id) => firstName(byId.get(id)?.name ?? "Someone")) : [];
   const other = channel?.other ? byId.get(channel.other) : undefined;
 
+  const transcriptsApi: TranscriptsApi = {
+    get: (path) => transcripts[path],
+    canAsk: !readOnly,
+    request: async (path) => {
+      const r = await requestTranscript(path);
+      if ("error" in r) return r.error;
+      setTranscripts((t) => ({ ...t, [path]: r.transcript }));
+      return null;
+    },
+  };
+
   const open = (id: string) => {
     setActive(id);
     setShowRail(false);
@@ -709,6 +761,8 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
   };
 
   return (
+    <TranscriptsContext.Provider value={transcriptsApi}>
+    <TicketPeekContext.Provider value={setPeek}>
     <div className="-mx-4 -mt-5 -mb-28 flex h-[calc(100dvh-7.5rem)] overflow-hidden border-t border-sand-300 bg-paper sm:-mx-6 lg:-mx-8 lg:-mt-8 lg:-mb-12 lg:h-[calc(100dvh-72px)] lg:border-t-0">
       {/* ── Rail ── */}
       <aside className={cn("w-full shrink-0 flex-col bg-forest-950 text-paper md:flex md:w-[288px]", showRail ? "flex" : "hidden")} aria-label="Conversations">
@@ -953,6 +1007,9 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
                     <button type="button" disabled={readOnly} onClick={() => fileInput.current?.click()} aria-label="Attach photos or a video" title="Photos or a video (up to 25 MB)" className="grid size-10 shrink-0 place-items-center text-ink-3 transition-colors hover:bg-sand-100 hover:text-forest-700 disabled:opacity-40">
                       <IconCamera size={19} />
                     </button>
+                    <button type="button" disabled={readOnly} onClick={() => setTicketPicker((v) => !v)} aria-label="Mention a ticket" aria-expanded={ticketPicker} title="Mention a ticket (or type #)" className={cn("grid size-10 shrink-0 place-items-center transition-colors hover:bg-sand-100 hover:text-forest-700 disabled:opacity-40", ticketPicker ? "bg-forest-50 text-forest-700" : "text-ink-3")}>
+                      <IconHash size={19} />
+                    </button>
                     <input ref={fileInput} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => (addFiles([...(e.target.files ?? [])]), (e.target.value = ""))} />
                     <textarea
                       ref={box}
@@ -969,7 +1026,7 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
                           addFiles(files);
                         }
                       }}
-                      placeholder={readOnly ? "Read only: Snaglist support can't post here" : `Message ${channel.kind === "dm" ? channel.name : `#${channel.name}`} · @ to mention · / for commands`}
+                      placeholder={readOnly ? "Read only: Snaglist support can't post here" : `Message ${channel.kind === "dm" ? channel.name : `#${channel.name}`} · @ someone · # a ticket · / commands`}
                       aria-label="Message"
                       className="max-h-[200px] min-h-10 flex-1 resize-none bg-transparent px-1.5 py-2.5 text-[14.5px] leading-snug text-ink outline-none placeholder:text-ink-3"
                     />
@@ -1005,9 +1062,11 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
                   </div>
                 )}
 
-                {/* @ and / suggestions */}
-                {suggestions.length > 0 && (
-                  <ul role="listbox" className="toast-in absolute right-0 bottom-full left-0 z-30 mb-1 max-h-72 overflow-y-auto border border-sand-300 bg-paper py-1 shadow-[0_-14px_34px_-18px_rgba(10,33,28,0.45)]">
+                {ticketPicker && <TicketPicker tickets={liveTickets} me={me} onPick={insertTicket} onClose={closeTicketPicker} />}
+
+                {/* @, # and / suggestions */}
+                {suggestions.length > 0 && !ticketPicker && (
+                  <ul role="listbox" className="[animation:rise_.24s_cubic-bezier(0.22,0.8,0.24,1)_both] absolute right-0 bottom-full left-0 z-30 mb-1 max-h-72 overflow-y-auto border border-sand-300 bg-paper py-1 shadow-[0_-14px_34px_-18px_rgba(10,33,28,0.45)]">
                     {suggestions.map((s, i) => (
                       <li key={s.key}>
                         <button type="button" role="option" aria-selected={i === pick} onMouseDown={(e) => e.preventDefault()} onClick={() => applySuggestion(s)} className={cn("flex w-full items-center gap-3 px-3 py-2 text-left text-[13.5px]", i === pick ? "bg-forest-50" : "hover:bg-sand-50")}>
@@ -1044,7 +1103,10 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
       )}
 
       {lightbox && <Lightbox key={lightbox.items[lightbox.index]?.src} items={lightbox.items} start={lightbox.index} onClose={() => setLightbox(null)} />}
+      {peek && <TicketPeek ticket={tickets.get(peek.code) ?? peek} me={me} people={byId} onClose={closePeek} />}
     </div>
+    </TicketPeekContext.Provider>
+    </TranscriptsContext.Provider>
   );
 }
 
@@ -1052,7 +1114,7 @@ function DmPicker({ people, online, onPick, onClose }: { people: ChatPerson[]; o
   const [q, setQ] = useState("");
   const rows = people.filter((p) => !q || `${p.name} ${p.title ?? ""}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => Number(online.has(b.id)) - Number(online.has(a.id)) || a.name.localeCompare(b.name));
   return (
-    <div onClick={(e) => e.stopPropagation()} className="toast-in w-full max-w-md border-t-[3px] border-forest-700 bg-sand-50 shadow-2xl">
+    <div onClick={(e) => e.stopPropagation()} className="[animation:rise_.24s_cubic-bezier(0.22,0.8,0.24,1)_both] w-full max-w-md border-t-[3px] border-forest-700 bg-sand-50 shadow-2xl">
       <div className="flex items-center px-5 pt-4 pb-3">
         <h2 className="flex-1 font-display text-[22px] text-ink">
           Message <em className="text-forest-700">someone</em>

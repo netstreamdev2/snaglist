@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { NoticeBannerHost } from "@/components/notice-banner";
+import { useAvatarsLive } from "@/lib/avatars";
 import { ensureChannel } from "@/lib/notifications";
 import { AuthProvider, useAuth } from "@/lib/session";
 import { color } from "@/lib/theme";
@@ -22,6 +23,8 @@ function Root() {
   const { session, viewer } = useAuth();
   // Settings → Motion: "Always reduce" reduces every animation in the app; otherwise follow Android.
   const prefs = useUserPrefs(viewer?.id);
+  // Who has a profile photo (shown in their kit frame on every Square).
+  useAvatarsLive(viewer?.id);
   const [fontsLoaded, fontError] = useFonts({
     Fraunces_400Regular,
     Fraunces_400Regular_Italic,

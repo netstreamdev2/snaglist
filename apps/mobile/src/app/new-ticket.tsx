@@ -12,10 +12,12 @@ import { TicketShape } from "@/components/tickets";
 import { Button, Icon, T, type IconName } from "@/components/ui";
 import { attachFile, createTicket, loadDirectory, loadTicketSetup, loadTickets, type LocalFile, type Person } from "@/lib/data";
 import { ClientPicker } from "@/components/client-picker";
+import { TitleSuggestions } from "@/components/title-suggest";
+import { guessPriority, ticketWords, type PastTicket, type TicketSuggestion } from "@/lib/ticket-suggest";
 import { loadClients, NO_WHERE, primaryContact, type Client, type Where } from "@/lib/clients";
 import { useAuth } from "@/lib/session";
 import { color, font } from "@/lib/theme";
-import { code, DESKS, duration, isOpen, PRIORITY, type Desk, type Priority } from "@/lib/tickets";
+import { code, DESKS, duration, isOpen, PRIORITY, type Desk, type Priority, type Ticket } from "@/lib/tickets";
 
 const DESK_ICON: Record<Desk, IconName> = { support: "Headset", field: "HardHat", dev: "Terminal" };
 /** A sensible first category for each desk (you can change it). */
@@ -79,6 +81,7 @@ export default function NewTicket() {
   const [error, setError] = useState<string | null>(null);
   const [logged, setLogged] = useState<{ number: number; uploading: number } | null>(null);
   const [now] = useState(() => Date.now());
+  const [earlier, setEarlier] = useState<Ticket[]>([]);
   const scroller = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
@@ -98,6 +101,7 @@ export default function NewTicket() {
       const counts = new Map<string, number>();
       for (const x of t) if (isOpen(x)) for (const id of x.assignees) counts.set(id, (counts.get(id) ?? 0) + 1);
       setLoad(counts);
+      setEarlier(t);
       setCategory((c) => c ?? (s.categories.includes(DESK_CATEGORY.support) ? DESK_CATEGORY.support : (s.categories[0] ?? null)));
     });
     return () => {
@@ -105,11 +109,50 @@ export default function NewTicket() {
     };
   }, [orgId, startClient]);
 
+  // Smart suggestions from earlier tickets, and a priority that follows the category and title until picked by hand.
+  const past: PastTicket[] = earlier.map((t) => ({ number: t.number, title: t.title, desk: t.desk, priority: t.priority, category: t.category, client: t.client, clientId: t.clientId, open: isOpen(t) }));
+  const clientName = clients.find((c) => c.id === where.clientId)?.name ?? (where.newClient.trim() || null);
+  const [picked, setPicked] = useState<TicketSuggestion | null>(null);
+  const [touched, setTouched] = useState(false);
+  const [autoWhy, setAutoWhy] = useState<string | null>(null);
+  const follow = (nextTitle: string, nextCategory: string | null) => {
+    if (touched) return;
+    const g = guessPriority(past, { title: nextTitle, category: nextCategory });
+    if (g && g.level !== priority) {
+      setPriority(g.level);
+      setAutoWhy(g.why);
+    }
+  };
+  const typeTitle = (v: string) => {
+    setTitle(v);
+    follow(v, category);
+  };
+  const pickCategory = (c: string | null) => {
+    setCategory(c);
+    follow(title, c);
+  };
+  const pickPriority = (p: Priority) => {
+    setPriority(p);
+    setTouched(true);
+    setAutoWhy(null);
+  };
+  const usePast = (s: TicketSuggestion) => {
+    setPicked(s);
+    setTitle(s.title);
+    setDesk(s.desk);
+    if (s.category && setup?.categories.includes(s.category)) setCategory(s.category);
+    if (!touched && s.priority in PRIORITY) {
+      setPriority(s.priority as Priority);
+      setAutoWhy(`like the ${s.count} earlier “${s.title}” ${s.count === 1 ? "ticket" : "tickets"}`);
+    }
+  };
+  const pickedShows = picked && ticketWords(title).join(" ") === picked.key ? picked : null;
+
   function pickDesk(d: Desk) {
     void Haptics.selectionAsync();
     setDesk(d);
     // Follow the desk with a sensible category, unless you've already chosen something else.
-    if (setup && (category === null || Object.values(DESK_CATEGORY).includes(category)) && setup.categories.includes(DESK_CATEGORY[d])) setCategory(DESK_CATEGORY[d]);
+    if (setup && (category === null || Object.values(DESK_CATEGORY).includes(category)) && setup.categories.includes(DESK_CATEGORY[d])) pickCategory(DESK_CATEGORY[d]);
   }
 
   async function submit() {
@@ -180,15 +223,32 @@ export default function NewTicket() {
           </Section>
 
           <Section label="What's wrong?" delay={40}>
-            <Input value={title} onChangeText={setTitle} placeholder="e.g. Phones down across reception" maxLength={140} returnKeyType="next" />
+            <Input value={title} onChangeText={typeTitle} placeholder="e.g. Phones down across reception" maxLength={140} returnKeyType="next" />
+            <TitleSuggestions past={past} title={title} clientId={where.clientId} clientName={clientName} picked={pickedShows ? pickedShows.key : null} onPick={usePast} ticketIdOf={(n) => earlier.find((t) => t.number === n)?.id} />
+            {pickedShows && (
+              <Animated.View entering={FadeIn.duration(200)} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Icon name="Check" size={14} color={color.forest700} />
+                <Text style={{ flex: 1, fontFamily: font.ui, fontSize: 12.5, color: color.ink3 }}>
+                  Set like the {pickedShows.count} earlier {pickedShows.count === 1 ? "ticket" : "tickets"}. Change anything below.
+                </Text>
+              </Animated.View>
+            )}
           </Section>
 
           <Section label="Category" delay={80}>
-            <CategoryGrid categories={setup?.categories ?? []} value={category} onChange={setCategory} />
+            <CategoryGrid categories={setup?.categories ?? []} value={category} onChange={pickCategory} />
           </Section>
 
           <Section label="Priority" hint="tap or slide · sets the SLA clock" delay={120}>
-            <PriorityMeter value={priority} onChange={setPriority} minutes={minutes} start={now} />
+            <PriorityMeter value={priority} onChange={pickPriority} minutes={minutes} start={now} />
+            {autoWhy && !touched && (
+              <Animated.View key={priority + autoWhy} entering={FadeInDown.duration(240)} style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+                <Animated.View entering={ZoomIn.duration(300)} style={{ width: 10, height: 10, marginTop: 4, backgroundColor: PRIORITY[priority].tone }} />
+                <Text style={{ flex: 1, fontFamily: font.ui, fontSize: 12.5, lineHeight: 18, color: color.ink3 }}>
+                  Set to <Text style={{ fontFamily: font.uiBold, color: PRIORITY[priority].tone }}>{PRIORITY[priority].label}</Text> for you: {autoWhy}. Slide to change it.
+                </Text>
+              </Animated.View>
+            )}
           </Section>
 
           <Section label="Who it's for" hint="optional" delay={160}>

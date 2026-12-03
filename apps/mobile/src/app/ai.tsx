@@ -1,12 +1,13 @@
 import * as Haptics from "@/lib/haptics";
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from "expo-audio";
 import { router } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeInUp } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown, FadeInUp, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SnagAvatar } from "@/components/ai-mark";
 import { Icon } from "@/components/ui";
-import { actAi, askAi } from "@/lib/ai";
+import { actAi, askAi, hearAi } from "@/lib/ai";
 import { SNAG_AI, type AiActResult, type AiCard, type AiTurn } from "@/lib/ai-types";
 import { goBack } from "@/lib/nav";
 import { useAuth } from "@/lib/session";
@@ -16,10 +17,15 @@ import { color, font } from "@/lib/theme";
  * Snag AI on the phone: ask in plain words, get a short answer with the
  * tickets, clients and figures it's about. Ask it to log or move something
  * and it prepares a card; nothing changes until you tap to confirm. The
- * conversation stays while the app is open.
+ * conversation stays while the app is open. Or speak: the mic records up
+ * to a minute, the web app transcribes it (nothing is kept) and the words
+ * land in the box, like dictation, to check and edit before you send.
  */
 
-type Turn = AiTurn & { id: number; done?: Record<string, AiActResult>; failed?: boolean; question?: string };
+const VOICE_MAX_MS = 60_000;
+const VOICE = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
+
+type Turn = AiTurn & { id: number; done?: Record<string, AiActResult>; failed?: boolean; question?: string; voice?: { language: string | null; english: string | null } };
 let turns: Turn[] = [];
 let busy = false;
 const listeners = new Set<() => void>();
@@ -113,6 +119,42 @@ function CardView({ card, done, onDo }: { card: AiCard; done?: AiActResult; onDo
   );
 }
 
+/** Speaking: a live meter shaped like a voice, the minute running out, cancel or ask. Then "hearing". */
+function VoiceBar({ recording, level, ms, onCancel, onAsk }: { recording: boolean; level: number; ms: number; onCancel: () => void; onAsk: () => void }) {
+  return (
+    <Animated.View entering={FadeInUp.duration(200)} style={{ flexDirection: "row", alignItems: "center", gap: 10, height: 54, paddingHorizontal: 8, borderWidth: 1, borderColor: SNAG_AI.bg, backgroundColor: "#f4f2ff" }}>
+      {recording ? (
+        <>
+          <View style={{ width: 30, height: 30, alignItems: "center", justifyContent: "center", backgroundColor: SNAG_AI.bg }}>
+            <Icon name="Mic" size={16} color="#fff" />
+          </View>
+          <View style={{ flex: 1, height: 30, flexDirection: "row", alignItems: "center", gap: 2, overflow: "hidden" }}>
+            {Array.from({ length: 28 }, (_, i) => {
+              const v = level * (0.4 + 0.6 * Math.abs(Math.sin(i * 1.7 + ms / 160)));
+              return <View key={i} style={{ width: 3, height: Math.max(3, Math.round(v * 26)), backgroundColor: v > 0.04 ? SNAG_AI.bg : "#c9c4ef" }} />;
+            })}
+          </View>
+          <Text style={{ fontFamily: font.mono, fontSize: 11, color: color.ink2 }}>
+            {Math.floor(ms / 1000)}s<Text style={{ color: color.ink3 }}>/60</Text>
+          </Text>
+          <Pressable onPress={onCancel} accessibilityLabel="Cancel" hitSlop={6} style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center" }}>
+            <Icon name="Close" size={18} color={color.ink2} />
+          </Pressable>
+          <Pressable onPress={onAsk} accessibilityLabel="Done: put the words in the box" style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, height: 38, paddingHorizontal: 12, backgroundColor: SNAG_AI.bg, opacity: pressed ? 0.85 : 1 })}>
+            <Icon name="Check" size={15} color="#fff" />
+            <Text style={{ fontFamily: font.uiBold, fontSize: 14, color: "#fff" }}>Done</Text>
+          </Pressable>
+        </>
+      ) : (
+        <>
+          <SnagAvatar size={28} thinking />
+          <Text style={{ flex: 1, fontFamily: font.ui, fontSize: 14, color: color.ink2 }}>Hearing you…</Text>
+        </>
+      )}
+    </Animated.View>
+  );
+}
+
 export default function AiScreen() {
   const insets = useSafeAreaInsets();
   const { viewer } = useAuth();
@@ -132,14 +174,16 @@ export default function AiScreen() {
     return () => clearTimeout(t);
   }, [list.length, thinking]);
 
-  const send = async (q: string) => {
+  const send = async (q: string, voice?: Turn["voice"]) => {
     const question = q.trim();
     if (!question || busy || !orgId) return;
     // Android keyboards can re-commit text still being composed: clear the field itself too.
-    setText("");
-    input.current?.clear();
+    if (!voice) {
+      setText("");
+      input.current?.clear();
+    }
     void Haptics.selectionAsync();
-    const next: Turn[] = [...turns, { id: ++seq, role: "user", text: question }];
+    const next: Turn[] = [...turns, { id: ++seq, role: "user", text: question, voice }];
     setTurns(next);
     setBusy(true);
     const history = next.filter((t, i) => !t.failed && !(t.role === "user" && next[i + 1]?.failed));
@@ -147,6 +191,69 @@ export default function AiScreen() {
     setBusy(false);
     setTurns([...turns, answer.ok ? { id: ++seq, role: "assistant", text: answer.reply, cards: answer.cards } : { id: ++seq, role: "assistant", text: answer.error, cards: [], failed: true, question }]);
   };
+
+  /* Speaking: record (with a live level), hear it back as text, then ask with it. */
+  const recorder = useAudioRecorder(VOICE);
+  const rec = useAudioRecorderState(recorder, 120);
+  const recording = rec.isRecording;
+  const [hearing, setHearing] = useState(false);
+  const [micNote, setMicNote] = useState<string | null>(null);
+  const starting = useRef(false);
+  // Said in another language: offer the English version in the box instead.
+  const [alt, setAlt] = useState<{ english: string; language: string | null; spoken: string } | null>(null);
+  const level = rec.metering === undefined ? 0 : Math.max(0, Math.min(1, (rec.metering + 55) / 50));
+  const startVoice = async () => {
+    setMicNote(null);
+    const perm = await requestRecordingPermissionsAsync();
+    if (!perm.granted) return setMicNote("Snaglist needs the microphone for that. Allow it in Android settings.");
+    if (starting.current || recorder.isRecording) return;
+    starting.current = true;
+    input.current?.blur();
+    try {
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      try {
+        await recorder.prepareToRecordAsync();
+      } catch {
+        // A session left open (a double tap, a reload): close it and prepare again.
+        await recorder.stop().catch(() => undefined);
+        await recorder.prepareToRecordAsync();
+      }
+      recorder.record();
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    } catch {
+      setMicNote("The microphone didn't start. Try again.");
+    } finally {
+      starting.current = false;
+    }
+  };
+  const stopVoice = async (keep: boolean) => {
+    const ms = rec.durationMillis;
+    await recorder.stop().catch(() => undefined);
+    await setAudioModeAsync({ allowsRecording: false });
+    if (!keep || !recorder.uri || !orgId) return;
+    if (ms < 600) return setMicNote("Hold on a little longer, then tap Ask.");
+    void Haptics.selectionAsync();
+    setHearing(true);
+    const heard = await hearAi(orgId, recorder.uri);
+    setHearing(false);
+    if (!heard.ok) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return setMicNote(heard.error);
+    }
+    // Like dictation: the words land in the box (after anything already typed) to check and edit, then Send.
+    const next = text.trim() ? `${text.trimEnd()} ${heard.text}` : heard.text;
+    setText(next);
+    setAlt(heard.english && heard.english !== heard.text ? { english: heard.english, language: heard.language, spoken: heard.text } : null);
+    setTimeout(() => input.current?.focus(), 120);
+  };
+  // A minute at most: then it asks with what it has.
+  const stopRef = useRef(stopVoice);
+  useEffect(() => {
+    stopRef.current = stopVoice;
+  });
+  useEffect(() => {
+    if (recording && rec.durationMillis >= VOICE_MAX_MS) void stopRef.current(true);
+  }, [recording, rec.durationMillis]);
 
   const act = async (turnId: number, card: Extract<AiCard, { type: "proposal" }>) => {
     if (!orgId) return;
@@ -196,8 +303,19 @@ export default function AiScreen() {
         )}
         {list.map((t) =>
           t.role === "user" ? (
-            <Animated.View key={t.id} entering={FadeIn.duration(200)} style={{ alignSelf: "flex-end", maxWidth: "86%", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.sand50, padding: 10 }}>
-              <Text style={{ fontFamily: font.ui, fontSize: 15, color: color.ink }}>{t.text}</Text>
+            <Animated.View key={t.id} entering={FadeIn.duration(200)} style={{ alignSelf: "flex-end", maxWidth: "86%", alignItems: "flex-end", gap: 4 }}>
+              <View style={{ borderWidth: 1, borderColor: color.sand300, backgroundColor: color.sand50, padding: 10 }}>
+                <Text selectable style={{ fontFamily: font.ui, fontSize: 15, color: color.ink }}>{t.text}</Text>
+              </View>
+              {t.voice && (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  <Icon name="Mic" size={11} color={color.ink3} />
+                  <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.ui, fontSize: 11, color: color.ink3 }}>
+                    Spoken{t.voice.language && !/^en/i.test(t.voice.language) ? ` · ${t.voice.language}` : ""}
+                    {t.voice.english ? <Text style={{ fontStyle: "italic" }}> · “{t.voice.english}”</Text> : null}
+                  </Text>
+                </View>
+              )}
             </Animated.View>
           ) : (
             <Animated.View key={t.id} entering={FadeInDown.duration(260)} style={{ flexDirection: "row", gap: 10 }}>
@@ -235,6 +353,9 @@ export default function AiScreen() {
       </ScrollView>
 
       <View style={{ padding: 10, paddingBottom: insets.bottom + 10, borderTopWidth: 1, borderTopColor: color.sand300, backgroundColor: color.paper }}>
+        {recording || hearing ? (
+          <VoiceBar recording={recording} level={level} ms={rec.durationMillis} onCancel={() => void stopVoice(false)} onAsk={() => void stopVoice(true)} />
+        ) : (
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, borderWidth: 1, borderColor: text ? SNAG_AI.bg : color.sand300, paddingLeft: 12, paddingRight: 6, paddingVertical: 6 }}>
           <TextInput
             ref={input}
@@ -246,10 +367,33 @@ export default function AiScreen() {
             placeholderTextColor="#9aa39f"
             style={{ flex: 1, maxHeight: 110, minHeight: 36, fontFamily: font.ui, fontSize: 16, color: color.ink, paddingVertical: 6 }}
           />
-          <Pressable disabled={thinking || !text.trim()} onPress={() => void send(text)} accessibilityLabel="Send" style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: SNAG_AI.bg, opacity: thinking || !text.trim() ? 0.4 : 1 }}>
-            <Icon name="Send" size={17} color="#fff" />
+          <Pressable onPress={() => void startVoice()} accessibilityLabel="Speak (the words go in the box)" style={({ pressed }) => ({ width: 40, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: text.trim() ? color.paper : SNAG_AI.bg, borderWidth: text.trim() ? 1 : 0, borderColor: color.sand300, opacity: pressed ? 0.8 : 1 })}>
+            <Icon name="Mic" size={19} color={text.trim() ? SNAG_AI.bg : "#fff"} />
           </Pressable>
+          {text.trim() ? (
+            <Animated.View entering={ZoomIn.duration(180)}>
+              <Pressable disabled={thinking} onPress={() => void send(text)} accessibilityLabel="Send" style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: SNAG_AI.bg, opacity: thinking ? 0.4 : 1 }}>
+                <Icon name="Send" size={17} color="#fff" />
+              </Pressable>
+            </Animated.View>
+          ) : null}
         </View>
+        )}
+        {alt && text.includes(alt.spoken) && !recording && !hearing && (
+          <Animated.View entering={FadeIn.duration(200)} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 6 }}>
+            <Text style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>Heard in {alt.language ?? "another language"}.</Text>
+            <Pressable
+              hitSlop={8}
+              onPress={() => {
+                setText(text.replace(alt.spoken, alt.english));
+                setAlt(null);
+              }}
+            >
+              <Text style={{ fontFamily: font.uiSemibold, fontSize: 12, color: SNAG_AI.bg, textDecorationLine: "underline" }}>Use the English</Text>
+            </Pressable>
+          </Animated.View>
+        )}
+        {micNote && <Text style={{ fontFamily: font.uiMedium, fontSize: 12, color: color.breach, marginTop: 6 }}>{micNote}</Text>}
         <Text style={{ fontFamily: font.ui, fontSize: 11, color: color.ink3, marginTop: 6 }}>Snag AI only sees what you can see, and changes nothing until you confirm.</Text>
       </View>
     </KeyboardAvoidingView>

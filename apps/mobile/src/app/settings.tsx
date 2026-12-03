@@ -8,6 +8,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SquareSwitch } from "@/components/notify-settings";
 import { Square } from "@/components/person-select";
 import { Button, Icon, ScreenHeader, T, type IconName } from "@/components/ui";
+import * as ImagePicker from "expo-image-picker";
+import { removeAvatar, uploadAvatar, useAvatar } from "@/lib/avatars";
 import * as Haptics from "@/lib/haptics";
 import { kitFor } from "@/lib/kits";
 import { useNotifyPrefs } from "@/lib/notify-prefs";
@@ -108,6 +110,16 @@ function SmallButton({ label, onPress, disabled, busy }: { label: string; onPres
   );
 }
 
+function PhotoButton({ icon, label, onPress, disabled, busy, quiet }: { icon?: IconName; label: string; onPress: () => void; disabled?: boolean; busy?: boolean; quiet?: boolean }) {
+  const ink = quiet ? color.ink2 : color.paper;
+  return (
+    <Pressable onPress={onPress} disabled={disabled || busy} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 7, height: 42, paddingHorizontal: 13, backgroundColor: quiet ? color.sand50 : color.forest700, borderWidth: 1, borderColor: quiet ? color.sand300 : color.forest700 }, disabled && !busy && { opacity: 0.5 }, pressed && { opacity: 0.85 }]}>
+      {busy ? <ActivityIndicator color={ink} size="small" /> : icon ? <Icon name={icon} size={16} color={ink} /> : null}
+      <Text style={{ fontFamily: font.uiBold, fontSize: 13.5, color: ink }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 /* ── The screen ───────────────────────────────────────────── */
 
 type Workspace = { sla: Record<string, number>; categories: string[]; channels: { id: string; name: string; topic: string | null }[]; rate: number | null };
@@ -126,6 +138,8 @@ export default function SettingsScreen() {
   // Profile
   const [name, setName] = useState(viewer?.name ?? "");
   const [nameNote, setNameNote] = useState<Note>(null);
+  const [photoNote, setPhotoNote] = useState<Note>(null);
+  const hasPhoto = Boolean(useAvatar(me));
   // Security
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
@@ -186,6 +200,27 @@ export default function SettingsScreen() {
     setPrefNote(err ? { ok: false, text: err } : { ok: true, text: "Saved. It follows you to the console too." });
   };
 
+  // Profile photo: cropped square on the phone; the server shrinks it, the app frames it in your kit.
+  const pickPhoto = async (camera: boolean) => {
+    const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setPhotoNote({ ok: false, text: camera ? "Snaglist needs the camera for that. Allow it in Android settings." : "Snaglist needs your photos for that. Allow it in Android settings." });
+      return;
+    }
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.85, cameraType: ImagePicker.CameraType.front };
+    const res = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    const file = res.canceled ? null : res.assets[0];
+    if (!file) return;
+    await run(
+      camera ? "photo:camera" : "photo:gallery",
+      async () => {
+        const err = await uploadAvatar(file);
+        return err ? { ok: false, text: err } : { ok: true, text: "Your new photo is up. Your team sees it in your colours." };
+      },
+      setPhotoNote,
+    );
+  };
+
   if (!viewer) return null;
   const kit = kitFor(viewer.id);
   const strong = pw.length >= 10 && /[a-z]/i.test(pw) && /\d/.test(pw);
@@ -215,6 +250,14 @@ export default function SettingsScreen() {
                 </View>
               </View>
             </View>
+            <Line label="Photo" hint="A real photo of you, framed in your colours so everyone still knows it's you. Only your workspace sees it.">
+              <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+                <PhotoButton icon="Camera" label="Take one" busy={busy === "photo:camera"} disabled={Boolean(busy)} onPress={() => void pickPhoto(true)} />
+                <PhotoButton icon="Overview" label="From gallery" busy={busy === "photo:gallery"} disabled={Boolean(busy)} onPress={() => void pickPhoto(false)} />
+                {hasPhoto && <PhotoButton label="Use initials" quiet busy={busy === "photo:off"} disabled={Boolean(busy)} onPress={() => void run("photo:off", async () => ((await removeAvatar()) ? { ok: false, text: "That didn't work. Try again." } : { ok: true, text: "Back to your initials." }), setPhotoNote)} />}
+              </View>
+              <Saved n={photoNote} />
+            </Line>
             <Line label="Your name" hint="Shown on tickets, in chat and on the team.">
               <View style={{ flexDirection: "row", gap: 8 }}>
                 <TextInput value={name} onChangeText={setName} maxLength={80} style={[input, { flex: 1 }]} />

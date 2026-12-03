@@ -13,8 +13,11 @@ import Svg, { Polygon } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Square } from "@/components/person-select";
 import { Icon } from "@/components/ui";
-import { COMMANDS, clockOf, dayLabel, EMOJIS, firstName, LIMITS, mentionFor, messageFromRow, nameIndex, parseCommand, QUICK_REACTIONS, TOKEN, type ChatChannel, type ChatFile, type ChatMessage, type ChatPerson, type ChatReaction } from "@/lib/chat-core";
-import { deleteMessage, editMessage, loadChannels, loadMessages, loadReactions, markRead, runCommand, sendMessage, signFiles, toggleReaction } from "@/lib/chat-data";
+import { TicketPeek, TicketStub } from "@/components/ticket-peek";
+import { TicketPicker, ticketLike } from "@/components/ticket-picker";
+import { requestTranscript, TranscriptsContext, VoiceTranscript, type TranscriptsApi } from "@/components/voice-transcript";
+import { COMMANDS, clockOf, dayLabel, EMOJIS, firstName, LIMITS, mentionFor, messageFromRow, nameIndex, parseCommand, pickTickets, QUICK_REACTIONS, TOKEN, type ChatChannel, type ChatFile, type ChatMessage, type ChatPerson, type ChatReaction, type ChatTranscript } from "@/lib/chat-core";
+import { deleteMessage, editMessage, loadChannels, loadMessages, loadReactions, loadTranscripts, markRead, runCommand, sendMessage, signFiles, toggleReaction } from "@/lib/chat-data";
 import { chatPeople, saveToGallery, setOpenChat, stoppedTyping, uploadFromPhone, usePresence, type LocalChatFile } from "@/lib/chat-mobile";
 import { loadTickets } from "@/lib/data";
 import { kitFor, type Kit } from "@/lib/kits";
@@ -89,6 +92,7 @@ function Voice({ url, file, kit }: { url?: string; file: ChatFile; kit: Kit }) {
   }, [status.didJustFinish, player]);
   const bars = useMemo(() => barsFor(file.path), [file.path]);
   return (
+    <View style={{ gap: 6, width: 236 }}>
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10, width: 236, paddingVertical: 2 }}>
       <Pressable onPress={() => (status.playing ? player.pause() : player.play())} disabled={!url} accessibilityLabel={status.playing ? "Pause voice note" : "Play voice note"} style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center", backgroundColor: kit.fg }}>
         <Icon name={status.playing ? "Pause" : "Play"} size={16} color={kit.bg} />
@@ -99,6 +103,8 @@ function Voice({ url, file, kit }: { url?: string; file: ChatFile; kit: Kit }) {
         ))}
       </View>
       <Text style={{ fontFamily: font.monoMedium, fontSize: 11, color: kit.fg }}>{mmss(status.playing || at > 0 ? at : total)}</Text>
+    </View>
+    <VoiceTranscript path={file.path} kit={kit} />
     </View>
   );
 }
@@ -254,12 +260,27 @@ export default function ConversationScreen() {
   const [more, setMore] = useState(false);
   const [reactions, setReactions] = useState<Record<string, ChatReaction[]>>({});
   const [urls, setUrls] = useState<Record<string, string>>({});
+  const [transcripts, setTranscripts] = useState<Record<string, ChatTranscript>>({});
+  const [peek, setPeek] = useState<Ticket | null>(null);
+  const [ticketPicker, setTicketPicker] = useState(false);
   const { online, typingIn, sendTyping } = usePresence(orgId, me);
   const [photos, setPhotos] = useState<{ items: Viewable[]; index: number } | null>(null);
   const [video, setVideo] = useState<string | null>(null);
   const [acting, setActing] = useState<ChatMessage | null>(null);
 
   const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+  const transcriptsApi = useMemo<TranscriptsApi>(
+    () => ({
+      get: (path) => transcripts[path],
+      request: async (path) => {
+        const r = await requestTranscript(path);
+        if ("error" in r) return r.error;
+        setTranscripts((t) => ({ ...t, [path]: r.transcript }));
+        return null;
+      },
+    }),
+    [transcripts],
+  );
   const index = useMemo(() => nameIndex(people), [people]);
 
   const sign = useCallback(async (ms: ChatMessage[]) => {
@@ -289,7 +310,10 @@ export default function ConversationScreen() {
       setTickets(new Map(ts.map((t) => [`SNG-${t.number}`, t])));
       setMessages(ms);
       setMore(ms.length >= 60);
-      setReactions(await loadReactions(supabase, ms.map((m) => m.id)));
+      const voiced = ms.filter((m) => m.files.some((f) => f.kind === "audio")).map((m) => m.id);
+      const [rx, tx] = await Promise.all([loadReactions(supabase, ms.map((m) => m.id)), loadTranscripts(supabase, voiced)]);
+      setReactions(rx);
+      setTranscripts(tx);
       void sign(ms);
       void markRead(supabase, id);
     })();
@@ -315,6 +339,8 @@ export default function ConversationScreen() {
         const m = messageFromRow(p.new);
         setMessages((prev) => prev?.map((x) => (x.id === m.id ? m : x)) ?? prev);
         void loadReactions(supabase, [m.id]).then((rx) => setReactions((r) => ({ ...r, ...rx })));
+        // A transcript also arrives as a message update.
+        if (m.files.some((f) => f.kind === "audio")) void loadTranscripts(supabase, [m.id]).then((tx) => setTranscripts((t) => ({ ...t, ...tx })));
       })
       .subscribe();
     return () => {
@@ -327,8 +353,9 @@ export default function ConversationScreen() {
     const older = await loadMessages(supabase, id, messages[0]!.createdAt);
     setMessages((prev) => [...older, ...(prev ?? [])]);
     setMore(older.length >= 60);
-    const rx = await loadReactions(supabase, older.map((m) => m.id));
+    const [rx, tx] = await Promise.all([loadReactions(supabase, older.map((m) => m.id)), loadTranscripts(supabase, older.filter((m) => m.files.some((f) => f.kind === "audio")).map((m) => m.id))]);
     setReactions((r) => ({ ...r, ...rx }));
+    setTranscripts((t) => ({ ...t, ...tx }));
     void sign(older);
   };
 
@@ -479,6 +506,11 @@ export default function ConversationScreen() {
       const q = upto.slice(1).toLowerCase();
       return COMMANDS.filter((c) => c.name.startsWith(q)).map((c) => ({ key: c.name, insert: `/${c.name} `, title: `/${c.name}`, hint: `${c.hint} · ${c.usage}` }));
     }
+    // # for tickets: #1036, #router, or just # for yours.
+    const hash = upto.match(/(?:^|\s)#([\w-]*)$/);
+    if (hash) {
+      return pickTickets([...tickets.values()], hash[1]!, ticketLike(me), hash[1] ? 5 : 4).map((t) => ({ key: t.id, insert: `@SNG-${t.number} `, title: `SNG-${t.number}`, hint: t.title, desk: t.desk }));
+    }
     const at = upto.match(/@([\w-]*)$/);
     if (!at) return [];
     const q = at[1]!.toLowerCase();
@@ -486,10 +518,8 @@ export default function ConversationScreen() {
       .filter((p) => p.id !== me && (p.name.toLowerCase().includes(q) || (p.title ?? "").toLowerCase().includes(q)))
       .slice(0, 5)
       .map((p) => ({ key: p.id, insert: `${mentionFor(p, people)} `, title: p.name, hint: p.title ?? undefined, person: p }));
-    const ts = /^(s|sn|sng|sng-\d*|\d+)/.test(q)
-      ? [...tickets.values()]
-          .filter((t) => t.status !== "done" && (`sng-${t.number}`.includes(q) || t.title.toLowerCase().includes(q)))
-          .slice(0, 4)
+    const ts = /^(s|sn|sng|sng-\d*|\d+)$/.test(q)
+      ? pickTickets([...tickets.values()], q.replace(/^s(ng?)?-?$/, ""), ticketLike(me), 4)
           .map((t) => ({ key: t.id, insert: `@SNG-${t.number} `, title: `SNG-${t.number}`, hint: t.title, desk: t.desk }))
       : [];
     return [...ps, ...ts];
@@ -497,7 +527,7 @@ export default function ConversationScreen() {
 
   const apply = (s: Suggestion) => {
     const upto = draft.slice(0, caret);
-    const start = upto.startsWith("/") && !upto.includes(" ") ? 0 : upto.lastIndexOf("@");
+    const start = upto.startsWith("/") && !upto.includes(" ") ? 0 : Math.max(upto.lastIndexOf("@"), upto.lastIndexOf("#"));
     const next = draft.slice(0, start) + s.insert + draft.slice(caret);
     setDraft(next);
     setCaret(start + s.insert.length);
@@ -505,6 +535,21 @@ export default function ConversationScreen() {
   };
 
   const onText = (t: string) => {
+    // One character typed: was it a # starting a word? Then open "Mention a ticket" instead.
+    if (t.length === draft.length + 1) {
+      let i = 0;
+      while (i < draft.length && t[i] === draft[i]) i++;
+      if (t[i] === "#" && (i === 0 || /\s/.test(t[i - 1]!))) {
+        setDraft(t);
+        setTimeout(() => setDraft(draft), 0);
+        setCaret(i);
+        setEmoji(false);
+        setAttach(false);
+        setTicketPicker(true);
+        void Haptics.selectionAsync();
+        return;
+      }
+    }
     setDraft(t);
     if (!id || !t.trim() || Date.now() - lastTyping.current < 2000) return;
     lastTyping.current = Date.now();
@@ -530,10 +575,30 @@ export default function ConversationScreen() {
   const list = useMemo(() => [...(messages ?? [])].reverse(), [messages]);
   const other = channel?.other ? byId.get(channel.other) : undefined;
   const typingNames = id ? typingIn(id).map((p) => firstName(byId.get(p)?.name ?? "Someone")) : [];
-  const openTicket = (t: Ticket) => router.push({ pathname: "/ticket/[id]", params: { id: t.id } });
+  const openTicket = (t: Ticket) => {
+    void Haptics.selectionAsync();
+    setPeek(t);
+  };
+  const viewTicket = (t: Ticket) => {
+    setPeek(null);
+    router.push({ pathname: "/ticket/[id]", params: { id: t.id } });
+  };
+  /** From the ticket picker: @SNG-1036 at the caret, with a space either side. */
+  const insertTicket = (t: Ticket) => {
+    const before = draft.slice(0, caret);
+    const chip = `${before && !/\s$/.test(before) ? " " : ""}@SNG-${t.number} `;
+    setDraft(before + chip + draft.slice(caret));
+    setCaret(before.length + chip.length);
+    setTicketPicker(false);
+    void Haptics.selectionAsync();
+    requestAnimationFrame(() => input.current?.focus());
+  };
+  /** The tickets a message mentions, in order, once each (at most three). */
+  const mentioned = (body: string) => [...new Set((body.match(/@[A-Za-z]+-\d+/g) ?? []).map((x) => x.slice(1).toUpperCase()))].map((c) => tickets.get(c)).filter((t): t is Ticket => Boolean(t)).slice(0, 3);
   const hasContent = Boolean(draft.trim() || pending.length || editing);
 
   return (
+    <TranscriptsContext.Provider value={transcriptsApi}>
     <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top }}>
       {/* Header */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: color.sand200, borderBottomWidth: 1, borderBottomColor: color.sand300 }}>
@@ -650,6 +715,13 @@ export default function ConversationScreen() {
                               {m.body ? (
                                 <View style={{ paddingHorizontal: m.files.length ? 6 : 0, paddingBottom: m.files.length ? 4 : 0 }}>
                                   <Rich text={m.body} me={me} index={index} tickets={tickets} ink={kit.fg} onTicket={openTicket} />
+                                  {mentioned(m.body).length > 0 && (
+                                    <View style={{ gap: 5, marginTop: 7 }}>
+                                      {mentioned(m.body).map((t) => (
+                                        <TicketStub key={t.id} t={t} onPress={() => openTicket(t)} />
+                                      ))}
+                                    </View>
+                                  )}
                                   {m.editedAt && <Text style={{ fontFamily: font.mono, fontSize: 9.5, color: kit.fg, opacity: 0.7, marginTop: 2 }}>edited</Text>}
                                 </View>
                               ) : null}
@@ -691,8 +763,11 @@ export default function ConversationScreen() {
           </Animated.View>
         )}
 
+        {/* Mention a ticket */}
+        {ticketPicker && <TicketPicker tickets={[...tickets.values()]} me={me} onPick={insertTicket} onClose={() => setTicketPicker(false)} />}
+
         {/* Suggestions above the composer */}
-        {suggestions.length > 0 && (
+        {suggestions.length > 0 && !ticketPicker && (
           <Animated.View entering={FadeInDown.duration(160)} style={{ marginHorizontal: 10, marginBottom: 4, borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper, maxHeight: 240 }}>
             <ScrollView keyboardShouldPersistTaps="always">
               {suggestions.map((s) => (
@@ -770,7 +845,7 @@ export default function ConversationScreen() {
                   value={draft}
                   onChangeText={onText}
                   onSelectionChange={(e) => setCaret(e.nativeEvent.selection.start)}
-                  placeholder={channel ? `Message ${channel.kind === "dm" ? channel.name.split(" ")[0] : `#${channel.name}`} · @ · /` : "Message"}
+                  placeholder={channel ? `Message ${channel.kind === "dm" ? channel.name.split(" ")[0] : `#${channel.name}`} · @ · # · /` : "Message"}
                   placeholderTextColor="#9aa39f"
                   multiline
                   maxLength={4000}
@@ -812,6 +887,10 @@ export default function ConversationScreen() {
                   <Text style={{ fontFamily: font.uiSemibold, fontSize: 13, color: color.ink }}>{label}</Text>
                 </Pressable>
               ))}
+              <Pressable onPress={() => (setAttach(false), setEmoji(false), setTicketPicker(true))} accessibilityLabel="Mention a ticket" style={({ pressed }) => [{ flex: 1, height: 64, alignItems: "center", justifyContent: "center", gap: 4, borderWidth: 1, borderColor: color.sand300, backgroundColor: color.sand50 }, pressed && { backgroundColor: color.forest50 }]}>
+                <Icon name="Hash" size={20} color={color.forest700} />
+                <Text style={{ fontFamily: font.uiSemibold, fontSize: 13, color: color.ink }}>Ticket</Text>
+              </Pressable>
             </Animated.View>
           )}
         </View>
@@ -852,6 +931,8 @@ export default function ConversationScreen() {
       </Modal>
 
       {/* Photo and video viewers */}
+      <TicketPeek ticket={peek} me={me} people={byId} onClose={() => setPeek(null)} onOpen={viewTicket} />
+
       <Modal visible={Boolean(photos)} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setPhotos(null)}>
         {photos && <PhotoViewer items={photos.items} start={photos.index} onClose={() => setPhotos(null)} />}
       </Modal>
@@ -859,5 +940,6 @@ export default function ConversationScreen() {
         {video && <VideoSheet url={video} onClose={() => setVideo(null)} />}
       </Modal>
     </View>
+    </TranscriptsContext.Provider>
   );
 }

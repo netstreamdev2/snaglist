@@ -16,6 +16,8 @@ import { kitFor, KITS, type Kit } from "@/lib/kits";
 import type { Level } from "@/lib/mock-data";
 import { createClient } from "@/lib/supabase/client";
 import { PRIORITY_LOOK, PriorityPicker } from "./priority-picker";
+import { TitleWithSuggestions } from "./title-suggest";
+import { guessPriority, ticketWords, type PastTicket, type TicketSuggestion } from "@/lib/ticket-suggest";
 
 
 type Desk = "support" | "field" | "dev";
@@ -72,6 +74,7 @@ export function NewTicketForm({ me, orgId, isAdmin, categories, sla, clients: re
     return { ...NO_WHERE, clientId: c.id, siteId: c.sites.length === 1 ? c.sites[0]!.id : null, contactId: primaryContact(c)?.id ?? null };
   });
   const client = whereLabel(where, records);
+  const clientName = records.find((x) => x.id === where.clientId)?.name ?? (where.newClient.trim() || null);
   const [team, setTeam] = useState<string[]>([]);
   const [lead, setLead] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -111,6 +114,59 @@ export function NewTicketForm({ me, orgId, isAdmin, categories, sla, clients: re
     if (files.length > ok.length) setError("Photos only (JPEG, PNG, WebP), up to 6.");
     setPhotos((p) => [...p, ...ok.map((file) => ({ id: crypto.randomUUID(), file, preview: URL.createObjectURL(file) }))]);
   };
+
+  // Smart suggestions: the workspace's earlier tickets, so repeat issues are logged the same way.
+  const past = useMemo<PastTicket[]>(
+    () =>
+      tickets
+        .filter((t) => t.number)
+        .map((t) => ({ number: t.number!, title: t.title, desk: t.desk, priority: t.level ?? "medium", category: t.category ?? null, client: t.client ?? null, clientId: t.clientId ?? null, open: t.status !== "done" && !t.closedAt })),
+    [tickets],
+  );
+  const [applied, setApplied] = useState<{ s: TicketSuggestion; before: { title: string; desk: Desk | null; category: string | null; priority: Level } } | null>(null);
+  // The priority follows the category and the words in the title until someone picks one by hand.
+  const [touched, setTouched] = useState(false);
+  const [autoWhy, setAutoWhy] = useState<string | null>(null);
+  const follow = (nextTitle: string, nextCategory: string | null) => {
+    if (touched) return;
+    const g = guessPriority(past, { title: nextTitle, category: nextCategory });
+    if (g && g.level !== priority) {
+      setPriority(g.level);
+      setAutoWhy(g.why);
+    }
+  };
+  const typeTitle = (v: string) => {
+    setTitle(v);
+    follow(v, category);
+  };
+  const pickCategory = (c: string | null) => {
+    setCategory(c);
+    follow(title, c);
+  };
+  const pickPriority = (l: Level) => {
+    setPriority(l);
+    setTouched(true);
+    setAutoWhy(null);
+  };
+  const usePast = (s: TicketSuggestion) => {
+    setApplied({ s, before: { title, desk, category, priority } });
+    setTitle(s.title);
+    setDesk(s.desk);
+    if (s.category && categories.includes(s.category)) setCategory(s.category);
+    if (s.priority in DEFAULT_SLA && !touched) {
+      setPriority(s.priority as Level);
+      setAutoWhy(`like the ${s.count} earlier “${s.title}” ${s.count === 1 ? "ticket" : "tickets"}`);
+    }
+  };
+  const undoPast = () => {
+    if (!applied) return;
+    setTitle(applied.before.title);
+    setDesk(applied.before.desk);
+    setCategory(applied.before.category);
+    setPriority(applied.before.priority);
+    setApplied(null);
+  };
+  const appliedShows = applied && ticketWords(title).join(" ") === applied.s.key;
 
   const ready = Boolean(desk && title.trim().length >= 3);
 
@@ -171,7 +227,17 @@ export function NewTicketForm({ me, orgId, isAdmin, categories, sla, clients: re
       </Step>
 
       <Step n="02" title="What's wrong" hint="Short and specific: people scan the title">
-        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} placeholder="e.g. Phones down across reception" aria-label="Title" className="h-14 border border-sand-300 bg-paper px-4 text-[18px] font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-3 focus:border-forest-700" />
+        <TitleWithSuggestions value={title} onChange={typeTitle} past={past} clientId={where.clientId} clientName={clientName} picked={appliedShows ? applied.s.key : null} onPick={usePast} />
+        {appliedShows && (
+          <p className="-mt-1 flex flex-wrap items-center gap-x-2 text-[12.5px] text-ink-3 [animation:rise_.24s_cubic-bezier(0.22,0.8,0.24,1)_both]">
+            <IconCheck size={14} className="text-forest-700" />
+            Set like the {applied.s.count} earlier {applied.s.count === 1 ? "ticket" : "tickets"}: {DESKS.find((d) => d.key === applied.s.desk)?.label}
+            {applied.s.category ? ` · ${applied.s.category}` : ""} · {PRIORITY_LOOK[applied.s.priority as Level]?.label ?? applied.s.priority}. Change anything below.
+            <button type="button" onClick={undoPast} className="font-semibold text-forest-700 underline decoration-forest-700/30 underline-offset-2 hover:text-forest-800">
+              Undo
+            </button>
+          </p>
+        )}
         <textarea value={details} onChange={(e) => setDetails(e.target.value)} maxLength={4000} rows={4} placeholder="What the customer said, what you've tried, anything the technician needs to know" aria-label="Details" className="resize-y border border-sand-300 bg-paper px-4 py-3 text-[14.5px] leading-relaxed text-ink outline-none focus:border-forest-700" />
       </Step>
 
@@ -182,7 +248,7 @@ export function NewTicketForm({ me, orgId, isAdmin, categories, sla, clients: re
               const on = category === c;
               const { icon: Icon, kit } = lookFor(c);
               return (
-                <button key={c} type="button" role="radio" aria-checked={on} onClick={() => setCategory(on ? null : c)} className={cn("flex min-h-[52px] items-stretch overflow-hidden border text-left transition-colors", !on && "border-sand-300 bg-paper hover:bg-sand-50")} style={on ? { background: kit.bg, borderColor: kit.bg } : undefined}>
+                <button key={c} type="button" role="radio" aria-checked={on} onClick={() => pickCategory(on ? null : c)} className={cn("flex min-h-[52px] items-stretch overflow-hidden border text-left transition-colors", !on && "border-sand-300 bg-paper hover:bg-sand-50")} style={on ? { background: kit.bg, borderColor: kit.bg } : undefined}>
                   <span className="grid w-11 shrink-0 place-items-center" style={{ background: on ? kit.away : kit.bg, color: kit.fg }}>
                     <Icon size={18} />
                   </span>
@@ -196,7 +262,15 @@ export function NewTicketForm({ me, orgId, isAdmin, categories, sla, clients: re
         </Step>
 
         <Step n="04" title="How hot" hint="Sets the SLA clock">
-          <PriorityPicker value={priority} onChange={setPriority} />
+          <PriorityPicker value={priority} onChange={pickPriority} />
+          {autoWhy && !touched && (
+            <p key={priority + autoWhy} className="flex items-start gap-2 text-[12.5px] text-ink-3 [animation:rise_.28s_cubic-bezier(0.22,0.8,0.24,1)_both]">
+              <span aria-hidden="true" className="mt-[3px] size-2.5 shrink-0 [animation:pop-in_.4s_cubic-bezier(0.22,0.8,0.24,1)_both]" style={{ background: PRIORITY_LOOK[priority].tone }} />
+              <span>
+                Set to <b style={{ color: PRIORITY_LOOK[priority].tone }}>{PRIORITY_LOOK[priority].label}</b> for you: {autoWhy}. Pick another any time.
+              </span>
+            </p>
+          )}
           <div className="flex items-center bg-forest-950 text-paper" style={{ borderTop: `3px solid ${PRIORITY_LOOK[priority].tone}` }}>
             <div className="flex-1 px-5 py-3.5">
               <p className="font-display text-[26px] leading-none italic">{PRIORITY_LOOK[priority].label}</p>

@@ -1,3 +1,4 @@
+import { avatarUrl } from "@/lib/server/avatar";
 import { createClient } from "@/lib/supabase/server";
 import { localTime } from "@/lib/local-time";
 import type { Level, Person, Ticket, TicketStatus } from "@/lib/mock-data";
@@ -84,12 +85,13 @@ export async function loadLiveData(orgId: string, me: string): Promise<LiveData>
     supabase.from("memberships").select("user_id, title").eq("org_id", orgId),
   ]);
   const ids = (m.data ?? []).map((x) => x.user_id as string);
-  const { data: profiles } = ids.length ? await supabase.from("profiles").select("id, full_name").in("id", ids) : { data: [] };
+  const { data: profiles } = ids.length ? await supabase.from("profiles").select("id, full_name, avatar_path").in("id", ids) : { data: [] };
 
   const people: Record<string, Person> = {};
   for (const x of m.data ?? []) {
-    const name = profiles?.find((p) => p.id === x.user_id)?.full_name ?? "Former member";
-    people[x.user_id as string] = { id: x.user_id as string, name, initials: initials(name), role: (x.title as string | null) ?? "", tint: "forest" };
+    const profile = profiles?.find((p) => p.id === x.user_id);
+    const name = profile?.full_name ?? "Former member";
+    people[x.user_id as string] = { id: x.user_id as string, name, initials: initials(name), role: (x.title as string | null) ?? "", tint: "forest", photo: avatarUrl(x.user_id as string, profile?.avatar_path as string | null) };
   }
 
   const nowMs = Date.now();

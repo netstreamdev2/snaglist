@@ -7,6 +7,7 @@ import { SNAG_AI, type AiActResult, type AiAnswer, type AiCard, type AiTurn } fr
 import { prefersReducedMotion } from "@/lib/motion";
 import { AiAvatar } from "@/components/brand/ai-mark";
 import { IconArrowRight, IconCheck, IconClose, IconSend } from "@/components/icons";
+import { useRecorder, type Recording } from "@/components/chat/media";
 
 /*
  * Snag AI on the console: a slim panel that slides in from the right and
@@ -15,10 +16,22 @@ import { IconArrowRight, IconCheck, IconClose, IconSend } from "@/components/ico
  * it to do something, it prepares a card and nothing happens until you tap
  * to confirm: then it's done as you, through the same rules as the forms.
  * Ctrl+J (or ⌘J) opens and closes it; Esc closes it. The conversation
- * stays while you move between pages.
+ * stays while you move between pages. Or speak: the mic records up to a
+ * minute, /api/ai/hear transcribes it (nothing is kept) and the words land
+ * in the box, like dictation, to check and edit before you send.
  */
 
-type Turn = AiTurn & { id: number; done?: Record<string, AiActResult> };
+type Turn = AiTurn & { id: number; done?: Record<string, AiActResult>; voice?: { language: string | null; english: string | null } };
+type Heard = { ok: true; text: string; english: string | null; language: string | null } | { ok: false; error: string };
+const VOICE_MAX_MS = 60_000;
+
+function MicGlyph({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" aria-hidden="true">
+      <path d="M9 3.5h6v9.5H9zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3M8.5 20.5h7" />
+    </svg>
+  );
+}
 type State = { open: boolean; turns: Turn[]; busy: boolean; ready: boolean; who: { first: string; scope: string; suggestions: string[] } | null };
 
 let state: State = { open: false, turns: [], busy: false, ready: false, who: null };
@@ -184,23 +197,63 @@ export function SnagAiHost({ who }: { who: { first: string; scope: string; sugge
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }, [s.turns.length, s.busy]);
 
-  const send = async (q: string) => {
+  // Said in another language: offer the English version in the box instead.
+  const [alt, setAlt] = useState<{ english: string; language: string | null; spoken: string } | null>(null);
+  const send = async (q: string, voice?: Turn["voice"]) => {
     const question = q.trim();
     if (!question || state.busy) return;
-    setText("");
-    const turns: Turn[] = [...state.turns, { id: ++seq, role: "user", text: question }];
+    if (!voice) setText("");
+    setAlt(null);
+    const turns: Turn[] = [...state.turns, { id: ++seq, role: "user", text: question, voice }];
     set({ turns, busy: true });
     const ticket = params.get("ticket") ?? undefined;
     const page = path.split("/").filter(Boolean)[0] ?? "dashboard";
     let answer: AiAnswer;
     try {
-      const res = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ turns: turns.map(({ role, text }) => ({ role, text })), context: { ticket, page } }) });
+      const res = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ turns: turns.map(({ role, text, voice }) => ({ role, text: voice?.english || text })), context: { ticket, page } }) });
       answer = (await res.json()) as AiAnswer;
     } catch {
       answer = { ok: false, error: "Couldn't reach Snag AI. Check the connection and try again." };
     }
     set({ busy: false, turns: [...state.turns, { id: ++seq, role: "assistant", text: answer.ok ? answer.reply : answer.error, cards: answer.ok ? answer.cards : [] }] });
   };
+
+  // Speaking: record, hear it back as text, then ask with it.
+  const [hearing, setHearing] = useState(false);
+  const [micNote, setMicNote] = useState<string | null>(null);
+  const heard = async (r: Recording) => {
+    setHearing(true);
+    setMicNote(null);
+    const form = new FormData();
+    form.append("audio", new File([r.blob], `snag-ai.${r.mime.includes("mp4") ? "m4a" : "webm"}`, { type: r.mime }));
+    let h: Heard;
+    try {
+      h = (await (await fetch("/api/ai/hear", { method: "POST", body: form })).json()) as Heard;
+    } catch {
+      h = { ok: false, error: "Couldn't reach Snag AI. Check the connection." };
+    }
+    setHearing(false);
+    if (!h.ok) return setMicNote(h.error);
+    // Like dictation: the words land in the box (after anything already typed) to check and edit, then Send.
+    const next = text.trim() ? `${text.trimEnd()} ${h.text}` : h.text;
+    setText(next);
+    setAlt(h.english && h.english !== h.text ? { english: h.english, language: h.language, spoken: h.text } : null);
+    window.setTimeout(() => {
+      const el = box.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(next.length, next.length);
+      el.style.height = "auto";
+      el.style.height = `${Math.min(120, el.scrollHeight)}px`;
+    }, 0);
+  };
+  const mic = useRecorder((r) => void heard(r));
+  const recording = mic.state === "recording";
+  useEffect(() => {
+    if (recording && mic.ms >= VOICE_MAX_MS) mic.stop();
+  }, [recording, mic]);
+  const micMessage = micNote ?? (mic.state === "denied" ? "Snaglist needs the microphone for that. Allow it in the browser's site settings." : null);
+
 
   const act = async (turnId: number, card: Extract<AiCard, { type: "proposal" }>) => {
     let result: AiActResult;
@@ -263,8 +316,15 @@ export function SnagAiHost({ who }: { who: { first: string; scope: string; sugge
         )}
         {s.turns.map((t) =>
           t.role === "user" ? (
-            <div key={t.id} className="msg-in flex justify-end">
+            <div key={t.id} className="msg-in flex flex-col items-end gap-1">
               <p className="max-w-[85%] border border-sand-300 bg-sand-50 px-3 py-2 text-[13.5px] whitespace-pre-wrap text-ink">{t.text}</p>
+              {t.voice && (
+                <p className="flex max-w-[85%] items-center gap-1.5 text-[10.5px] text-ink-3">
+                  <MicGlyph size={11} />
+                  Spoken{t.voice.language && !/^en/i.test(t.voice.language) ? ` · ${t.voice.language}` : ""}
+                  {t.voice.english && <span className="truncate italic">· “{t.voice.english}”</span>}
+                </p>
+              )}
             </div>
           ) : (
             <div key={t.id} className="msg-in flex gap-2.5">
@@ -291,7 +351,7 @@ export function SnagAiHost({ who }: { who: { first: string; scope: string; sugge
       </div>
 
       <form
-        className="border-t border-sand-300 bg-paper p-3"
+        className="relative border-t border-sand-300 bg-paper p-3"
         onSubmit={(e) => {
           e.preventDefault();
           void send(text);
@@ -317,10 +377,93 @@ export function SnagAiHost({ who }: { who: { first: string; scope: string; sugge
             placeholder="Ask, or say “log a ticket for…”"
             className="max-h-[120px] min-h-[24px] flex-1 resize-none bg-transparent text-[13.5px] leading-6 text-ink outline-none placeholder:text-ink-3"
           />
-          <button type="submit" disabled={s.busy || !text.trim()} aria-label="Send" className="grid size-8 shrink-0 place-items-center text-white transition disabled:opacity-40" style={{ background: SNAG_AI.bg }}>
-            <IconSend size={15} />
+          <button
+            type="button"
+            disabled={hearing}
+            onClick={() => {
+              setMicNote(null);
+              void mic.start();
+            }}
+            aria-label="Speak (the words go in the box)"
+            title="Speak: the words go in the box to edit (up to a minute)"
+            className={cn("grid size-8 shrink-0 place-items-center transition disabled:opacity-40", text.trim() ? "border border-sand-300 text-ink-2 hover:border-[#4b3fd1] hover:text-[#4b3fd1]" : "text-white hover:brightness-110")}
+            style={text.trim() ? undefined : { background: SNAG_AI.bg }}
+          >
+            <MicGlyph />
           </button>
+          {text.trim() && (
+            <button type="submit" disabled={s.busy} aria-label="Send" className="grid size-8 shrink-0 place-items-center text-white transition [animation:pop-in_.3s_cubic-bezier(0.22,0.8,0.24,1)_both] disabled:opacity-40" style={{ background: SNAG_AI.bg }}>
+              <IconSend size={15} />
+            </button>
+          )}
         </div>
+
+        {/* Speaking: a live meter, the minute running out, cancel or done. Then "hearing" while it's transcribed. */}
+        {(recording || hearing) && (
+          <div
+            role="status"
+            aria-live="polite"
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              e.stopPropagation();
+              mic.cancel();
+            }}
+            className="absolute inset-x-3 top-3 flex h-[42px] items-center gap-2.5 border px-2.5 [animation:rise_.22s_cubic-bezier(0.22,0.8,0.24,1)_both]"
+            style={{ borderColor: SNAG_AI.bg, background: "#f4f2ff" }}
+          >
+            {recording ? (
+              <>
+                <span aria-hidden="true" className="relative grid size-6 shrink-0 place-items-center text-white" style={{ background: SNAG_AI.bg }}>
+                  <MicGlyph size={13} />
+                  <span className="absolute -inset-[4px] border-2 [animation:pulse-ring_1.4s_ease-out_infinite] motion-reduce:hidden" style={{ borderColor: `${SNAG_AI.bg}66` }} />
+                </span>
+                <span className="flex h-6 flex-1 items-center gap-[2px] overflow-hidden" aria-hidden="true">
+                  {Array.from({ length: 32 }, (_, i) => {
+                    // The live level, shaped like a voice and moving with the clock.
+                    const v = mic.level * (0.4 + 0.6 * Math.abs(Math.sin(i * 1.7 + mic.ms / 160)));
+                    return <span key={i} className="w-[3px] shrink-0 transition-[height] duration-100" style={{ height: `${Math.max(3, Math.round(v * 22))}px`, background: v > 0.04 ? SNAG_AI.bg : "#c9c4ef" }} />;
+                  })}
+                </span>
+                <span className="font-mono text-[11px] text-ink-2 tabular-nums">
+                  {Math.floor(mic.ms / 1000)}s<span className="text-ink-3">/60</span>
+                </span>
+                <button type="button" onClick={() => mic.cancel()} aria-label="Cancel" className="grid size-7 place-items-center text-ink-2 hover:bg-paper hover:text-ink">
+                  <IconClose size={14} />
+                </button>
+                <button type="button" autoFocus onClick={() => mic.stop()} aria-label="Done: put the words in the box" className="flex h-7 items-center gap-1.5 px-2.5 text-[12px] font-semibold text-white" style={{ background: SNAG_AI.bg }}>
+                  <IconCheck size={13} /> Done
+                </button>
+              </>
+            ) : (
+              <>
+                <AiAvatar size={24} thinking />
+                <span className="text-[12.5px] text-ink-2">Hearing you…</span>
+                <span className="ml-auto flex gap-[3px]" aria-hidden="true">
+                  {[0, 1, 2].map((i) => (
+                    <span key={i} className="size-1.5 [animation:pop_.9s_ease-in-out_infinite] motion-reduce:animate-none" style={{ background: SNAG_AI.bg, animationDelay: `${i * 160}ms` }} />
+                  ))}
+                </span>
+              </>
+            )}
+          </div>
+        )}
+        {alt && text.includes(alt.spoken) && (
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[11.5px] text-ink-3 [animation:rise_.22s_cubic-bezier(0.22,0.8,0.24,1)_both]">
+            Heard in {alt.language ?? "another language"}.
+            <button
+              type="button"
+              onClick={() => {
+                setText(text.replace(alt.spoken, alt.english));
+                setAlt(null);
+                box.current?.focus();
+              }}
+              className="font-semibold underline decoration-[#4b3fd1]/40 underline-offset-2 hover:text-[#4b3fd1]"
+            >
+              Use the English
+            </button>
+          </p>
+        )}
+        {micMessage && <p className="mt-1.5 text-[11.5px] text-breach">{micMessage}</p>}
         <p className="mt-1.5 text-[10.5px] text-ink-3">Snag AI only sees what you can see, and changes nothing until you confirm.</p>
       </form>
     </aside>

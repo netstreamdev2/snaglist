@@ -1,8 +1,10 @@
 import * as Haptics from "@/lib/haptics";
+import { Image } from "expo-image";
 import { useState } from "react";
 import { FlatList, KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, SlideInDown, SlideOutDown, ZoomIn, ZoomOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAvatar } from "@/lib/avatars";
 import type { Person } from "@/lib/data";
 import { kitFor } from "@/lib/kits";
 import { color, font } from "@/lib/theme";
@@ -26,8 +28,15 @@ const initials = (name: string) =>
     .toUpperCase();
 const first = (p: Person | undefined) => p?.name.split(" ")[0] ?? "Someone";
 
-/** A person's square in their kit (or a dashed empty one). */
+/**
+ * A person's square in their kit (or a dashed empty one). With a profile
+ * photo: the photo inside a kit-coloured frame with the second kit as a
+ * slanted wedge over the top-right corner, so colour still says who it is
+ * (the same as the console's Avatar). Initials if the photo can't load.
+ */
 export function Square({ person, size = 40, ring }: { person: Person | null | undefined; size?: number; ring?: string }) {
+  const photo = useAvatar(person?.id);
+  const [broken, setBroken] = useState<string | null>(null);
   if (!person) {
     return (
       <View style={{ width: size, height: size, borderWidth: 1, borderStyle: "dashed", borderColor: color.sand500, backgroundColor: color.sand100, alignItems: "center", justifyContent: "center" }}>
@@ -36,6 +45,16 @@ export function Square({ person, size = 40, ring }: { person: Person | null | un
     );
   }
   const kit = kitFor(person.id);
+  if (photo && broken !== photo.cacheKey) {
+    const frame = Math.max(2, Math.round(size * 0.075));
+    const wedge = Math.round(size * 0.46);
+    return (
+      <View accessibilityLabel={person.name} style={{ width: size, height: size, backgroundColor: kit.bg, padding: frame, overflow: "hidden", borderWidth: ring ? 2 : 0, borderColor: ring }}>
+        <Image source={photo} cachePolicy="disk" recyclingKey={photo.cacheKey} transition={160} contentFit="cover" onError={() => setBroken(photo.cacheKey)} style={{ flex: 1, backgroundColor: kit.away }} />
+        <View style={{ position: "absolute", top: -wedge * 0.62, right: -wedge * 0.62, width: wedge, height: wedge, backgroundColor: kit.away, borderWidth: Math.max(1, frame * 0.6), borderColor: kit.bg, transform: [{ rotate: "-18deg" }, { skewX: "-18deg" }] }} />
+      </View>
+    );
+  }
   return (
     <View style={{ width: size, height: size, backgroundColor: kit.bg, alignItems: "center", justifyContent: "center", overflow: "hidden", borderWidth: ring ? 2 : 0, borderColor: ring }}>
       <View style={{ position: "absolute", top: -size * 0.35, right: -size * 0.45, width: size, height: size * 0.7, backgroundColor: kit.away, transform: [{ rotate: "-18deg" }] }} />

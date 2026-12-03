@@ -689,6 +689,22 @@
   filter: drop-shadow(0 0 0.5px rgb(16 36 31 / 0.3)) drop-shadow(0 10px 22px rgb(16 36 31 / 0.08));
 }
 
+/* A ticket mentioned in chat (the user asked for the ticket shape here, 2026-12-02):
+   half-round notches on both short sides. Its hairline is a drop-shadow on the wrapper,
+   so the outline follows the notches. */
+.ticket-chip {
+  --n: 4.5px;
+  -webkit-mask:
+    radial-gradient(circle var(--n) at 0 50%, #0000 calc(var(--n) - 0.5px), #000 var(--n)) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--n) at 100% 50%, #0000 calc(var(--n) - 0.5px), #000 var(--n)) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle var(--n) at 0 50%, #0000 calc(var(--n) - 0.5px), #000 var(--n)) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--n) at 100% 50%, #0000 calc(var(--n) - 0.5px), #000 var(--n)) right / 51% 100% no-repeat;
+}
+.ticket-chip-edge {
+  filter: drop-shadow(0 0 0.6px rgb(16 36 31 / 0.55)) drop-shadow(0 2px 3px rgb(16 36 31 / 0.12));
+}
+
 /* Detail drawer: slides in from the right */
 @keyframes drawer-right {
   from {

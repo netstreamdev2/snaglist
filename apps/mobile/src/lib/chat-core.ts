@@ -33,6 +33,9 @@ export type ChatMessage = {
 
 export type ChatReaction = { emoji: string; users: string[] };
 
+/** A voice note written out by Snag AI (kept once, shared by everyone in the conversation). Keyed by the file's path. */
+export type ChatTranscript = { path: string; language: string | null; body: string; english: string | null };
+
 export type ChatPerson = { id: string; name: string; title?: string | null };
 
 export const MESSAGE_COLS = "id, channel_id, author, body, kind, files, reply_to, created_at, edited_at, deleted_at, reacted_at";
@@ -51,6 +54,46 @@ export function messageFromRow(r: Record<string, unknown>): ChatMessage {
     deletedAt: (r.deleted_at as string | null) ?? null,
     reactedAt: (r.reacted_at as string | null) ?? null,
   };
+}
+
+/** What the ticket picker needs to know about a ticket (each app maps its own ticket shape to this). */
+export type TicketLike = { number: number; title: string; client?: string | null; open: boolean; mine: boolean; dueMs?: number | null };
+
+/**
+ * Tickets for "Mention a ticket" and # suggestions, the same on the console
+ * and the phone. No search: open tickets only, yours first, most urgent
+ * first. A search: a number ("1036", "SNG-1036", "#10") matches ticket
+ * numbers (exact, then starting with, then containing); words match the
+ * code, title and client (every word must appear), open before closed,
+ * yours before others', newest first.
+ */
+export function pickTickets<T>(items: T[], query: string, see: (t: T) => TicketLike, limit: number): T[] {
+  const q = query.trim().toLowerCase().replace(/^[#@]+/, "");
+  const num = /^(?:sng-?)?(d+)$/.exec(q)?.[1];
+  const words = q.split(/s+/).filter(Boolean);
+  const scored: { score: number; n: number; t: T }[] = [];
+  for (const t of items) {
+    const v = see(t);
+    let score: number;
+    if (!q) {
+      if (!v.open) continue;
+      scored.push({ score: (v.mine ? 0 : 1) * 1e15 + (v.dueMs ?? 9e14), n: v.number, t });
+      continue;
+    }
+    if (num) {
+      const s = String(v.number);
+      if (s === num) score = 0;
+      else if (s.startsWith(num)) score = 1;
+      else if (s.includes(num)) score = 2;
+      else continue;
+    } else {
+      const hay = `sng-${v.number} ${v.title} ${v.client ?? ""}`.toLowerCase();
+      if (!words.every((w) => hay.includes(w))) continue;
+      score = v.title.toLowerCase().startsWith(words[0]!) ? 3 : 4;
+    }
+    scored.push({ score: score * 10 + (v.open ? 0 : 5) + (v.mine ? 0 : 1), n: v.number, t });
+  }
+  return scored.sort((a, b) => a.score - b.score || b.n - a.n).slice(0, limit).map((x) => x.t);
 }
 
 /** Limits, the same as the database's (it checks them again). */

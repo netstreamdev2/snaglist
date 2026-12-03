@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { MESSAGE_COLS, messageFromRow, slaWords, STATUS_LABEL, type ChatChannel, type ChatFile, type ChatMessage, type ChatPerson, type ChatReaction, type ParsedCommand } from "./chat-core";
+import { MESSAGE_COLS, messageFromRow, slaWords, STATUS_LABEL, type ChatChannel, type ChatFile, type ChatMessage, type ChatPerson, type ChatReaction, type ChatTranscript, type ParsedCommand } from "./chat-core";
 
 /*
  * Chat reads and writes, as the signed-in person (row-level security
@@ -53,6 +53,15 @@ export async function loadReactions(sb: SupabaseClient, messageIds: string[]): P
     if (e) e.users.push(r.user_id);
     else list.push({ emoji: r.emoji, users: [r.user_id] });
   }
+  return out;
+}
+
+/** Voice note transcripts for these messages, by file path (RLS: only conversations you can see). */
+export async function loadTranscripts(sb: SupabaseClient, messageIds: string[]): Promise<Record<string, ChatTranscript>> {
+  const out: Record<string, ChatTranscript> = {};
+  if (!messageIds.length) return out;
+  const { data } = await sb.from("chat_transcripts").select("path, language, body, english").in("message_id", messageIds);
+  for (const t of data ?? []) out[t.path] = t as ChatTranscript;
   return out;
 }
 

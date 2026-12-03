@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { IconArrowRight, IconHardHat, IconNavigate, IconPin, IconTimer } from "@/components/icons";
 import { useLive, usePeople } from "@/components/live/live-data";
 import { Avatar } from "@/components/ui/avatar";
@@ -48,37 +48,84 @@ const drives = (title: string) => /technician|field/i.test(title);
 
 /* ── One job ──────────────────────────────────────────────── */
 
+// What each step means, said in the confirmation before anyone moves it.
+const MEANS: Record<string, string> = {
+  new: "Back in the queue: nobody is on the way yet.",
+  en_route: "Everyone sees the team is driving there.",
+  on_site: "Everyone sees the team is at the site, working on it.",
+  done: "Closes the job and records whether the SLA was met.",
+};
+const LABEL: Record<string, string> = { new: "To dispatch", in_progress: "To dispatch", en_route: "On the way", on_site: "On site", waiting: "Waiting on the client", third_party: "Waiting on a third party", done: "Signed off" };
+// Statuses a quick undo can go back to (waiting needs details, closed needs a reason).
+const UNDOABLE = new Set(["new", "in_progress", "en_route", "on_site"]);
+
+type Ask = { to: (typeof TRACK)[number]["db"]; index: number };
+type Moved = { to: string; from: string; at: string };
+
+function Check({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} stroke="currentColor" strokeWidth={2.4} strokeLinecap="square" strokeLinejoin="miter" className="[stroke-dasharray:1] [stroke-dashoffset:1] [animation:draw_.45s_.12s_cubic-bezier(0.22,0.8,0.24,1)_forwards]" />
+    </svg>
+  );
+}
+
 function JobRow({ t, me, isAdmin, readOnly, index }: { t: Ticket; me: string; isAdmin: boolean; readOnly: boolean; index: number }) {
-  const [moving, setMoving] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const team = t.team?.length ? t.team : t.assignee ? [t.assignee] : [];
   const router = useRouter();
-  const [closing, setClosing] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const [note, setNote] = useState("");
   const [resolution, setResolution] = useState("");
+  const [moved, setMoved] = useState<Moved | null>(null);
+  const team = t.team?.length ? t.team : t.assignee ? [t.assignee] : [];
   const can = !readOnly && (isAdmin || team.includes(me) || t.loggedBy === me) && t.status !== "done";
   const at = nodeOf(t.status);
   const waiting = t.status === "waiting" || t.status === "third_party";
   const next = at < 3 ? TRACK[at + 1] : null;
   const stage = STAGES.find((s) => s.key === stageOf(t.status))!;
   const risk = t.status !== "done" && t.slaMinutesLeft !== undefined && t.slaTotal ? t.slaMinutesLeft < 0 || t.slaMinutesLeft / t.slaTotal < 0.25 : false;
+  const back = ask ? ask.index < at : false;
+  const pop = moved && nodeOf(moved.to as TicketStatus) === at ? at : -1;
 
-  // Signing off needs a resolution, so "done" opens a short form first.
-  const move = async (to: string) => {
-    if (to === "done" && !closing) return setClosing(true);
-    setMoving(to);
+  // The confirmation goes away on its own after a few seconds.
+  useEffect(() => {
+    if (!moved) return;
+    const id = setTimeout(() => setMoved(null), 6000);
+    return () => clearTimeout(id);
+  }, [moved]);
+
+  const open = (to: Ask["to"], i: number) => {
     setErr(null);
-    const r = await moveTicket({ ticket: t.id, status: to, resolution });
-    setMoving(null);
-    if (!r.ok) return setErr(r.error);
-    setClosing(false);
-    setResolution("");
-    router.refresh();
+    setMoved(null);
+    setNote("");
+    setAsk(ask?.to === to ? null : { to, index: i });
+  };
+  const cancel = () => {
+    setAsk(null);
+    setErr(null);
   };
 
+  const go = async (to: string, opts: { note?: string; resolution?: string } = {}) => {
+    const from = t.status;
+    setMoving(true);
+    setErr(null);
+    const r = await moveTicket({ ticket: t.id, status: to, note: opts.note, resolution: opts.resolution });
+    setMoving(false);
+    if (!r.ok) return setErr(r.error);
+    setAsk(null);
+    setNote("");
+    setResolution("");
+    setMoved({ to, from, at: since(new Date().toISOString()) });
+    router.refresh();
+  };
+  const confirm = () => ask && void go(ask.to, ask.to === "done" ? { resolution, note } : { note });
+  const ready = ask?.to !== "done" || resolution.trim().length > 0;
+
   return (
-    <article className={cn("rise grid min-w-0 border bg-paper transition-shadow hover:shadow-[0_12px_28px_-18px_rgba(10,33,28,0.5)]", risk ? "border-[#e7b3a9]" : "border-sand-300")} style={{ ["--i" as string]: Math.min(index, 10) }}>
+    <article className={cn("rise grid min-w-0 border bg-paper transition-shadow hover:shadow-[0_12px_28px_-18px_rgba(10,33,28,0.5)]", risk ? "border-[#e7b3a9]" : "border-sand-300", ask && "shadow-[0_14px_34px_-20px_rgba(10,33,28,0.55)]")} style={{ ["--i" as string]: Math.min(index, 10) }}>
       <div className="flex min-w-0 items-stretch">
-        <span className="w-1.5 shrink-0" style={{ background: stage.tone }} aria-hidden="true" />
+        <span className="w-1.5 shrink-0 transition-colors duration-500" style={{ background: stage.tone }} aria-hidden="true" />
         <div className="grid min-w-0 flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)_minmax(0,1fr)] lg:items-center">
           {/* What and where */}
           <Link href={`/tickets?ticket=${t.code}`} className="group min-w-0">
@@ -96,28 +143,47 @@ function JobRow({ t, me, isAdmin, readOnly, index }: { t: Ticket; me: string; is
             )}
           </Link>
 
-          {/* Where it is: the track */}
+          {/* Where it is: the track (and, while asking, where it would go) */}
           <div className="min-w-0">
             <ol className="flex items-start" aria-label={`Progress: ${stage.title}`}>
               {TRACK.map((n, i) => {
                 const done = i < at || t.status === "done";
                 const now = i === at && t.status !== "done";
                 const clickable = can && i !== at;
+                const target = ask?.index === i;
+                // The stretch of line the move would cover, drawn as a preview.
+                const span = ask && i > 0 && (back ? i > ask.index && i <= at : i > at && i <= ask.index);
                 return (
                   <li key={n.db} className="relative flex flex-1 flex-col items-center">
                     {i > 0 && <span aria-hidden="true" className={cn("absolute top-[9px] right-1/2 h-[2px] w-full", i <= at ? "bg-forest-700" : "bg-sand-300", waiting && i === 3 && "bg-[repeating-linear-gradient(90deg,#5b6db5_0_5px,transparent_5px_9px)]")} />}
+                    {span && (
+                      <span
+                        key={`${ask.to}-${i}`}
+                        aria-hidden="true"
+                        className={cn("absolute top-[8px] right-1/2 h-[4px] w-full [animation:wipe-x_.42s_cubic-bezier(0.22,0.8,0.24,1)_both]", back ? "origin-right bg-[repeating-linear-gradient(90deg,#b8873a_0_6px,transparent_6px_10px)]" : "origin-left bg-[repeating-linear-gradient(90deg,#1a4f43_0_6px,transparent_6px_10px)]")}
+                        style={{ animationDelay: `${(back ? at - i : i - at - 1) * 120}ms` }}
+                      />
+                    )}
                     <button
                       type="button"
-                      disabled={!clickable || Boolean(moving)}
-                      onClick={() => void move(n.db)}
+                      disabled={!clickable || moving}
+                      onClick={() => open(n.db, i)}
                       title={clickable ? `Move to ${n.label}` : n.label}
                       aria-label={`${n.label}${now ? " (now)" : done ? " (done)" : ""}`}
-                      className={cn("relative z-[1] grid size-5 place-items-center border-2 transition-colors", done ? "border-forest-700 bg-forest-700" : now ? "border-forest-700 bg-paper" : "border-sand-400 bg-paper", clickable && "cursor-pointer hover:border-forest-700")}
+                      aria-expanded={clickable ? target : undefined}
+                      className={cn(
+                        "relative z-[1] grid size-5 place-items-center border-2 transition-[border-color,background-color,transform] duration-200",
+                        done ? "border-forest-700 bg-forest-700" : now ? "border-forest-700 bg-paper" : "border-sand-400 bg-paper",
+                        clickable && "cursor-pointer hover:scale-110 hover:border-forest-700",
+                        target && (back ? "scale-110 border-dashed border-[#b8873a] bg-[#fbf3e4]" : "scale-110 border-dashed border-forest-700 bg-forest-50"),
+                        pop === i && "[animation:pop-in_.5s_cubic-bezier(0.22,0.8,0.24,1)_both]",
+                      )}
                     >
                       {now && <span aria-hidden="true" className="size-2 bg-forest-700" />}
-                      {now && !waiting && <span aria-hidden="true" className="absolute -inset-[5px] border-2 border-forest-700/40 [animation:pulse-ring_1.8s_ease-out_infinite] motion-reduce:hidden" />}
+                      {now && !waiting && !ask && <span aria-hidden="true" className="absolute -inset-[5px] border-2 border-forest-700/40 [animation:pulse-ring_1.8s_ease-out_infinite] motion-reduce:hidden" />}
+                      {target && <span aria-hidden="true" className={cn("absolute -inset-[6px] border border-dashed [animation:pulse-ring_1.4s_ease-out_infinite] motion-reduce:hidden", back ? "border-[#b8873a]" : "border-forest-700")} />}
                     </button>
-                    <span className={cn("mt-1.5 text-center text-[11px] leading-tight", now ? "font-semibold text-ink" : done ? "text-ink-2" : "text-ink-3")}>{n.label}</span>
+                    <span className={cn("mt-1.5 text-center text-[11px] leading-tight transition-colors", target ? (back ? "font-semibold text-[#8a5a16]" : "font-semibold text-forest-800") : now ? "font-semibold text-ink" : done ? "text-ink-2" : "text-ink-3")}>{n.label}</span>
                   </li>
                 );
               })}
@@ -143,8 +209,8 @@ function JobRow({ t, me, isAdmin, readOnly, index }: { t: Ticket; me: string; is
               <span className="border border-dashed border-sand-500 px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap text-ink-3">Needs someone</span>
             )}
             {can && next ? (
-              <button type="button" onClick={() => void move(next.db)} disabled={Boolean(moving)} className="flex h-9 shrink-0 items-center gap-2 bg-forest-700 px-3.5 text-[13px] font-semibold whitespace-nowrap text-paper transition-colors hover:bg-forest-800 disabled:opacity-50">
-                {moving === next.db ? "Moving…" : next.next}
+              <button type="button" onClick={() => open(next.db, at + 1)} disabled={moving} aria-expanded={ask?.to === next.db} className={cn("flex h-9 shrink-0 items-center gap-2 px-3.5 text-[13px] font-semibold whitespace-nowrap transition-colors disabled:opacity-50", ask?.to === next.db ? "border border-forest-700 bg-forest-50 text-forest-800" : "bg-forest-700 text-paper hover:bg-forest-800")}>
+                {next.next}
                 <IconArrowRight size={15} />
               </button>
             ) : t.status === "done" ? (
@@ -157,23 +223,77 @@ function JobRow({ t, me, isAdmin, readOnly, index }: { t: Ticket; me: string; is
           </div>
         </div>
       </div>
-      {closing && (
-        <div className="panel-in flex flex-col gap-2 border-t border-sand-200 bg-sand-50 px-5 py-3 sm:flex-row sm:items-start">
-          <label className="min-w-0 flex-1">
-            <span className="print-label text-ink-2">How was it resolved?</span>
-            <textarea autoFocus rows={2} value={resolution} onChange={(e) => setResolution(e.target.value)} maxLength={2000} placeholder="Replaced the faulty PoE switch; client signed off on site." className="mt-1 w-full resize-none border border-sand-300 bg-paper px-3 py-2 text-[13.5px] outline-none focus:border-forest-700" />
-          </label>
-          <div className="flex gap-2 sm:pt-5">
-            <button type="button" disabled={Boolean(moving) || !resolution.trim()} onClick={() => void move("done")} className="h-9 bg-forest-700 px-3.5 text-[13px] font-semibold whitespace-nowrap text-paper hover:bg-forest-800 disabled:opacity-50">
-              {moving === "done" ? "Signing off…" : "Sign off"}
-            </button>
-            <button type="button" onClick={() => setClosing(false)} className="h-9 border border-sand-300 px-3 text-[13px] text-ink-2 hover:border-forest-700">
+
+      {/* Are you sure? From → to, what it means, an optional note (a resolution to sign off). */}
+      {ask && (
+        <div
+          key={ask.to}
+          role="dialog"
+          aria-label={`Move ${t.code} to ${LABEL[ask.to]}`}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") cancel();
+            if (e.key === "Enter" && (ask.to !== "done" || e.ctrlKey || e.metaKey) && ready && !moving) {
+              e.preventDefault();
+              confirm();
+            }
+          }}
+          className={cn("flex flex-col gap-3 border-t px-5 py-4 [animation:rise_.28s_cubic-bezier(0.22,0.8,0.24,1)_both] lg:flex-row lg:items-end", back ? "border-[#ecd9b4] bg-[#fdf8ee]" : "border-sand-200 bg-sand-50")}
+        >
+          <div className="min-w-0 flex-1">
+            <p className="flex flex-wrap items-center gap-2 text-[12px] font-semibold">
+              <span className="border border-sand-300 bg-paper px-1.5 py-0.5 font-mono text-[10.5px] tracking-[0.06em] text-ink-2 uppercase">{LABEL[t.status]}</span>
+              <svg width="28" height="10" viewBox="0 0 28 10" fill="none" aria-hidden="true" className={back ? "text-[#b8873a]" : "text-forest-700"}>
+                <path d={back ? "M27 5H2M6 1L2 5l4 4" : "M1 5h25M22 1l4 4-4 4"} pathLength={1} stroke="currentColor" strokeWidth={1.6} strokeLinecap="square" className="[stroke-dasharray:1] [stroke-dashoffset:1] [animation:draw_.4s_.08s_ease-out_forwards]" />
+              </svg>
+              <span className={cn("px-1.5 py-0.5 font-mono text-[10.5px] tracking-[0.06em] uppercase", back ? "bg-[#b8873a] text-paper" : "bg-forest-700 text-paper")}>{LABEL[ask.to]}</span>
+              {back && <span className="text-[11.5px] text-[#8a5a16]">Moving back a step</span>}
+            </p>
+            <p className="mt-2 text-[14.5px] font-semibold text-ink">
+              {ask.to === "done" ? `Sign off ${t.code}?` : `Move ${t.code} to ${LABEL[ask.to].toLowerCase()}?`}
+              <span className="ml-1.5 font-normal text-ink-3">{MEANS[ask.to]}</span>
+            </p>
+            {ask.to === "done" ? (
+              <label className="mt-2 block">
+                <span className="print-label text-ink-2">How was it resolved?</span>
+                <textarea autoFocus rows={2} value={resolution} onChange={(e) => setResolution(e.target.value)} maxLength={2000} placeholder="Replaced the faulty PoE switch; client signed off on site." className="mt-1 w-full resize-none border border-sand-300 bg-paper px-3 py-2 text-[13.5px] outline-none focus:border-forest-700" />
+              </label>
+            ) : (
+              <input autoFocus value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={ask.to === "en_route" ? "Add a note (optional): ETA 20 minutes" : ask.to === "on_site" ? "Add a note (optional): met the client at reception" : "Add a note (optional): why it goes back"} className="mt-2 h-9 w-full border border-sand-300 bg-paper px-3 text-[13.5px] outline-none focus:border-forest-700" />
+            )}
+            {err && <p className="mt-2 text-[12.5px] text-breach">{err}</p>}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button type="button" onClick={cancel} className="h-9 border border-sand-300 bg-paper px-3 text-[13px] text-ink-2 hover:border-forest-700">
               Cancel
+            </button>
+            <button type="button" disabled={moving || !ready} onClick={confirm} className={cn("flex h-9 items-center gap-2 px-3.5 text-[13px] font-semibold whitespace-nowrap text-paper disabled:opacity-50", back ? "bg-[#9a6a1f] hover:bg-[#82591a]" : "bg-forest-700 hover:bg-forest-800")}>
+              {moving ? (ask.to === "done" ? "Signing off…" : "Moving…") : ask.to === "done" ? "Sign off" : `Move to ${LABEL[ask.to].toLowerCase()}`}
+              <span className="hidden font-mono text-[10px] opacity-70 sm:inline">{ask.to === "done" ? "Ctrl ↵" : "↵"}</span>
             </button>
           </div>
         </div>
       )}
-      {err && <p className="border-t border-sand-200 px-5 py-2 text-[12.5px] text-breach">{err}</p>}
+
+      {/* Done: what changed, when, and a quick way back. */}
+      {moved && !ask && (
+        <div role="status" className="relative flex items-center gap-3 overflow-hidden border-t border-forest-700/20 bg-forest-50 px-5 py-2.5 [animation:rise_.3s_cubic-bezier(0.22,0.8,0.24,1)_both]">
+          <span className="grid size-6 shrink-0 place-items-center bg-forest-700 text-paper [animation:pop-in_.45s_cubic-bezier(0.22,0.8,0.24,1)_both]">
+            <Check size={15} />
+          </span>
+          <p className="min-w-0 flex-1 truncate text-[13px] text-forest-800">
+            <span className="font-semibold">{moved.to === "done" ? "Signed off" : `Moved to ${LABEL[moved.to]?.toLowerCase()}`}</span>
+            <span className="text-ink-3"> · {moved.at} · the team and admins see it now</span>
+          </p>
+          {moved.to !== "done" && UNDOABLE.has(moved.from) && (
+            <button type="button" disabled={moving} onClick={() => void go(moved.from, { note: "Undone" })} className="h-7 shrink-0 border border-forest-700/40 px-2.5 text-[12px] font-semibold text-forest-800 hover:bg-paper disabled:opacity-50">
+              {moving ? "Undoing…" : "Undo"}
+            </button>
+          )}
+          {/* A thin bar that runs out with the 6 seconds. */}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left bg-forest-700/45 [animation:wipe-x_6s_linear_reverse_both]" />
+        </div>
+      )}
+      {err && !ask && <p className="border-t border-sand-200 px-5 py-2 text-[12.5px] text-breach">{err}</p>}
     </article>
   );
 }
