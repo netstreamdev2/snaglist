@@ -210,13 +210,13 @@ export async function mileageXlsx(m: Mileage): Promise<Uint8Array> {
 /* ── PDF ──────────────────────────────────────────────────── */
 
 // The standard PDF fonts only cover Windows-1252; anything else is swapped or dropped.
-const safe = (s: string) =>
+export const safe = (s: string) =>
   s
     .replace(/[→]/g, "->")
     .replace(/[  ]/g, " ")
     .replace(/[^\x20-\x7E -ÿ–—‘’“”•…€]/g, "");
 
-function fit(font: PDFFont, s: string, size: number, width: number) {
+export function fit(font: PDFFont, s: string, size: number, width: number) {
   let t = safe(s);
   if (font.widthOfTextAtSize(t, size) <= width) return t;
   while (t.length > 1 && font.widthOfTextAtSize(`${t}…`, size) > width) t = t.slice(0, -1);
