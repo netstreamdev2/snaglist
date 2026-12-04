@@ -43,7 +43,10 @@ async function Gate() {
   const { data } = await supabase.auth.getClaims();
   const id = data?.claims?.sub;
   if (!id) redirect("/login");
-  const { data: due } = await supabase.from("first_passwords").select("user_id").eq("user_id", id).maybeSingle();
+  const [{ data: due }, { data: profile }] = await Promise.all([
+    supabase.from("first_passwords").select("user_id").eq("user_id", id).maybeSingle(),
+    supabase.from("profiles").select("full_name").eq("id", id).maybeSingle<{ full_name: string }>(),
+  ]);
   if (!due) redirect("/dashboard");
-  return <NewPasswordForm email={typeof data.claims.email === "string" ? data.claims.email : ""} />;
+  return <NewPasswordForm me={id} askName={!profile?.full_name?.trim()} email={typeof data.claims.email === "string" ? data.claims.email : ""} />;
 }

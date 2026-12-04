@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { IconBell, IconPlus, IconSearch } from "@/components/icons";
+import { IconPlus, IconSearch } from "@/components/icons";
 import { Kbd } from "@/components/ui/primitives";
 import { AskSnagButton } from "@/components/ai/snag-ai";
+import { LiveStatus, NotificationBell } from "./notification-bell";
 
 /** Desktop top bar. Press "/" anywhere to jump to search. */
 export function Topbar() {
@@ -44,22 +45,9 @@ export function Topbar() {
       </label>
 
       <div className="ml-auto flex items-center gap-2">
-        <span className="mr-2 hidden items-center gap-2 text-xs text-ink-3 xl:flex">
-          <span className="relative flex size-2">
-            <span className="absolute inset-0 animate-ping bg-ok/50" />
-            <span className="relative size-2 bg-ok" />
-          </span>
-          Live · synced just now
-        </span>
+        <LiveStatus />
         <AskSnagButton />
-        <button
-          type="button"
-          className="relative grid size-11 place-items-center border border-sand-300 text-ink-2 transition hover:border-forest-700 hover:bg-paper hover:text-ink"
-          aria-label="Notifications, 3 unread"
-        >
-          <IconBell size={19} />
-          <span className="absolute top-2.5 right-3 size-2 bg-risk ring-2 ring-sand-200" />
-        </button>
+        <NotificationBell className="size-11 border border-sand-300 text-ink-2 hover:border-forest-700 hover:bg-paper hover:text-ink" panelClassName="top-[calc(100%+8px)] right-0 w-[400px]" />
         <Link
           href="/tickets/new"
           className="ml-1 flex h-11 items-center gap-2 bg-forest-700 px-5 text-sm font-semibold text-paper shadow-[inset_0_1px_0_rgb(255_255_255/0.14)] transition hover:bg-forest-800 focus-visible:shadow-[inset_0_0_0_2px_var(--color-sand-400)] focus-visible:outline-none active:translate-y-px"

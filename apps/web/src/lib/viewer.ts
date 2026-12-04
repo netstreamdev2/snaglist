@@ -113,7 +113,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
       workspace = org;
       role = "admin"; // mirror what the workspace's admins see
       title = "Snaglist support";
-      support = { orgId: org.id, slug: org.slug, includeChat: grant.include_chat, expiresIso: grant.expires_at, grantedBy: granter?.full_name ?? "An admin", reason: grant.reason };
+      support = { orgId: org.id, slug: org.slug, includeChat: grant.include_chat, expiresIso: grant.expires_at, grantedBy: granter?.full_name || "An admin", reason: grant.reason };
     } else {
       supportEnded = session.slug;
     }

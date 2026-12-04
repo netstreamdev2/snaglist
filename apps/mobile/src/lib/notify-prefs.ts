@@ -36,6 +36,13 @@ export const defaults = (isAdmin: boolean): NotifyPrefs => ({
   emailSla: true,
 });
 
+/** How many kinds of alert are on, out of how many this person can have (the email ones are counted apart). */
+export function kindsOn(want: NotifyPrefs, isAdmin: boolean) {
+  const keys: (keyof NotifyPrefs)[] = ["ticketAssigned", "ticketUpdates", "ticketNew", "slaAlerts", "chatDm", "chatMention", "chatAll"];
+  if (isAdmin) keys.push("support");
+  return { on: keys.filter((k) => want[k]).length, total: keys.length };
+}
+
 type Store = { me: string; admin: boolean; saved: Partial<NotifyPrefs> };
 type State = { store: Store | null; listeners: Set<() => void> };
 

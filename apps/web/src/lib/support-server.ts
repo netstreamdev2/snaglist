@@ -24,7 +24,7 @@ export async function loadGrants(orgIds: string[], limit = 20): Promise<Record<s
 
   const people = [...new Set(rows.flatMap((r) => [r.granted_by, r.revoked_by]).filter((x): x is string => Boolean(x)))];
   const { data: profiles } = people.length ? await supabase.from("profiles").select("id, full_name").in("id", people) : { data: [] };
-  const nameOf = (id: string | null): string | null => (id ? (profiles?.find((p) => p.id === id)?.full_name ?? "An admin") : null);
+  const nameOf = (id: string | null): string | null => (id ? (profiles?.find((p) => p.id === id)?.full_name || "An admin") : null);
   const now = Date.now();
 
   const out: Record<string, SupportGrant[]> = {};

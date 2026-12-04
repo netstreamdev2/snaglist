@@ -1,5 +1,6 @@
+import { alertWords, concernsMe, type AlertEvent } from "./alert-words";
 import type { Role } from "./session";
-import { fromRow, PRIORITY, STATUS, type Desk, type Priority, type Status, type Ticket } from "./tickets";
+import { fromRow, PRIORITY, type Desk, type Priority, type Status, type Ticket } from "./tickets";
 import { supabase } from "./supabase";
 import { linkWhere, type Where } from "./clients";
 
@@ -27,7 +28,7 @@ export async function loadPeople(orgId: string): Promise<{ people: Person[]; man
   const people = (members.data ?? [])
     .map((m) => ({
       id: m.user_id as string,
-      name: (profiles ?? []).find((p) => p.id === m.user_id)?.full_name?.trim() || "No name yet",
+      name: (profiles ?? []).find((p) => p.id === m.user_id)?.full_name?.trim() || "Unnamed",
       role: m.role as Role,
       title: (m.title as string | null) ?? null,
       management: Boolean(m.title && managementTitles.includes(m.title)),
@@ -51,7 +52,7 @@ export async function loadSupport(orgId: string): Promise<{ live: Grant | null; 
   let grantedBy = "An admin";
   if (g.data?.granted_by) {
     const { data } = await supabase.from("profiles").select("full_name").eq("id", g.data.granted_by).maybeSingle();
-    grantedBy = data?.full_name ?? grantedBy;
+    grantedBy = data?.full_name || grantedBy;
   }
   return {
     live: g.data ? { id: g.data.id, reason: g.data.reason, includeChat: g.data.include_chat, startsIso: g.data.starts_at, expiresIso: g.data.expires_at, grantedBy } : null,
@@ -80,7 +81,7 @@ export async function loadAlerts(orgId: string): Promise<Alert[]> {
   const rows = data ?? [];
   const ids = [...new Set(rows.flatMap((e) => [e.actor, e.subject_user]).filter((x): x is string => Boolean(x)))];
   const { data: profiles } = ids.length ? await supabase.from("profiles").select("id, full_name").in("id", ids) : { data: [] };
-  const nameOf = (id: string | null) => (id ? ((profiles ?? []).find((p) => p.id === id)?.full_name ?? "Someone") : "Snaglist");
+  const nameOf = (id: string | null) => (id ? ((profiles ?? []).find((p) => p.id === id)?.full_name || "Someone") : "Snaglist");
   return rows.map((e) => {
     const d = (e.detail ?? {}) as Record<string, string>;
     const subject = e.subject_user ? nameOf(e.subject_user) : (e.subject_email ?? "");
@@ -211,50 +212,17 @@ export type HomeAlert = { id: string; kind: string; ticketId: string; number: nu
 
 export async function loadHomeAlerts(orgId: string, me: string, isAdmin: boolean): Promise<HomeAlert[]> {
   const [{ data: events }, { data: onIt }, { data: loggedByMe }, people] = await Promise.all([
-    supabase.from("ticket_events").select("id, ticket_id, kind, actor, detail, at").eq("org_id", orgId).order("at", { ascending: false }).limit(60),
+    supabase.from("ticket_events").select("id, ticket_id, kind, actor, detail, at, tickets(number, title)").eq("org_id", orgId).order("at", { ascending: false }).limit(isAdmin ? 60 : 300),
     supabase.from("tickets").select("id, ticket_assignees!inner(user_id)").eq("org_id", orgId).eq("ticket_assignees.user_id", me),
     supabase.from("tickets").select("id").eq("org_id", orgId).eq("created_by", me),
     loadDirectory(orgId),
   ]);
   const myTickets = new Set([...(onIt ?? []), ...(loggedByMe ?? [])].map((t) => t.id as string));
-  const name = (id: unknown) => (typeof id === "string" ? (people.get(id)?.name.split(" ")[0] ?? "Someone") : "Snaglist");
-  const logged: Record<Desk, string> = { support: "a customer call", field: "a site visit", dev: "a bug" };
-  return (events ?? [])
-    .filter((e) => (e.actor as string | null) !== me)
-    .filter((e) => isAdmin || myTickets.has(e.ticket_id as string) || ((e.detail as Record<string, unknown>)?.added as string[] | undefined)?.includes(me))
+  const nameOf = (id: string) => people.get(id)?.name.split(" ")[0] ?? "Someone";
+  return ((events ?? []) as unknown as (AlertEvent & { tickets: { number: number; title: string } | null })[])
+    .filter((e) => concernsMe(e, me, isAdmin, myTickets))
     .slice(0, 20)
-    .map((e) => {
-      const d = (e.detail ?? {}) as Record<string, unknown>;
-      const who = name(e.actor);
-      const text =
-        e.kind === "created"
-          ? `logged ${logged[d.desk as Desk] ?? "a ticket"}`
-          : e.kind === "assigned"
-            ? (() => {
-                const added = (d.added as string[] | undefined) ?? (d.to ? [d.to as string] : []);
-                const removed = (d.removed as string[] | undefined) ?? [];
-                if (added.includes(me)) return added.length > 1 ? `put you and ${added.filter((x) => x !== me).map(name).join(", ")} on it` : "put you on it";
-                if (added.length) return `put ${added.map(name).join(", ")} on it`;
-                if (removed.length) return `took ${removed.map(name).join(", ")} off it`;
-                return d.lead ? `made ${name(d.lead)} the lead` : "changed the team";
-              })()
-            : e.kind === "update"
-              ? `posted: “${String(d.body ?? "").slice(0, 80)}”`
-            : e.kind === "status"
-              ? d.reopened
-                ? `reopened it${d.note ? `: “${String(d.note).slice(0, 60)}”` : ""}`
-                : d.to === "done"
-                  ? `closed it${d.sla_met === false ? " · SLA missed" : " · SLA met"}`
-                  : `moved it to ${STATUS[d.to as Status] ?? d.to}${d.waiting_on ? ` (${d.waiting_on})` : ""}`
-              : e.kind === "priority"
-                ? `made it ${PRIORITY[d.to as Priority]?.label ?? d.to}`
-                : e.kind === "attachment"
-                  ? d.what === "voice"
-                    ? "added a voice note"
-                    : "added a photo"
-                  : e.kind;
-      return { id: String(e.id), kind: e.kind as string, ticketId: e.ticket_id as string, number: d.number as number, title: d.title as string, who, text, at: e.at as string };
-    });
+    .map((e) => ({ id: String(e.id), kind: e.kind, ticketId: e.ticket_id, number: e.tickets?.number ?? 0, title: e.tickets?.title ?? "", ...alertWords(e, me, nameOf), at: e.at }));
 }
 
 /* Chat lives in lib/chat-core.ts, lib/chat-data.ts (shared with the console) and lib/chat-mobile.ts. */

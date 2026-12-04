@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { signOut } from "@/app/actions/auth";
-import { IconArrowRight, IconCheck, IconEye, IconEyeOff, IconLock } from "@/components/icons";
+import { IconArrowRight, IconCheck, IconEye, IconEyeOff, IconLock, IconPeople } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { createClient } from "@/lib/supabase/client";
 
@@ -11,9 +11,10 @@ const box = "group flex h-[52px] items-center border border-sand-300 bg-paper tr
 const input = "h-full min-w-0 flex-1 bg-transparent pr-4 text-[15px] text-ink outline-none placeholder:text-ink-3/70";
 
 /** Choose your own password, replacing the one your account was created with. */
-export function NewPasswordForm({ email }: { email: string }) {
+export function NewPasswordForm({ me, email, askName }: { me: string; email: string; askName: boolean }) {
   const id = useId();
   const router = useRouter();
+  const [name, setName] = useState("");
   const [pw, setPw] = useState("");
   const [again, setAgain] = useState("");
   const [show, setShow] = useState(false);
@@ -25,14 +26,24 @@ export function NewPasswordForm({ email }: { email: string }) {
     { ok: /[a-z]/i.test(pw) && /\d/.test(pw), label: "Letters and a number" },
     { ok: pw.length > 0 && pw === again, label: "Both match" },
   ];
-  const ready = rules.every((r) => r.ok);
+  const cleanName = name.replace(/s+/g, " ").trim();
+  const ready = rules.every((r) => r.ok) && (!askName || cleanName.length >= 2);
 
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!ready || pending || done) return;
     setError(null);
     start(async () => {
-      const auth = createClient().auth;
+      const sb = createClient();
+      const auth = sb.auth;
+      // The name first: once the password changes, the app opens.
+      if (askName) {
+        const { data, error: err } = await sb.from("profiles").update({ full_name: cleanName }).eq("id", me).select("id");
+        if (err || !data?.length) {
+          setError("Your name didn't save. Try again.");
+          return;
+        }
+      }
       const { error: err } = await auth.updateUser({ password: pw });
       if (err) {
         setError(
@@ -52,13 +63,24 @@ export function NewPasswordForm({ email }: { email: string }) {
       <form onSubmit={submit} className="space-y-4">
         {/* So password managers save it against the right account */}
         <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
+        {askName && (
+          <div className="space-y-2">
+            <label htmlFor={`${id}-n`} className="text-[13px] font-semibold text-ink">
+              Your name and surname
+            </label>
+            <div className={box}>
+              <IconPeople size={18} className="mx-3.5 shrink-0 text-ink-3 group-focus-within:text-forest-700" />
+              <input id={`${id}-n`} type="text" autoComplete="name" autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={input} />
+            </div>
+          </div>
+        )}
         <div className="space-y-2">
           <label htmlFor={`${id}-a`} className="text-[13px] font-semibold text-ink">
             New password
           </label>
           <div className={box}>
             <IconLock size={18} className="mx-3.5 shrink-0 text-ink-3 group-focus-within:text-forest-700" />
-            <input id={`${id}-a`} type={show ? "text" : "password"} autoComplete="new-password" autoFocus maxLength={72} value={pw} onChange={(e) => setPw(e.target.value)} className={input} />
+            <input id={`${id}-a`} type={show ? "text" : "password"} autoComplete="new-password" autoFocus={!askName} maxLength={72} value={pw} onChange={(e) => setPw(e.target.value)} className={input} />
             <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} className="mr-1.5 grid size-9 shrink-0 place-items-center text-ink-3 hover:bg-sand-100 hover:text-ink">
               {show ? <IconEyeOff size={18} /> : <IconEye size={18} />}
             </button>

@@ -16,6 +16,8 @@ function look(kind: string): { kit: Kit; icon: IconName } {
   if (kind === "assigned") return { kit: KITS[3]!, icon: "Badge" };
   if (kind === "created") return { kit: KITS[0]!, icon: "Plus" };
   if (kind === "priority") return { kit: KITS[1]!, icon: "Alert" };
+  if (kind.startsWith("sla_")) return { kit: KITS[5]!, icon: "Timer" };
+  if (kind === "update" || kind === "customer_message") return { kit: KITS[8]!, icon: "Chat" };
   if (kind === "attachment") return { kit: KITS[7]!, icon: "Camera" };
   return { kit: KITS[4]!, icon: "Check" };
 }

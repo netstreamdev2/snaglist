@@ -6,6 +6,7 @@ import { PreferencesApplier } from "@/components/shell/preferences-applier";
 import { SupportBanner } from "@/components/shell/support-banner";
 import { SupportSessionBar } from "@/components/shell/support-session-bar";
 import { SupportRequestBanner } from "@/components/shell/support-request-banner";
+import { AlertsProvider } from "@/components/shell/notification-bell";
 import { Topbar } from "@/components/shell/topbar";
 import { liveGrant, loadGrants, loadRequests, openRequest } from "@/lib/support-server";
 import { getViewer } from "@/lib/viewer";
@@ -34,8 +35,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <EntryCurtain />
       <Sidebar viewer={viewer} />
       <div className="lg:pl-[272px]">
-        <MobileShell viewer={viewer} />
-        <Topbar />
+        {/* The bell: people in the workspace only, never a support session */}
+        <AlertsProvider who={viewer.workspace && !viewer.support ? { orgId: viewer.workspace.id, me: viewer.id, isAdmin: viewer.role === "admin" } : null}>
+          <MobileShell viewer={viewer} />
+          <Topbar />
+        </AlertsProvider>
         {viewer.support && viewer.workspace && <SupportSessionBar support={viewer.support} orgName={viewer.workspace.name} />}
         {support && orgId && <SupportBanner grant={support} orgId={orgId} />}
         {asking && <SupportRequestBanner request={asking} />}

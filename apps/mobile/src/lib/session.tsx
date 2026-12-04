@@ -15,6 +15,8 @@ export type Viewer = {
   email: string;
   name: string;
   firstName: string;
+  /** No name saved yet (the one shown is guessed from the email): first sign-in asks for it. */
+  needsName: boolean;
   role: Role;
   title: string | null;
   isPlatformAdmin: boolean;
@@ -62,6 +64,7 @@ async function loadViewer(session: Session): Promise<Viewer> {
     email,
     name,
     firstName: name.split(" ")[0] ?? name,
+    needsName: !profile?.full_name?.trim(),
     role: membership?.role === "admin" ? "admin" : "user",
     title: membership?.title ?? null,
     isPlatformAdmin: Boolean(platform),

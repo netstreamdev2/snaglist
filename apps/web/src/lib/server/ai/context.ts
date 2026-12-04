@@ -70,7 +70,7 @@ export async function personFromPhone(request: Request, orgId: unknown): Promise
   const { data: m } = await person.supabase.from("memberships").select("role, title, organizations(name)").eq("org_id", orgId).eq("user_id", person.userId).maybeSingle();
   if (!m) return { error: "You're not in that workspace.", status: 403 };
   const { data: p } = await person.supabase.from("profiles").select("full_name").eq("id", person.userId).maybeSingle();
-  const name = (p?.full_name as string | null) ?? "there";
+  const name = (p?.full_name as string | null) || "there";
   const role = m.role === "admin" ? "admin" : "user";
   const title = (m.title as string | null) ?? null;
   return {

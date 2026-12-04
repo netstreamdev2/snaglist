@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { cn } from "@/lib/cn";
 import { LogoMark } from "@/components/brand/logo";
-import { IconBell, IconChat, IconClose, IconHardHat, IconHeadset, IconMenu, IconOverview, IconPlus, IconSearch, IconTerminal, IconTicket } from "@/components/icons";
+import { IconChat, IconClose, IconHardHat, IconHeadset, IconMenu, IconOverview, IconPlus, IconSearch, IconTerminal, IconTicket } from "@/components/icons";
 import { pertains } from "@/lib/roles";
 import type { Viewer } from "@/lib/viewer";
+import { NotificationBell } from "./notification-bell";
 import { SidebarContent } from "./sidebar";
 
 /** Phone & tablet chrome: top bar, slide-in drawer, bottom tab bar. */
@@ -50,10 +51,7 @@ export function MobileShell({ viewer }: { viewer: Viewer }) {
           <button type="button" className="grid size-10 place-items-center text-ink-2 transition hover:bg-sand-100" aria-label="Search">
             <IconSearch size={20} />
           </button>
-          <button type="button" className="relative grid size-10 place-items-center text-ink-2 transition hover:bg-sand-100" aria-label="Notifications, 3 unread">
-            <IconBell size={20} />
-            <span className="absolute top-2.5 right-2.5 size-2 bg-risk ring-2 ring-sand-200" />
-          </button>
+          <NotificationBell className="size-10 text-ink-2 hover:bg-sand-100" panelClassName="inset-x-3 top-[calc(100%+6px)]" />
         </div>
       </header>
 

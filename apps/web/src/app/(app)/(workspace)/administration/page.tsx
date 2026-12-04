@@ -37,7 +37,7 @@ async function AdminForViewer() {
   }
   const [grantsByOrg, requestsByOrg] = await Promise.all([loadGrants([orgId]), loadRequests([orgId], 1)]);
   const { data: profiles } = ids.size ? await supabase.from("profiles").select("id, full_name").in("id", [...ids]) : { data: [] };
-  const nameOf = (id: string | null) => (id ? (profiles?.find((p) => p.id === id)?.full_name ?? "A former member") : "Setup");
+  const nameOf = (id: string | null) => (id ? (profiles?.find((p) => p.id === id)?.full_name || "Unnamed") : "Setup");
 
   const data: AdminData = {
     orgId,

@@ -33,7 +33,7 @@ export async function loadPeople(orgId: string): Promise<{ people: Person[]; man
   const people = (members.data ?? [])
     .map((m) => ({
       id: m.user_id as string,
-      name: profiles?.find((p) => p.id === m.user_id)?.full_name?.trim() || "No name yet",
+      name: profiles?.find((p) => p.id === m.user_id)?.full_name?.trim() || "Unnamed",
       role: m.role as Role,
       title: (m.title as string | null) ?? null,
       management: Boolean(m.title && managementTitles.includes(m.title)),

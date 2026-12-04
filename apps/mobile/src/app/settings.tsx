@@ -13,7 +13,7 @@ import * as ImagePicker from "expo-image-picker";
 import { removeAvatar, uploadAvatar, useAvatar } from "@/lib/avatars";
 import * as Haptics from "@/lib/haptics";
 import { kitFor } from "@/lib/kits";
-import { useNotifyPrefs } from "@/lib/notify-prefs";
+import { kindsOn, useNotifyPrefs } from "@/lib/notify-prefs";
 import { useAuth } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
@@ -230,7 +230,7 @@ export default function SettingsScreen() {
   if (!viewer) return null;
   const kit = kitFor(viewer.id);
   const strong = pw.length >= 10 && /[a-z]/i.test(pw) && /\d/.test(pw);
-  const onCount = (["ticketAssigned", "ticketUpdates", "ticketNew", "slaAlerts", "chatDm", "chatMention", "chatAll"] as const).filter((k) => notify[k]).length;
+  const kinds = kindsOn(notify, isAdmin);
   const locked = isAdmin ? undefined : "Admins change these";
 
   return (
@@ -296,7 +296,7 @@ export default function SettingsScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: font.uiSemibold, fontSize: 14.5, color: color.ink }}>Choose what you hear about</Text>
                 <Text style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
-                  {onCount} of 7 kinds on · pop-ups {notify.popup ? "on" : "off"} · email {[notify.emailAssigned, notify.emailNew, notify.emailSla].filter(Boolean).length} of 3
+                  {kinds.on} of {kinds.total} kinds on · pop-ups {notify.popup ? "on" : "off"} · email {[notify.emailAssigned, notify.emailNew, notify.emailSla].filter(Boolean).length} of 3
                 </Text>
               </View>
               <Icon name="ChevronRight" size={18} color={color.ink3} />

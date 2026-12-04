@@ -52,7 +52,7 @@ async function members(p: AiPerson): Promise<Member[]> {
   const { data: m } = await p.supabase.from("memberships").select("user_id, role, title").eq("org_id", p.orgId);
   const ids = (m ?? []).map((x) => x.user_id as string);
   const { data: prof } = ids.length ? await p.supabase.from("profiles").select("id, full_name").in("id", ids) : { data: [] };
-  return (m ?? []).map((x) => ({ id: x.user_id as string, name: (prof?.find((y) => y.id === x.user_id)?.full_name as string) ?? "Someone", role: x.role as string, title: (x.title as string | null) ?? null }));
+  return (m ?? []).map((x) => ({ id: x.user_id as string, name: (prof?.find((y) => y.id === x.user_id)?.full_name as string) || "Someone", role: x.role as string, title: (x.title as string | null) ?? null }));
 }
 const first = (n: string) => n.split(" ")[0] ?? n;
 

@@ -10,7 +10,7 @@ import { useAvatar } from "@/lib/avatars";
 import { loadSupport } from "@/lib/data";
 import { kitFor, KITS, type Kit } from "@/lib/kits";
 import { permission, type Permission } from "@/lib/notifications";
-import { useNotifyPrefs } from "@/lib/notify-prefs";
+import { kindsOn, useNotifyPrefs } from "@/lib/notify-prefs";
 import { useAuth } from "@/lib/session";
 import { drivesForWork } from "@/lib/trips";
 import { supabase, topic } from "@/lib/supabase";
@@ -48,9 +48,7 @@ export default function Me() {
   const photo = useAvatar(viewer?.id);
   const [perm, setPerm] = useState<Permission | null>(null);
   const want = useNotifyPrefs(viewer?.id, viewer?.role === "admin");
-  const kinds = (["ticketAssigned", "ticketUpdates", "ticketNew", "chatDm", "chatMention", "chatAll", ...(viewer?.role === "admin" ? (["support"] as const) : [])] as const).map((k) => want[k]);
-  const onCount = kinds.filter(Boolean).length;
-  const total = kinds.length;
+  const kinds = kindsOn(want, viewer?.role === "admin");
   const [support, setSupport] = useState<"live" | "asking" | "locked" | null>(null);
   const orgId = viewer?.workspace?.id;
   const isAdmin = viewer?.role === "admin";
@@ -125,7 +123,7 @@ export default function Me() {
           icon="Bell"
           kit={KITS[4]!}
           label="Notifications"
-          sub={perm === "denied" ? "Blocked in Android settings" : `${onCount} of ${total} kinds on${want.popup ? " · pop-ups on" : " · pop-ups off"}`}
+          sub={perm === "denied" ? "Blocked in Android settings" : `${kinds.on} of ${kinds.total} kinds on${want.popup ? " · pop-ups on" : " · pop-ups off"}`}
           href="/notifications"
           badge={perm === "denied" ? { text: "Off", kit: KITS[5] } : undefined}
         />
