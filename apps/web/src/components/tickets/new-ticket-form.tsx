@@ -286,7 +286,7 @@ export function NewTicketForm({ me, orgId, isAdmin, categories, sla, clients: re
 
       <div className="grid gap-10 lg:grid-cols-2">
         <Step n="05" title="Who it's for" hint="Optional">
-          <ClientPicker records={records} value={where} onChange={setWhere} />
+          <ClientPicker isAdmin={isAdmin} records={records} value={where} onChange={setWhere} />
         </Step>
 
         <Step n="07" title="Photos and a voice note" hint="Optional">

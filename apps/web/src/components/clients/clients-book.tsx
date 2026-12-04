@@ -480,7 +480,7 @@ export function ClientsBook({ records, isAdmin, readOnly, orgId, workspaceSla }:
           </h1>
           <p className="mt-2 text-[15px] text-ink-2">Who we look after, who we talk to there, where their sites are, and how we&rsquo;re doing for them.</p>
         </div>
-        {canAdd && (
+        {isAdmin && (
           <button type="button" onClick={() => open({ kind: "client" })} className="inline-flex h-11 items-center gap-2 bg-forest-700 px-5 text-sm font-semibold text-paper shadow-[inset_0_1px_0_rgb(255_255_255/0.14)] transition hover:bg-forest-800">
             <IconPlus size={18} strokeWidth={2} />
             Add a client
@@ -497,15 +497,15 @@ export function ClientsBook({ records, isAdmin, readOnly, orgId, workspaceSla }:
       {!readOnly && <MyFollowUps orgId={orgId} />}
       {unlinked > 0 && (
         <p className="rise border-l-2 border-risk bg-[#fbf4e1] px-4 py-2.5 text-[13px] text-[#5c4510]">
-          {unlinked} ticket{unlinked === 1 ? " names a client" : "s name clients"} not on the list yet. Add the client with the same name and they link themselves.
+          {unlinked} ticket{unlinked === 1 ? " names a client" : "s name clients"} not on the list yet. {isAdmin ? "Add the client with the same name and they link themselves." : "They link themselves once an admin adds the client."}
         </p>
       )}
 
       {records.length === 0 ? (
         <div className="paper-edge rise grid place-items-center gap-3 bg-paper px-6 py-16 text-center">
           <p className="font-display text-[24px] text-ink">No clients yet.</p>
-          <p className="max-w-md text-sm text-ink-3">Add the companies you look after, the people who call, and their sites. Tickets logged for them link up from then on.</p>
-          {canAdd && (
+          <p className="max-w-md text-sm text-ink-3">{isAdmin ? "Add the companies you look after, the people who call, and their sites. Tickets that already name them link up." : "An admin adds the companies you look after. You can still log tickets for anyone who calls."}</p>
+          {isAdmin && (
             <button type="button" onClick={() => open({ kind: "client" })} className="mt-2 inline-flex h-10 items-center gap-2 bg-forest-700 px-4 text-[13px] font-semibold text-paper hover:bg-forest-800">
               <IconPlus size={16} />
               Add your first client

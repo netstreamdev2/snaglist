@@ -5,8 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
 
 /*
- * Clients, contacts and sites (CRM phase 1). Every member may add one
- * (you meet new clients while logging calls); only admins edit or archive.
+ * Clients, contacts and sites (CRM phase 1). Only admins add, edit or
+ * archive clients; every member may add a contact or a site to one.
  * Writes run as the signed-in person, so RLS, the column grants and the
  * tidy-up triggers apply; this re-checks the input first. Support sessions
  * are read only. Nothing is ever deleted.
@@ -49,7 +49,7 @@ export async function saveClient(input: Record<string, unknown>): Promise<Record
   const w = await writer();
   if ("error" in w) return { ok: false, error: w.error! };
   const editing = id(input.id);
-  if (editing && !w.admin) return { ok: false, error: "Only admins edit clients." };
+  if (!w.admin) return { ok: false, error: "Only admins add or edit clients." };
   const name = line(input.name, 120);
   if (name.length < 2) return { ok: false, error: "Give the client a name (2 to 120 characters)." };
   const email = line(input.email, 160).toLowerCase();

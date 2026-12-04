@@ -252,7 +252,7 @@ export default function NewTicket() {
           </Section>
 
           <Section label="Who it's for" hint="optional" delay={160}>
-            <ClientPicker clients={clients} value={where} onChange={setWhere} onFocusInput={reveal} />
+            <ClientPicker isAdmin={isAdmin} clients={clients} value={where} onChange={setWhere} onFocusInput={reveal} />
           </Section>
 
           <Section label="Details" delay={200}>

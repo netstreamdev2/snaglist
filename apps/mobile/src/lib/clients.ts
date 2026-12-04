@@ -127,9 +127,11 @@ export const NO_WHERE: Where = { clientId: null, newClient: "", siteId: null, ne
 
 /**
  * Turn a pick into ids, adding a new client, site or contact first when
- * one was typed (any member may). A name that already exists is reused.
+ * one was typed. A name that already exists is reused. Only admins add
+ * clients: for everyone else a new name stays as text on the ticket, with
+ * who called.
  */
-export async function linkWhere(orgId: string, w: Where): Promise<{ client_id: string | null; site_id: string | null; contact_id: string | null; asset_id: string | null } | { error: string }> {
+export async function linkWhere(orgId: string, w: Where): Promise<{ client_id: string | null; site_id: string | null; contact_id: string | null; asset_id: string | null; client?: string; site?: string | null; caller?: string } | { error: string }> {
   const clean = (v: string, max: number) => v.replace(/\s+/g, " ").trim().slice(0, max);
   const exact = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
   let clientId = w.clientId;
@@ -139,7 +141,11 @@ export async function linkWhere(orgId: string, w: Where): Promise<{ client_id: s
   if (!clientId && newClient.length >= 2) {
     const made = await supabase.from("clients").insert({ org_id: orgId, name: newClient }).select("id").single();
     clientId = (made.data?.id as string | undefined) ?? ((await supabase.from("clients").select("id").eq("org_id", orgId).ilike("name", exact(newClient)).limit(1).maybeSingle()).data?.id as string | undefined) ?? null;
-    if (!clientId) return { error: "That client couldn't be added. Try again." };
+    if (!clientId) {
+      if (made.error?.code !== "42501") return { error: "That client couldn't be added. Try again." };
+      const name = clean(w.newContact, 120);
+      return { client_id: null, site_id: null, contact_id: null, asset_id: null, client: newClient, site: clean(w.newSite, 120) || null, caller: [name, name && clean(w.newContactPhone, 40)].filter(Boolean).join(", ") };
+    }
   }
   if (!clientId) return { client_id: null, site_id: null, contact_id: null, asset_id: null };
   const newSite = clean(w.newSite, 120);

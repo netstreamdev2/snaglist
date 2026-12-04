@@ -156,9 +156,13 @@ export async function createTicket(input: NewTicket): Promise<{ id: string; numb
   // Who it's for: new clients, sites and contacts are made first, then linked by id.
   const links = await linkWhere(input.orgId, input.where);
   if ("error" in links) return links;
+  const { caller, ...where } = links;
+  // Someone who called but isn't a contact yet: kept at the end of the details.
+  const called = caller ? `Called by: ${caller}` : "";
+  const details = [input.details.trim().slice(0, 3998 - called.length), called].filter(Boolean).join("\n\n");
   const { data, error } = await supabase
     .from("tickets")
-    .insert({ org_id: input.orgId, title, details: input.details.trim().slice(0, 4000), desk: input.desk, priority: input.priority, category: input.category, ...links })
+    .insert({ org_id: input.orgId, title, details, desk: input.desk, priority: input.priority, category: input.category, ...where })
     .select("id, number")
     .single();
   if (error || !data) return { error: ticketError(error ?? {}) };

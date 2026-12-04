@@ -20,10 +20,11 @@ export const likeExact = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
 
 /**
  * Turn the picker's choice into ids, making a new client, site or contact
- * first when one was typed (members may add them). A name that already
- * exists (another tab made it a moment ago) is reused, not duplicated.
+ * first when one was typed. A name that already exists (another tab made it
+ * a moment ago) is reused, not duplicated. Only admins add clients: for
+ * everyone else a new name stays as text on the ticket, with who called.
  */
-export async function linkWhere(supabase: SupabaseClient, orgId: string, raw: unknown): Promise<{ client_id: string | null; site_id: string | null; contact_id: string | null; asset_id: string | null } | { error: string }> {
+export async function linkWhere(supabase: SupabaseClient, orgId: string, raw: unknown): Promise<{ client_id: string | null; site_id: string | null; contact_id: string | null; asset_id: string | null; client?: string; site?: string | null; caller?: string } | { error: string }> {
   const w = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const pick = (v: unknown) => (typeof v === "string" && UUID.test(v) ? v : null);
   let clientId = pick(w.clientId);
@@ -39,7 +40,10 @@ export async function linkWhere(supabase: SupabaseClient, orgId: string, raw: un
     if (made.data) clientId = made.data.id as string;
     else {
       const found = await supabase.from("clients").select("id").eq("org_id", orgId).ilike("name", likeExact(newClient)).limit(1).maybeSingle();
-      if (!found.data) return { error: "That client couldn't be added. Try again." };
+      if (!found.data) {
+        if (made.error?.code !== "42501") return { error: "That client couldn't be added. Try again." };
+        return { client_id: null, site_id: null, contact_id: null, asset_id: null, client: newClient, site: newSite || null, caller: [newContact, newContact && newPhone].filter(Boolean).join(", ") };
+      }
       clientId = found.data.id as string;
     }
   }
@@ -56,6 +60,13 @@ export async function linkWhere(supabase: SupabaseClient, orgId: string, raw: un
   const assetId = siteId && siteId === pick(w.siteId) ? pick(w.assetId) : null;
   return { client_id: clientId, site_id: siteId, contact_id: contactId, asset_id: assetId };
 }
+
+/** Someone who called but isn't a contact yet: kept at the end of the details. */
+const withCaller = (details: string, caller?: string) => {
+  if (!caller) return details;
+  const line = `Called by: ${caller}`;
+  return details ? `${details.slice(0, 3998 - line.length)}\n\n${line}` : line;
+};
 
 export async function logTicketWith(
   supabase: SupabaseClient,
@@ -75,7 +86,8 @@ export async function logTicketWith(
 
   const links = await linkWhere(supabase, orgId, input.where);
   if ("error" in links) return { ok: false, error: links.error };
-  const { data, error } = await supabase.from("tickets").insert({ org_id: orgId, desk, title, details, priority, category, ...links }).select("id, number").single();
+  const { caller, ...where } = links;
+  const { data, error } = await supabase.from("tickets").insert({ org_id: orgId, desk, title, details: withCaller(details, caller), priority, category, ...where }).select("id, number").single();
   if (error || !data) {
     return { ok: false, error: error?.code === "23503" ? "That category isn't in this workspace's list." : error?.code === "23514" ? "Check the title and the other fields." : "That didn't save. Try again." };
   }

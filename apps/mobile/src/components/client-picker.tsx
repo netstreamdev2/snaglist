@@ -57,7 +57,7 @@ function SmallInput(p: React.ComponentProps<typeof TextInput> & { active?: boole
   );
 }
 
-export function ClientPicker({ clients, value, onChange, onFocusInput }: { clients: Client[]; value: Where; onChange: (w: Where) => void; onFocusInput?: () => void }) {
+export function ClientPicker({ clients, value, onChange, onFocusInput, isAdmin }: { isAdmin: boolean; clients: Client[]; value: Where; onChange: (w: Where) => void; onFocusInput?: () => void }) {
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -104,7 +104,9 @@ export function ClientPicker({ clients, value, onChange, onFocusInput }: { clien
                   >
                     <Icon name="Plus" size={18} color={color.forest700} />
                     <Text style={{ flex: 1, fontFamily: font.ui, fontSize: 14.5, color: color.ink }}>
-                      Add <Text style={{ fontFamily: font.uiSemibold }}>&ldquo;{q.trim()}&rdquo;</Text> as a new client
+                      {isAdmin ? "Add " : "Use "}
+                      <Text style={{ fontFamily: font.uiSemibold }}>&ldquo;{q.trim()}&rdquo;</Text>
+                      {isAdmin ? " as a new client" : ", not on the client list"}
                     </Text>
                   </Pressable>
                 ) : undefined
@@ -155,7 +157,7 @@ export function ClientPicker({ clients, value, onChange, onFocusInput }: { clien
             {name}
           </Text>
           <Text numberOfLines={1} style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
-            {client ? [client.industry, client.phone].filter(Boolean).join(" · ") || "On the list" : "New client: added with the ticket"}
+            {client ? [client.industry, client.phone].filter(Boolean).join(" · ") || "On the list" : isAdmin ? "New client: added with the ticket" : "Not on the list: only the name goes on the ticket"}
           </Text>
         </View>
         <Pressable onPress={() => (onChange(NO_WHERE), setOpen(true))} hitSlop={6} style={{ paddingHorizontal: 10, height: 34, justifyContent: "center", borderWidth: 1, borderColor: color.sand300 }}>

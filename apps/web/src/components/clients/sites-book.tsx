@@ -284,7 +284,7 @@ export function SitesBook({ records }: { records: ClientRecord[] }) {
       {rows.length === 0 ? (
         <div className="paper-edge rise grid place-items-center gap-3 bg-paper px-6 py-16 text-center">
           <p className="font-display text-[24px] text-ink">No sites yet.</p>
-          <p className="max-w-md text-sm text-ink-3">Add a client, then their sites with the address and gate code. They show up here on the map.</p>
+          <p className="max-w-md text-sm text-ink-3">{viewer.isAdmin ? "Add a client, then their sites with the address and gate code. They show up here on the map." : "Once an admin adds a client, their sites show up here on the map."}</p>
           <Link href="/clients" className="mt-2 inline-flex h-10 items-center gap-2 bg-forest-700 px-4 text-[13px] font-semibold text-paper hover:bg-forest-800">
             Go to clients
           </Link>

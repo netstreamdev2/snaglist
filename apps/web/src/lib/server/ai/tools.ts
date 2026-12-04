@@ -505,7 +505,7 @@ export const TOOLS: ToolDef[] = [
         ["Desk", desk[0]!.toUpperCase() + desk.slice(1)],
         ["Priority", priority[0]!.toUpperCase() + priority.slice(1)],
       ];
-      if (client || wanted) lines.push(["Client", `${client ? client.name : `${wanted} (new client)`}${site ? ` · ${site.name}` : siteWanted ? ` · ${siteWanted}${client ? " (new site)" : ""}` : ""}`]);
+      if (client || wanted) lines.push(["Client", `${client ? client.name : `${wanted} (${p.isAdmin ? "new client" : "not on the client list"})`}${site ? ` · ${site.name}` : siteWanted ? ` · ${siteWanted}${client ? " (new site)" : ""}` : ""}`]);
       if (category) lines.push(["Category", category]);
       if (team.length) lines.push(["On it", team.map((id) => first(people.find((m) => m.id === id)?.name ?? "someone")).join(", ")]);
       if (payload.details) lines.push(["Details", payload.details.length > 160 ? `${payload.details.slice(0, 157)}…` : payload.details]);

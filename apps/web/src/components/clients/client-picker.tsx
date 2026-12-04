@@ -7,15 +7,15 @@ import { monogramOf, primaryContact, type ClientRecord } from "@/lib/client-type
 import { IconPhone, IconPin, IconPlus, IconSearch, IconTeam } from "@/components/icons";
 
 /*
- * Who the call is for: a client from the list (or a new one, made when the
- * ticket is logged), then one of their sites and the person who called (or
- * a new one). Everyone may add; the database keeps sites and contacts with
- * their own client.
+ * Who the call is for: a client from the list (or a new one, made when an
+ * admin logs the ticket; from anyone else the name just goes on the ticket),
+ * then one of their sites and the person who called (or a new one). The
+ * database keeps sites and contacts with their own client.
  */
 
 export type Where = {
   clientId: string | null;
-  /** A client that isn't on the list yet: made with the ticket. */
+  /** A client that isn't on the list yet. */
   newClient: string;
   siteId: string | null;
   newSite: string;
@@ -46,7 +46,7 @@ function Mark({ id, name, size = 32 }: { id: string; name: string; size?: number
 
 const tile = (on: boolean) => cn("flex min-h-11 items-center gap-2 border px-3 py-2 text-left text-[13px] transition", on ? "border-forest-700 bg-forest-50 shadow-[inset_0_0_0_1px_var(--color-forest-700)]" : "border-sand-300 bg-paper hover:border-forest-700");
 
-export function ClientPicker({ records, value, onChange }: { records: ClientRecord[]; value: Where; onChange: (w: Where) => void }) {
+export function ClientPicker({ records, value, onChange, isAdmin }: { isAdmin: boolean; records: ClientRecord[]; value: Where; onChange: (w: Where) => void }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const client = records.find((c) => c.id === value.clientId);
@@ -115,7 +115,8 @@ export function ClientPicker({ records, value, onChange }: { records: ClientReco
                     <IconPlus size={15} />
                   </span>
                   <span className="text-[13.5px] text-ink">
-                    Add <span className="font-semibold">&ldquo;{q.trim()}&rdquo;</span> as a new client
+                    {isAdmin ? "Add" : "Use"} <span className="font-semibold">&ldquo;{q.trim()}&rdquo;</span>
+                    {isAdmin ? " as a new client" : ", not on the client list"}
                   </span>
                 </button>
               </li>
@@ -133,7 +134,7 @@ export function ClientPicker({ records, value, onChange }: { records: ClientReco
         <Mark id={client?.id ?? name} name={name} size={36} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[14px] font-semibold text-ink">{name}</p>
-          <p className="truncate text-[11.5px] text-ink-3">{client ? [client.industry, client.phone].filter(Boolean).join(" · ") || "On the list" : "New client: added when you log the ticket"}</p>
+          <p className="truncate text-[11.5px] text-ink-3">{client ? [client.industry, client.phone].filter(Boolean).join(" · ") || "On the list" : isAdmin ? "New client: added when you log the ticket" : "Not on the list: only the name goes on the ticket"}</p>
         </div>
         <button type="button" onClick={() => onChange(NO_WHERE)} className="h-8 border border-sand-300 px-2.5 text-[12px] font-medium text-ink-2 hover:border-forest-700">
           Change
