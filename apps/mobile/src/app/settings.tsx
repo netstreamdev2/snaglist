@@ -2,7 +2,7 @@ import { goBack } from "@/lib/nav";
 import Constants from "expo-constants";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LockSettings } from "@/components/lock-settings";
@@ -127,7 +127,7 @@ type Workspace = { sla: Record<string, number>; categories: string[]; channels: 
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
-  const { viewer, signOut } = useAuth();
+  const { viewer, refreshViewer, signOut } = useAuth();
   const me = viewer?.id;
   const orgId = viewer?.workspace?.id;
   const isAdmin = viewer?.role === "admin";
@@ -188,12 +188,17 @@ export default function SettingsScreen() {
   );
 
   const run = async (key: string, fn: () => Promise<Note>, set: (n: Note) => void) => {
+    // The keyboard would cover the answer.
+    Keyboard.dismiss();
     setBusy(key);
     const n = await fn();
     setBusy(null);
     set(n);
     void Haptics.notificationAsync(n?.ok ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error);
-    if (n?.ok) void load();
+    if (!n?.ok) return;
+    void load();
+    // Your name and the workspace's show all over the app.
+    void refreshViewer();
   };
 
   const pref = async <K extends "motion" | "startTab" | "haptics">(k: K, v: K extends "haptics" ? boolean : string) => {
@@ -271,7 +276,7 @@ export default function SettingsScreen() {
                       "name",
                       async () => {
                         const { data, error } = await supabase.from("profiles").update({ full_name: name.replace(/\s+/g, " ").trim() }).eq("id", viewer.id).select("id");
-                        return error || !data?.length ? { ok: false, text: "That didn't save." } : { ok: true, text: "Saved. Everyone sees it next time they open Snaglist." };
+                        return error || !data?.length ? { ok: false, text: "That didn't save." } : { ok: true, text: "Saved. Your team sees it next time they open Snaglist." };
                       },
                       setNameNote,
                     )
