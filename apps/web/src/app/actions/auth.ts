@@ -45,6 +45,10 @@ export async function signIn(email: unknown, password: unknown, next?: unknown):
     if (start && ["dashboard", "tickets", "chat", "mileage"].includes(start)) destination = `/${start}`;
   }
 
+  // First sign-in: choose your own password before anything else (getViewer enforces it too).
+  const { data: due } = await supabase.from("first_passwords").select("user_id").eq("user_id", data.user.id).maybeSingle();
+  if (due) destination = "/new-password";
+
   return { ok: true, firstName, next: destination };
 }
 

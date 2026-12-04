@@ -67,7 +67,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   const email = typeof claims.email === "string" ? claims.email : "";
 
   // Each read goes through row-level security as this person, so the database decides what they may see.
-  const [{ data: profile }, { data: membership }, { data: platform }] = await Promise.all([
+  const [{ data: profile }, { data: membership }, { data: platform }, { data: firstPassword }] = await Promise.all([
     supabase.from("profiles").select("full_name").eq("id", id).maybeSingle<{ full_name: string }>(),
     supabase
       .from("memberships")
@@ -77,7 +77,10 @@ export const getViewer = cache(async (): Promise<Viewer> => {
       .limit(1)
       .maybeSingle<MembershipRow>(),
     supabase.from("platform_admins").select("user_id").eq("user_id", id).maybeSingle<{ user_id: string }>(),
+    supabase.from("first_passwords").select("user_id").eq("user_id", id).maybeSingle<{ user_id: string }>(),
   ]);
+  // Still on the password an admin gave them: they choose their own first.
+  if (firstPassword) redirect("/new-password");
 
   const name = profile?.full_name?.trim() || nameFromEmail(email) || "there";
 

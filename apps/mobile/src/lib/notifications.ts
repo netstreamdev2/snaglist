@@ -11,8 +11,10 @@ import { AppState, Platform } from "react-native";
 export const CHANNEL = "snaglist";
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => {
+  handleNotification: async (n) => {
     const open = AppState.currentState === "active";
+    // A server push while the app is open: the live alert is already showing it.
+    if (open && (n.request.content.data as NoticeData | undefined)?.push) return { shouldPlaySound: false, shouldSetBadge: false, shouldShowBanner: false, shouldShowList: false };
     return { shouldPlaySound: !open, shouldSetBadge: false, shouldShowBanner: !open, shouldShowList: true };
   },
 });
@@ -45,7 +47,7 @@ export async function askPermission(): Promise<Permission> {
   return status as Permission;
 }
 
-export type NoticeData = { kind?: "support" | "ticket" | "test" | "chat" | "sla"; url?: string; kit?: string };
+export type NoticeData = { kind?: "support" | "ticket" | "test" | "chat" | "sla"; url?: string; kit?: string; /** Sent by the server (lib/push.ts), not by this phone. */ push?: boolean };
 
 /** Shows a notification on this phone now (background: system; foreground: our banner). */
 export async function notify(title: string, body: string, data: NoticeData = {}) {

@@ -10,7 +10,8 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSeque
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TicketShape } from "@/components/tickets";
 import { Icon, type IconName } from "@/components/ui";
-import { notify } from "@/lib/notifications";
+import { openedFromNotice } from "@/components/notice-banner";
+import { alertLive, registerPush } from "@/lib/push";
 import { useAuth } from "@/lib/session";
 import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
@@ -119,6 +120,10 @@ function useLiveAlerts() {
   useEffect(() => {
     if (me) followPrefs(me, isAdmin);
   }, [me, isAdmin]);
+  // Alerts with the app closed: this phone now belongs to this person.
+  useEffect(() => {
+    if (me) void registerPush();
+  }, [me]);
   useEffect(() => {
     if (!orgId || !me) return;
     let channel = supabase.channel(topic(`phone-alerts:${orgId}:${me}`)).on("postgres_changes", { event: "INSERT", schema: "public", table: "ticket_events", filter: `org_id=eq.${orgId}` }, (p) => {
@@ -128,11 +133,11 @@ function useLiveAlerts() {
       const label = `${e.detail.number ? code(e.detail.number) : "Ticket"} · ${e.detail.title ?? ""}`;
       const url = `/ticket/${e.ticket_id}`;
       if (e.kind === "assigned" && (e.detail.added ?? []).includes(me)) {
-        if (want.ticketAssigned) void notify("You're on a ticket", label, { kind: "ticket", url });
+        if (want.ticketAssigned) alertLive("You're on a ticket", label, { kind: "ticket", url });
         return;
       }
       if (e.kind === "created") {
-        if (want.ticketNew) void notify("New ticket logged", label, { kind: "ticket", url });
+        if (want.ticketNew) alertLive("New ticket logged", label, { kind: "ticket", url });
         return;
       }
       // SLA about to breach, or breached (raised by the database's SLA check every minute):
@@ -140,7 +145,7 @@ function useLiveAlerts() {
       if (e.kind === "sla_risk" || e.kind === "sla_breached") {
         if (!want.slaAlerts) return;
         const say = () =>
-          void notify(
+          alertLive(
             e.kind === "sla_risk" ? `${e.detail.number ? code(e.detail.number) : "A ticket"} is about to breach` : `${e.detail.number ? code(e.detail.number) : "A ticket"} has breached its SLA`,
             `${e.detail.title ?? ""}. ${e.kind === "sla_risk" ? "Update it now, or pause it if you're waiting on a third party." : "Update the ticket and the client."}`,
             { kind: "sla", url },
@@ -160,7 +165,7 @@ function useLiveAlerts() {
       if (e.kind === "customer_message") {
         const d = e.detail as { from_customer?: boolean; name?: string; body?: string; number?: number };
         if (!d.from_customer || !want.ticketUpdates) return;
-        const say = () => void notify(`${d.number ? code(d.number) : "A ticket"}: ${d.name ?? "The customer"} wrote`, String(d.body ?? "").slice(0, 140), { kind: "ticket", url });
+        const say = () => alertLive(`${d.number ? code(d.number) : "A ticket"}: ${d.name ?? "The customer"} wrote`, String(d.body ?? "").slice(0, 140), { kind: "ticket", url });
         if (isAdmin) return say();
         void Promise.all([
           supabase.from("ticket_assignees").select("user_id").eq("ticket_id", e.ticket_id).eq("user_id", me).maybeSingle(),
@@ -180,7 +185,7 @@ function useLiveAlerts() {
             if (!data) return;
             const what = e.kind === "update" ? "new update" : e.kind === "status" ? (e.detail.reopened ? "reopened" : `now ${STATUS[(e.detail.to ?? "") as keyof typeof STATUS] ?? e.detail.to ?? "updated"}`) : e.kind === "priority" ? "priority changed" : "new photo or voice note";
             const body = e.kind === "update" ? String(e.detail.body ?? "").slice(0, 140) : e.detail.title ?? "";
-            void notify(`${e.detail.number ? code(e.detail.number) : "Your ticket"}: ${what}`, body, { kind: "ticket", url });
+            alertLive(`${e.detail.number ? code(e.detail.number) : "Your ticket"}: ${what}`, body, { kind: "ticket", url });
           });
       }
     });
@@ -197,14 +202,14 @@ function useLiveAlerts() {
         if (!ok) return;
         const who = people.find((x) => x.id === m.author)?.name ?? "Someone";
         const what = m.body ? m.body.replace(/@SNG-(\d+)/g, "SNG-$1") : Array.isArray(m.files) && m.files.length ? "📎 Sent an attachment" : "";
-        void notify(info.dm ? who : `${who.split(" ")[0]} in #${info.name}`, what, { kind: "chat", url: `/chat/${m.channel_id}` });
+        alertLive(info.dm ? who : `${who.split(" ")[0]} in #${info.name}`, what, { kind: "chat", url: `/chat/${m.channel_id}` });
       })();
     });
     if (isAdmin) {
       channel = channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "support_requests", filter: `org_id=eq.${orgId}` }, (p) => {
         if (!prefs().support) return;
         const r = p.new as { requester_name?: string; reason?: string };
-        void notify("Support is asking to look inside", `${r.requester_name ?? "Snaglist support"}: “${r.reason ?? ""}”. Tap to answer.`, { kind: "support", url: "/support" });
+        alertLive("Support is asking to look inside", `${r.requester_name ?? "Snaglist support"}: “${r.reason ?? ""}”. Tap to answer.`, { kind: "support", url: "/support" });
       });
     }
     channel.subscribe();
@@ -223,6 +228,7 @@ function useStartTab() {
   useEffect(() => {
     if (startedOn || !loaded) return;
     startedOn = true;
+    if (openedFromNotice()) return;
     if (prefs.startTab === "tickets") router.replace("/tickets");
     else if (prefs.startTab === "chat") router.replace("/chat");
   }, [loaded, prefs.startTab]);

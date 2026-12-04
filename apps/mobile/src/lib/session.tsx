@@ -1,5 +1,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { closeLock } from "./app-lock";
+import { dropPush } from "./push";
 import { supabase } from "./supabase";
 
 /**
@@ -16,6 +18,8 @@ export type Viewer = {
   role: Role;
   title: string | null;
   isPlatformAdmin: boolean;
+  /** Still on the password an admin gave them: they choose their own first (app/new-password.tsx). */
+  mustChangePassword: boolean;
   workspace: { id: string; name: string; slug: string; plan: string } | null;
 };
 
@@ -40,7 +44,7 @@ function nameFromEmail(email: string) {
 async function loadViewer(session: Session): Promise<Viewer> {
   const id = session.user.id;
   const email = session.user.email ?? "";
-  const [{ data: profile }, { data: membership }, { data: platform }] = await Promise.all([
+  const [{ data: profile }, { data: membership }, { data: platform }, { data: firstPassword }] = await Promise.all([
     supabase.from("profiles").select("full_name").eq("id", id).maybeSingle<{ full_name: string }>(),
     supabase
       .from("memberships")
@@ -50,6 +54,7 @@ async function loadViewer(session: Session): Promise<Viewer> {
       .limit(1)
       .maybeSingle<{ role: Role; title: string | null; organizations: Viewer["workspace"] }>(),
     supabase.from("platform_admins").select("user_id").eq("user_id", id).maybeSingle(),
+    supabase.from("first_passwords").select("user_id").eq("user_id", id).maybeSingle(),
   ]);
   const name = profile?.full_name?.trim() || nameFromEmail(email) || "there";
   return {
@@ -60,6 +65,7 @@ async function loadViewer(session: Session): Promise<Viewer> {
     role: membership?.role === "admin" ? "admin" : "user",
     title: membership?.title ?? null,
     isPlatformAdmin: Boolean(platform),
+    mustChangePassword: Boolean(firstPassword),
     workspace: membership?.organizations ?? null,
   };
 }
@@ -70,7 +76,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === "SIGNED_OUT") closeLock();
+      setSession(next);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -93,6 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session]);
 
   const signOut = useCallback(async () => {
+    await dropPush();
     await supabase.auth.signOut();
   }, []);
 

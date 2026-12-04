@@ -10,6 +10,7 @@ import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AppLock } from "@/components/app-lock";
 import { NoticeBannerHost } from "@/components/notice-banner";
 import { useAvatarsLive } from "@/lib/avatars";
 import { ensureChannel } from "@/lib/notifications";
@@ -57,7 +58,10 @@ function Root() {
         <Stack.Protected guard={!session}>
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
-        <Stack.Protected guard={Boolean(session)}>
+        <Stack.Protected guard={Boolean(session) && Boolean(viewer?.mustChangePassword)}>
+          <Stack.Screen name="new-password" />
+        </Stack.Protected>
+        <Stack.Protected guard={Boolean(session) && !viewer?.mustChangePassword}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="new-ticket" options={{ animation: "slide_from_bottom", presentation: "modal" }} />
           <Stack.Screen name="ticket/[id]" options={{ animation: "slide_from_right" }} />
@@ -80,6 +84,7 @@ function Root() {
         </Stack.Protected>
       </Stack>
       <NoticeBannerHost />
+      <AppLock />
     </View>
   );
 }

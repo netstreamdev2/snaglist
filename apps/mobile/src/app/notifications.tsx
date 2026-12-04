@@ -7,6 +7,7 @@ import { NotifySettings } from "@/components/notify-settings";
 import { Button, Card, Icon, ScreenHeader, T, Tag } from "@/components/ui";
 import { KITS } from "@/lib/kits";
 import { askPermission, notify, permission, type Permission } from "@/lib/notifications";
+import { registerPush } from "@/lib/push";
 import { useAuth } from "@/lib/session";
 import { color } from "@/lib/theme";
 
@@ -34,7 +35,10 @@ export default function NotificationsScreen() {
               </T>
               <Tag label={perm ?? "…"} kit={perm === "granted" ? KITS[0] : undefined} />
             </View>
-            {perm !== "granted" && <Button label="Turn on notifications" icon="Bell" onPress={async () => setPerm(await askPermission())} />}
+            {perm !== "granted" && <Button label="Turn on notifications" icon="Bell" onPress={async () => {
+                  setPerm(await askPermission());
+                  void registerPush(false);
+                }} />}
             <Button label="Send a test notification" tone="ghost" icon="Check" onPress={() => notify("Snaglist is set up", `Hi ${viewer?.firstName ?? "there"}, this is how alerts will look on this phone.`, { kind: "test", url: "/notifications" })} />
           </Card>
         </Animated.View>
@@ -45,7 +49,7 @@ export default function NotificationsScreen() {
           </Card>
         </Animated.View>
 
-        <T v="small">Saved to your account, so the console follows the same choices. Alerts arrive while Snaglist is open or in the background.</T>
+        <T v="small">Saved to your account, so the console follows the same choices. Alerts arrive even when Snaglist is closed.</T>
       </ScrollView>
     </View>
   );

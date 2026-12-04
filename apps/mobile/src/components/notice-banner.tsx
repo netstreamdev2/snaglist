@@ -21,6 +21,20 @@ const kindKit: Record<NonNullable<NoticeData["kind"]>, { kit: Kit; icon: IconNam
   sla: { kit: KITS[5]!, icon: "Timer" },
 };
 
+/** Opens what a notification is about, once (a tap that started the app can be reported twice). */
+let opened = "";
+function openNotice(r: Notifications.NotificationResponse) {
+  const id = r.notification.request.identifier;
+  const url = (r.notification.request.content.data as NoticeData | undefined)?.url;
+  if (!url || id === opened) return;
+  opened = id;
+  Notifications.clearLastNotificationResponse();
+  router.push(url as Href);
+}
+
+/** True when a notification opened a screen in this launch (so "Open on" doesn't replace it). */
+export const openedFromNotice = () => opened !== "";
+
 /**
  * Our own notification banner, shown while the app is open: a band drops
  * in from the top in the notice's kit, with a draining line for the time
@@ -37,14 +51,15 @@ export function NoticeBannerHost() {
       // Off in Me → Notifications: no pop-up while the app is open (it still goes to the tray).
       if (!prefs().popup) return;
       const c = n.request.content;
+      if ((c.data as NoticeData | undefined)?.push) return;
       setNotice({ id: n.request.identifier, title: c.title ?? "Snaglist", body: c.body ?? "", data: (c.data ?? {}) as NoticeData });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     });
     // Tapping a system notification opens what it's about.
-    const tap = Notifications.addNotificationResponseReceivedListener((r) => {
-      const url = (r.notification.request.content.data as NoticeData | undefined)?.url;
-      if (url) router.push(url as Href);
-    });
+    const tap = Notifications.addNotificationResponseReceivedListener(openNotice);
+    // Tapped while Snaglist was closed: it's what opened the app.
+    const first = Notifications.getLastNotificationResponse();
+    if (first) openNotice(first);
     return () => {
       sub.remove();
       tap.remove();

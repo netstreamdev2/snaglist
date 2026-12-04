@@ -2,7 +2,7 @@
   "expo": {
     "name": "Snaglist",
     "slug": "snaglist",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "snaglist",
@@ -14,6 +14,7 @@
     },
     "android": {
       "package": "app.snaglist.mobile",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#1a4f43",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -26,7 +27,8 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
-      ]
+      ],
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "output": "single",
@@ -72,6 +74,12 @@
           "isIosBackgroundLocationEnabled": false
         }
       ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Snaglist uses Face ID to unlock the app."
+        }
+      ],
       "@rnmapbox/maps",
       "expo-sharing",
       "expo-video",
@@ -90,6 +98,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "036680dd-2560-4f36-a3e9-d9cb8204d9cd"
+      }
+    },
+    "owner": "minenhledevops2"
   }
 }

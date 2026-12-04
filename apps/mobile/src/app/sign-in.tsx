@@ -1,3 +1,4 @@
+import { closeLock, openWithPassword } from "@/lib/app-lock";
 import * as Haptics from "@/lib/haptics";
 import { useRef, useState } from "react";
 import { KeyboardAvoidingView, ScrollView, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
@@ -59,8 +60,10 @@ export default function SignIn() {
       return;
     }
     setBusy(true);
+    openWithPassword();
     const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
     if (err) {
+      closeLock();
       setBusy(false);
       console.warn("[snaglist] sign-in failed", { status: err.status, code: err.code, message: err.message });
       setError(err.message.toLowerCase().includes("invalid") ? "That email and password don't match." : "Couldn't sign in. Check your connection and try again.");

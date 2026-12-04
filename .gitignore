@@ -20,3 +20,7 @@ supabase/.temp/
 *.local.mjs
 .vercel
 .env*
+
+# Firebase config and keys: machine-only (the repo is public)
+google-services.json
+*firebase-adminsdk*.json
