@@ -65,8 +65,8 @@ type Row = {
 /** A Postgres interval as PostgREST prints it ("2 days 01:02:03.4", "00:41:10"), in minutes. */
 export function intervalMinutes(v: string | null | undefined) {
   if (!v) return 0;
-  const days = Number(/(-?d+) days?/.exec(v)?.[1] ?? 0);
-  const t = /(-?)(d+):(d+):(d+(?:.d+)?)/.exec(v);
+  const days = Number(/(-?\d+) days?/.exec(v)?.[1] ?? 0);
+  const t = /(-?)(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(v);
   const clock = t ? (Number(t[2]) * 60 + Number(t[3]) + Number(t[4]) / 60) * (t[1] ? -1 : 1) : 0;
   return days * 1440 + clock;
 }

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { today } from "@/lib/mock-data";
+import { loadMileage, thisMonth } from "@/lib/server/mileage";
+import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
-import { AiAvatar } from "@/components/brand/ai-mark";
-import { ActivityFeed } from "@/components/dashboard/activity-feed";
+import { ActivityFeed, type FeedEvent } from "@/components/dashboard/activity-feed";
 import { FieldToday } from "@/components/dashboard/field-today";
 import { FlowChart } from "@/components/dashboard/flow-chart";
 import { Greeting } from "@/components/dashboard/greeting";
@@ -11,6 +11,7 @@ import { Queue } from "@/components/dashboard/queue";
 import { DeskSplit, KmBars } from "@/components/dashboard/side-charts";
 import { SlaCountdown } from "@/components/dashboard/sla-countdown";
 import { StatTiles } from "@/components/dashboard/stat-tiles";
+import { TodayBrief, TodayDate, TodaySummary } from "@/components/dashboard/today";
 import { DeniedNotice } from "@/components/shell/denied-notice";
 import { MyFollowUps } from "@/components/clients/client-phase2";
 
@@ -26,6 +27,25 @@ async function ViewerFollowUps() {
   return <MyFollowUps orgId={viewer.workspace.id} />;
 }
 
+/** The last few changes to tickets, read as this person. */
+async function LatestActivity() {
+  const viewer = await getViewer();
+  if (!viewer.workspace) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.from("ticket_events").select("id, kind, actor, at, detail, tickets(number, title)").eq("org_id", viewer.workspace.id).order("at", { ascending: false }).limit(8);
+  const rows = (data ?? []) as unknown as { id: string | number; kind: string; actor: string | null; at: string; detail: Record<string, unknown> | null; tickets: { number: number; title: string } | null }[];
+  const events: FeedEvent[] = rows.flatMap((e) => (e.tickets ? [{ id: String(e.id), kind: e.kind, actor: e.actor, at: e.at, number: e.tickets.number, title: e.tickets.title, detail: e.detail ?? {} }] : []));
+  return <ActivityFeed events={events} index={7} />;
+}
+
+/** Kilometres this month: everyone's for admins, your own otherwise (row-level security). */
+async function MonthKm() {
+  const viewer = await getViewer();
+  if (!viewer.workspace) return null;
+  const m = await loadMileage(await createClient(), viewer.workspace.id, thisMonth());
+  return <KmBars rows={(m?.people ?? []).map(({ id, name, km, trips }) => ({ id, name, km, trips }))} index={8} />;
+}
+
 async function ViewerGreeting() {
   const viewer = await getViewer();
   return <Greeting name={viewer.name.split(" ")[0] ?? viewer.name} />;
@@ -37,35 +57,14 @@ export default function DashboardPage() {
       <DeniedNotice />
       <header className="rise grid gap-5 xl:grid-cols-[1fr_minmax(0,440px)] xl:items-end">
         <div>
-          <p className="eyebrow mb-3 text-ink-3">{today.long}</p>
+          <TodayDate />
           <Suspense fallback={<Greeting />}>
             <ViewerGreeting />
           </Suspense>
-          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-ink-2">
-            <span className="font-semibold text-ink">Three tickets</span> need you today. One SLA is close to breaking.
-          </p>
+          <TodaySummary />
         </div>
 
-        {/* Today's brief, written by Snaglist AI. A dark card with a hairline under its header. */}
-        <aside className="drop-shadow-[0_18px_28px_rgb(10_33_28/0.28)]" aria-labelledby="brief-title">
-          <div className="grain-dark overflow-hidden bg-forest-900 text-on-dark">
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 -z-10 bg-[radial-gradient(70%_120%_at_100%_0%,rgb(37_93_80/0.95),transparent_70%)]"
-            />
-            <div className="flex h-[52px] items-center gap-3 border-b border-on-dark/10 px-5">
-              <AiAvatar size={30} thinking />
-              <p id="brief-title" className="flex-1 text-[13px] font-semibold text-paper">
-                Today&rsquo;s brief
-              </p>
-              <span className="print-label text-on-dark-3">Snaglist AI</span>
-            </div>
-            <p className="px-5 pt-4 pb-5 text-[14px] leading-relaxed text-on-dark">
-              Volume is level with last week, but phone faults are a growing share of support work. Marula Hotel is the only SLA likely
-              to slip today, and Jonah is already on the way.
-            </p>
-          </div>
-        </aside>
+        <TodayBrief />
       </header>
 
       <Suspense fallback={null}>
@@ -85,12 +84,16 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 gap-6 lg:gap-7 xl:grid-cols-12">
         <div className="min-w-0 space-y-6 lg:space-y-7 xl:col-span-8">
           <FlowChart index={6} />
-          <ActivityFeed index={7} />
+          <Suspense fallback={null}>
+            <LatestActivity />
+          </Suspense>
         </div>
         <div className="min-w-0 space-y-6 lg:space-y-7 xl:col-span-4">
           <DeskSplit index={6} />
           <FieldToday index={7} />
-          <KmBars index={8} />
+          <Suspense fallback={null}>
+            <MonthKm />
+          </Suspense>
         </div>
       </div>
     </div>

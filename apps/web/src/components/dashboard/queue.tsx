@@ -80,6 +80,7 @@ export function Queue({ index = 0 }: { index?: number }) {
       </div>
 
       {/* A list, not a grid: one ticket per row, most urgent first */}
+      {shown.length === 0 && <p className="py-3 text-[14px] text-ink-3">{filter === "you" ? "Nothing needs you right now." : "No open tickets here."}</p>}
       <ol key={filter} className="flex flex-col gap-2.5">
         {shown.map((t, i) => (
           <li key={t.id}>

@@ -62,7 +62,7 @@ export function SidebarContent({ viewer, onNavigate }: { viewer: Viewer; onNavig
           <div key={group.label}>
             <p className="eyebrow px-3 pb-1.5 text-on-dark-3">{group.label}</p>
             <ul className="space-y-px">
-              {group.items.map(({ href, label, icon: Icon, count }) => {
+              {group.items.map(({ href, label, icon: Icon }) => {
                 const active = pathname === href;
                 return (
                   <li key={href}>
@@ -77,11 +77,6 @@ export function SidebarContent({ viewer, onNavigate }: { viewer: Viewer; onNavig
                     >
                       <Icon size={19} className={cn(active ? "text-forest-700" : "text-on-dark-3 group-hover:text-sand-400")} />
                       <span className="flex-1">{label}</span>
-                      {count !== undefined && (
-                        <span className={cn("code-tag px-1.5 py-0.5 text-[10px]", active ? "bg-forest-100 text-forest-800" : "text-on-dark-3")}>
-                          {count}
-                        </span>
-                      )}
                     </Link>
                   </li>
                 );

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { DevelopersView } from "@/components/team/team-explorer";
+import { TeamLive } from "@/components/team/team-live";
 
 export const metadata: Metadata = { title: "Developers" };
 
 export default function Page() {
-  return <DevelopersView />;
+  return <TeamLive team="developers" />;
 }

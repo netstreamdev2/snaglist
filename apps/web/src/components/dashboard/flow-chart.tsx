@@ -2,19 +2,25 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/cn";
-import { deskMeta, flow, type Desk } from "@/lib/mock-data";
+import { useLive } from "@/components/live/live-data";
+import { deskMeta } from "@/lib/mock-data";
+import { byDay, DESKS } from "@/lib/ticket-stats";
 import { IconColumns, IconTable } from "@/components/icons";
 import { Card, Segmented, TipBox } from "./card";
 
-const DESKS: Desk[] = ["support", "field", "dev"]; // bottom → top of each stack
-const MAX = 25;
-const TICKS = [0, 5, 10, 15, 20, 25];
 const PLOT = 210; // px
 const GAP = 2; // px surface gap between stacked segments
 
 export function FlowChart({ index = 0 }: { index?: number }) {
   const [view, setView] = useState<"chart" | "table">("chart");
   const [active, setActive] = useState<number | null>(null);
+
+  const { tickets, nowMs } = useLive();
+  const flow = byDay(tickets, nowMs).map((d) => ({ ...d, ...d.opened }));
+  const most = Math.max(...flow.map((d) => d.support + d.field + d.dev));
+  const STEP = Math.max(1, Math.ceil(most / 5));
+  const MAX = STEP * 5;
+  const TICKS = [0, 1, 2, 3, 4, 5].map((t) => t * STEP);
 
   const totals = DESKS.map((d) => flow.reduce((s, day) => s + day[d], 0));
   const last = flow.length - 1;
@@ -48,7 +54,7 @@ export function FlowChart({ index = 0 }: { index?: number }) {
         <div className="relative" style={{ height: PLOT + 30 }}>
           {/* Grid + y ticks */}
           {TICKS.map((t) => (
-            <div key={t} className="absolute right-0 left-0 flex items-center" style={{ bottom: 30 + (t / MAX) * PLOT }}>
+            <div key={t} className="absolute right-0 left-0 flex translate-y-1/2 items-center" style={{ bottom: 30 + (t / MAX) * PLOT }}>
               <span className="code-tag w-7 -translate-y-px text-right text-[10px] text-ink-3">{t}</span>
               <span className={cn("ml-2 h-px flex-1", t === 0 ? "bg-sand-400" : "bg-sand-300/60")} />
             </div>

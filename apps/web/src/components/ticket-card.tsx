@@ -22,7 +22,7 @@ export function TicketCard({
   layout?: "card" | "row";
 }) {
   const row = layout === "row";
-  const age = `${ticket.openedAgo} ago`;
+  const age = ticket.openedAgo;
 
   return (
     <div className={cn("card-lift group bg-paper hover:-translate-y-0.5", className)} style={style}>

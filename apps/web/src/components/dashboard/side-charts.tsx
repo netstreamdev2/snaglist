@@ -2,33 +2,36 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/cn";
-import { deskMeta, kmByTech, openByDesk, people, type Desk } from "@/lib/mock-data";
+import { useLive } from "@/components/live/live-data";
+import { deskMeta, type Desk } from "@/lib/mock-data";
+import { DESKS, openTickets } from "@/lib/ticket-stats";
 import { IconShield } from "@/components/icons";
 import { Avatar, deskIcons } from "@/components/ui/primitives";
 import { Card, TipBox } from "./card";
 
 /* ── Open tickets by desk: the tall segmented bar ──────────── */
 
-const DESKS: Desk[] = ["support", "field", "dev"];
 // Label ink inside each fill, chosen by the fill's luminance (checked for contrast)
 const insideInk: Record<Desk, string> = { support: "text-paper", field: "text-ink", dev: "text-paper" };
 
 export function DeskSplit({ index = 0 }: { index?: number }) {
   const [active, setActive] = useState<Desk | null>(null);
-  const total = DESKS.reduce((s, d) => s + openByDesk[d], 0);
-  const share = (d: Desk) => Math.round((openByDesk[d] / total) * 100);
+  const open = openTickets(useLive().tickets);
+  const openByDesk = Object.fromEntries(DESKS.map((d) => [d, open.filter((t) => t.desk === d).length])) as Record<Desk, number>;
+  const total = open.length;
+  const share = (d: Desk) => Math.round((openByDesk[d] / Math.max(1, total)) * 100);
 
   return (
     <Card
       id="desks"
       title="Open by desk"
-      subtitle="Where today’s 48 open tickets sit"
+      subtitle={total ? "Where the open tickets sit" : "Nothing open"}
       index={index}
       action={<span className="text-[30px] leading-none font-semibold tracking-[-0.03em] text-ink">{total}</span>}
     >
       <div className="relative">
-        <div className="flex h-7 gap-[2px]" role="list" aria-label="Open tickets by desk" onPointerLeave={() => setActive(null)}>
-          {DESKS.map((d, i) => (
+        <div className="flex h-7 gap-[2px] bg-sand-200" role="list" aria-label="Open tickets by desk" onPointerLeave={() => setActive(null)}>
+          {DESKS.filter((d) => openByDesk[d] > 0).map((d, i) => (
             <div
               key={d}
               role="listitem"
@@ -83,21 +86,22 @@ export function DeskSplit({ index = 0 }: { index?: number }) {
 
 /* ── Kilometres by technician: single-series bars ──────────── */
 
-export function KmBars({ index = 0 }: { index?: number }) {
+export type KmRow = { id: string; name: string; km: number; trips: number };
+
+export function KmBars({ rows, index = 0 }: { rows: KmRow[]; index?: number }) {
   const [active, setActive] = useState<string | null>(null);
-  const max = Math.max(...kmByTech.map((t) => t.km));
-  const total = kmByTech.reduce((s, t) => s + t.km, 0);
+  const max = Math.max(1, ...rows.map((t) => t.km));
+  const total = Math.round(rows.reduce((s, t) => s + t.km, 0));
 
   return (
     <Card
       id="km"
       title="Kilometres this month"
-      subtitle={`${total.toLocaleString("en-GB")} km from odometer readings, ${kmByTech.length} technicians`}
+      subtitle={rows.length ? `${total.toLocaleString("en-GB")} km logged` : "No trips logged yet"}
       index={index}
     >
       <ul className="space-y-1" onPointerLeave={() => setActive(null)}>
-        {kmByTech.map((t, i) => {
-          const p = people[t.id];
+        {rows.map((t, i) => {
           const isActive = active === t.id;
           return (
             <li
@@ -106,7 +110,7 @@ export function KmBars({ index = 0 }: { index?: number }) {
               onPointerEnter={() => setActive(t.id)}
               onFocus={() => setActive(t.id)}
               onBlur={() => setActive(null)}
-              aria-label={`${p.name}: ${t.km} km, ${t.trips} trips, ${t.sites} sites`}
+              aria-label={`${t.name}: ${t.km} km, ${t.trips} trips`}
               className={cn(
                 "relative grid grid-cols-[88px_1fr] items-center gap-3 px-2 py-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-forest-700",
                 isActive && "bg-sand-100",
@@ -114,7 +118,7 @@ export function KmBars({ index = 0 }: { index?: number }) {
             >
               <span className="flex min-w-0 items-center gap-2">
                 <Avatar id={t.id} size={24} />
-                <span className="truncate text-[13px] font-medium text-ink">{p.name.split(" ")[0]}</span>
+                <span className="truncate text-[13px] font-medium text-ink">{t.name.split(" ")[0]}</span>
               </span>
               <span className="flex items-center gap-2.5">
                 <span
@@ -128,7 +132,7 @@ export function KmBars({ index = 0 }: { index?: number }) {
                   <span className="font-semibold text-paper">{(t.km / t.trips).toFixed(1)} km</span>
                   <span className="ml-1.5 text-on-dark-2">per trip</span>
                   <span className="mt-1 block text-on-dark-2">
-                    {t.trips} trips · {t.sites} sites visited
+                    {t.trips} {t.trips === 1 ? "trip" : "trips"}
                   </span>
                 </TipBox>
               )}
@@ -138,7 +142,7 @@ export function KmBars({ index = 0 }: { index?: number }) {
       </ul>
       <p className="mt-4 flex items-start gap-2 border-t border-sand-300/60 pt-4 text-xs leading-relaxed text-ink-3">
         <IconShield size={16} className="mt-px shrink-0 text-forest-700" />
-        Distance is the calculated road route for each trip. Snaglist never tracks where technicians drive.
+        From logged trips. Snaglist never tracks where people drive.
       </p>
     </Card>
   );

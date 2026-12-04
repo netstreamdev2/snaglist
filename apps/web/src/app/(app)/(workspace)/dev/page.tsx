@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { DevBoard } from "@/components/dev/dev-board";
+import { DevLive } from "@/components/dev/dev-live";
 
 export const metadata: Metadata = { title: "Dev board" };
 
 export default function Page() {
-  return <DevBoard />;
+  return <DevLive />;
 }

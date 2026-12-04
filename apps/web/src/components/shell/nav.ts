@@ -19,14 +19,12 @@ import {
   IconTicket,
   type IconProps,
 } from "@/components/icons";
-import { navCounts } from "@/lib/mock-data";
 import type { Area, Relevance } from "@/lib/roles";
 
 export type NavItem = {
   href: string;
   label: string;
   icon: (p: IconProps) => ReactNode;
-  count?: number;
   blurb: string;
   /** Who may open it beyond Users; checked again on the server by the page itself. */
   access?: Area;
@@ -43,17 +41,17 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
     label: "Workspace",
     items: [
       { href: "/dashboard", label: "Overview", icon: IconOverview, blurb: "Today across every desk." },
-      { href: "/tickets", label: "All tickets", icon: IconTicket, count: navCounts.tickets, blurb: "Every open ticket, with filters for desk, client, priority and SLA." },
-      { href: "/chat", label: "Chat", icon: IconChat, count: navCounts.chat, blurb: "Channels and direct messages for everyone in the organisation, with @mentions and / commands." },
+      { href: "/tickets", label: "All tickets", icon: IconTicket, blurb: "Every open ticket, with filters for desk, client, priority and SLA." },
+      { href: "/chat", label: "Chat", icon: IconChat, blurb: "Channels and direct messages for everyone in the organisation, with @mentions and / commands." },
     ],
   },
   {
     label: "Desks",
     items: [
       { href: "/support", label: "Support", pertains: "support", icon: IconHeadset, blurb: "Customer calls, logged by operations and assigned to the right person. SLAs by contract." },
-      { href: "/field", label: "Field jobs", pertains: "field", icon: IconHardHat, count: navCounts.field, blurb: "The dispatch board: jobs on a map and a calendar, routes and kilometres." },
+      { href: "/field", label: "Field jobs", pertains: "field", icon: IconHardHat, blurb: "The dispatch board: jobs on a map and a calendar, routes and kilometres." },
       { href: "/mileage", label: "Trips & mileage", pertains: "drivers", icon: IconRoute, blurb: "Log trips on the map or by hand, fix your own, see who is on the road, and export the month to Excel or PDF." },
-      { href: "/dev", label: "Dev board", pertains: "dev", icon: IconTerminal, count: navCounts.dev, blurb: "Bugs linked to GitHub issues and pull requests, through to release." },
+      { href: "/dev", label: "Dev board", pertains: "dev", icon: IconTerminal, blurb: "Bugs linked to GitHub issues and pull requests, through to release." },
     ],
   },
   {

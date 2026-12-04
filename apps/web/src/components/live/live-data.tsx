@@ -3,13 +3,12 @@
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { localTime } from "@/lib/local-time";
-import { demoNow, people as demoPeople, tickets as demoTickets, type Person, type Ticket } from "@/lib/mock-data";
+import type { Person, Ticket } from "@/lib/mock-data";
 import { createClient } from "@/lib/supabase/client";
 
 /*
  * The workspace's real tickets and people, shared with every component
- * under the workspace layout. Outside it (and on pages that aren't real
- * yet) the context falls back to the demo data, so nothing breaks.
+ * under the workspace layout. Outside it the context is empty.
  *
  * Live: whenever a ticket, its team or its history changes anywhere (the
  * phone, another browser), Supabase Realtime tells us and the page
@@ -21,8 +20,7 @@ import { createClient } from "@/lib/supabase/client";
 export type LiveViewer = { id: string; isAdmin: boolean; readOnly: boolean };
 type Live = { tickets: Ticket[]; people: Record<string, Person>; now: string; nowMs: number; live: boolean; viewer: LiveViewer };
 
-const demoMs = new Date(`${demoNow}:00+02:00`).getTime();
-const LiveContext = createContext<Live>({ tickets: demoTickets, people: demoPeople, now: demoNow, nowMs: demoMs, live: false, viewer: { id: "", isAdmin: false, readOnly: true } });
+const LiveContext = createContext<Live>({ tickets: [], people: {}, now: localTime(0), nowMs: 0, live: false, viewer: { id: "", isAdmin: false, readOnly: true } });
 
 export const useLive = () => useContext(LiveContext);
 export const usePeople = () => useContext(LiveContext).people;
@@ -78,7 +76,7 @@ export function LiveDataProvider({ data, orgId, viewer, children }: { data: { ti
   const value = useMemo<Live>(
     () => ({
       tickets: data.tickets.map((t) => (t.dueAtMs !== undefined && !t.closedAt ? { ...t, slaMinutesLeft: minutesLeft(t, nowMs) } : t)),
-      people: { ...demoPeople, ...data.people },
+      people: data.people,
       now: localTime(nowMs),
       nowMs,
       live: true,
