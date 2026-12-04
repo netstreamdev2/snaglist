@@ -37,17 +37,14 @@ export const defaults = (isAdmin: boolean): NotifyPrefs => ({
 });
 
 type Store = { me: string; admin: boolean; saved: Partial<NotifyPrefs> };
-type State = { store: Store | null; listeners: Set<() => void>; version: number };
+type State = { store: Store | null; listeners: Set<() => void> };
 
 // Kept on globalThis so a code reload in development doesn't forget the settings or open a
 // second live channel with the same name (Supabase can't add listeners to one already joined).
 const G = globalThis as unknown as { __snaglistNotify?: State };
-const S: State = (G.__snaglistNotify ??= { store: null, listeners: new Set(), version: 0 });
+const S: State = (G.__snaglistNotify ??= { store: null, listeners: new Set() });
 
-const emit = () => {
-  S.version++;
-  S.listeners.forEach((l) => l());
-};
+const emit = () => S.listeners.forEach((l) => l());
 
 /** Starts following this person's settings (once per sign-in; live when they change on another device). */
 export function followPrefs(me: string, admin: boolean) {
@@ -115,6 +112,8 @@ export function useNotifyPrefs(me?: string, isAdmin = false): NotifyPrefs {
   useEffect(() => {
     if (me) followPrefs(me, isAdmin);
   }, [me, isAdmin]);
-  useSyncExternalStore(subscribe, () => S.version);
-  return prefs();
+  // Read what the store hands back: React Compiler remembers anything else (the switches would stick).
+  const saved = useSyncExternalStore(subscribe, () => S.store?.saved);
+  const admin = useSyncExternalStore(subscribe, () => S.store?.admin ?? false);
+  return { ...defaults(admin), ...saved };
 }

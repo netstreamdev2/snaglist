@@ -1,4 +1,4 @@
-import { userPrefsLoaded, useUserPrefs } from "@/lib/user-prefs";
+import { useUserPrefs, useUserPrefsLoaded } from "@/lib/user-prefs";
 import { followPrefs, prefs } from "@/lib/notify-prefs";
 import { mentionedIds, nameIndex } from "@/lib/chat-core";
 import { channelInfo, chatPeople, isOpenChat } from "@/lib/chat-mobile";
@@ -224,7 +224,7 @@ let startedOn = false;
 function useStartTab() {
   const { viewer } = useAuth();
   const prefs = useUserPrefs(viewer?.id);
-  const loaded = userPrefsLoaded();
+  const loaded = useUserPrefsLoaded();
   useEffect(() => {
     if (startedOn || !loaded) return;
     startedOn = true;

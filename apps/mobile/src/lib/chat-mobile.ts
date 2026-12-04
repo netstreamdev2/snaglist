@@ -114,6 +114,7 @@ export function stoppedTyping(channelId: string, who: string) {
 
 /** Who's online in the workspace, who's typing where, and a way to say you're typing. */
 export function usePresence(orgId: string | undefined, me: string | undefined) {
+  "use no memo"; // the hub changes in place, so React Compiler mustn't remember what it said last time
   const h = orgId && me ? hubFor(orgId, me) : null;
   useSyncExternalStore(
     useCallback(

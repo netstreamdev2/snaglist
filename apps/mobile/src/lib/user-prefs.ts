@@ -11,14 +11,11 @@ import { supabase } from "./supabase";
 export type UserPrefs = { motion: "system" | "reduced"; startTab: "index" | "tickets" | "chat"; haptics: boolean; startPage?: string; chatEnter?: string };
 const DEFAULTS: UserPrefs = { motion: "system", startTab: "index", haptics: true };
 
-type State = { me: string | null; saved: Partial<UserPrefs>; loaded: boolean; listeners: Set<() => void>; version: number };
+type State = { me: string | null; saved: Partial<UserPrefs>; loaded: boolean; listeners: Set<() => void> };
 const G = globalThis as unknown as { __snaglistUserPrefs?: State };
-const S: State = (G.__snaglistUserPrefs ??= { me: null, saved: {}, loaded: false, listeners: new Set(), version: 0 });
+const S: State = (G.__snaglistUserPrefs ??= { me: null, saved: {}, loaded: false, listeners: new Set() });
 
-const emit = () => {
-  S.version++;
-  S.listeners.forEach((l) => l());
-};
+const emit = () => S.listeners.forEach((l) => l());
 
 export function followUserPrefs(me: string) {
   if (S.me === me) return;
@@ -49,7 +46,6 @@ export function followUserPrefs(me: string) {
 }
 
 export const userPrefs = (): UserPrefs => ({ ...DEFAULTS, ...S.saved });
-export const userPrefsLoaded = () => S.loaded;
 
 export async function setUserPref<K extends keyof UserPrefs>(key: K, value: UserPrefs[K]): Promise<string | null> {
   if (!S.me) return "Sign in first.";
@@ -74,10 +70,13 @@ const subscribe = (cb: () => void) => {
   };
 };
 
+// React Compiler remembers anything that doesn't come from a hook's return value, so these read what the store hands back.
+export const useUserPrefsLoaded = () => useSyncExternalStore(subscribe, () => S.loaded);
+
 export function useUserPrefs(me?: string): UserPrefs {
   useEffect(() => {
     if (me) followUserPrefs(me);
   }, [me]);
-  useSyncExternalStore(subscribe, () => S.version);
-  return userPrefs();
+  const saved = useSyncExternalStore(subscribe, () => S.saved);
+  return { ...DEFAULTS, ...saved };
 }
