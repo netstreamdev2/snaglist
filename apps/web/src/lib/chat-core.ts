@@ -69,8 +69,8 @@ export type TicketLike = { number: number; title: string; client?: string | null
  */
 export function pickTickets<T>(items: T[], query: string, see: (t: T) => TicketLike, limit: number): T[] {
   const q = query.trim().toLowerCase().replace(/^[#@]+/, "");
-  const num = /^(?:sng-?)?(d+)$/.exec(q)?.[1];
-  const words = q.split(/s+/).filter(Boolean);
+  const num = /^(?:sng-?)?(\d+)$/.exec(q)?.[1];
+  const words = q.split(/\s+/).filter(Boolean);
   const scored: { score: number; n: number; t: T }[] = [];
   for (const t of items) {
     const v = see(t);

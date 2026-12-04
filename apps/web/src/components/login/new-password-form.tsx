@@ -26,7 +26,7 @@ export function NewPasswordForm({ me, email, askName }: { me: string; email: str
     { ok: /[a-z]/i.test(pw) && /\d/.test(pw), label: "Letters and a number" },
     { ok: pw.length > 0 && pw === again, label: "Both match" },
   ];
-  const cleanName = name.replace(/s+/g, " ").trim();
+  const cleanName = name.replace(/\s+/g, " ").trim();
   const ready = rules.every((r) => r.ok) && (!askName || cleanName.length >= 2);
 
   function submit(e: FormEvent) {

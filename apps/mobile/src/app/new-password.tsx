@@ -17,7 +17,7 @@ export default function NewPassword() {
   const { viewer, refreshViewer, signOut } = useAuth();
   const askName = Boolean(viewer?.needsName);
   const [name, setName] = useState("");
-  const cleanName = name.replace(/s+/g, " ").trim();
+  const cleanName = name.replace(/\s+/g, " ").trim();
   const [pw, setPw] = useState("");
   const [again, setAgain] = useState("");
   const [busy, setBusy] = useState(false);
