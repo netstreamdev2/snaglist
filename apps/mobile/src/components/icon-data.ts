@@ -1,5 +1,44 @@
 // Ported from apps/web/src/components/icons.tsx (our own icon set). Regenerate rather than hand-edit.
 export const ICONS = {
+ "Fingerprint": [
+  {
+   "tag": "path",
+   "accent": true,
+   "d": "M8.5 20.5v-9a3.5 3.5 0 0 1 7 0v9z"
+  },
+  {
+   "tag": "path",
+   "accent": false,
+   "d": "M5 18v-6.5a7 7 0 0 1 14 0V16"
+  },
+  {
+   "tag": "path",
+   "accent": false,
+   "d": "M8.5 20.5v-9a3.5 3.5 0 0 1 7 0V18"
+  },
+  {
+   "tag": "path",
+   "accent": false,
+   "d": "M12 11.5v9"
+  }
+ ],
+ "Backspace": [
+  {
+   "tag": "path",
+   "accent": true,
+   "d": "M9 5.5h11.5v13H9L3.5 12Z"
+  },
+  {
+   "tag": "path",
+   "accent": false,
+   "d": "M9 5.5h11.5v13H9L3.5 12Z"
+  },
+  {
+   "tag": "path",
+   "accent": false,
+   "d": "m12 9.5 5 5M17 9.5l-5 5"
+  }
+ ],
  "Briefcase": [
   {
    "tag": "path",

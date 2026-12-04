@@ -5,6 +5,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LockSettings } from "@/components/lock-settings";
 import { SquareSwitch } from "@/components/notify-settings";
 import { Square } from "@/components/person-select";
 import { Button, Icon, ScreenHeader, T, type IconName } from "@/components/ui";
@@ -320,6 +321,11 @@ export default function SettingsScreen() {
                 <Saved n={prefNote} />
               </View>
             )}
+          </Group>
+
+          {/* App lock */}
+          <Group title="App lock" icon="Lock" hint="Snaglist always locks. Choose how you open it on this phone." delay={100}>
+            <LockSettings kit={kit} />
           </Group>
 
           {/* Security */}

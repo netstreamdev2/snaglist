@@ -2,7 +2,7 @@
   "expo": {
     "name": "Snaglist",
     "slug": "snaglist",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "snaglist",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "app.snaglist.mobile",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#1a4f43",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -93,7 +93,8 @@
             "photo"
           ]
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -104,6 +105,15 @@
         "projectId": "036680dd-2560-4f36-a3e9-d9cb8204d9cd"
       }
     },
-    "owner": "minenhledevops2"
+    "owner": "minenhledevops2",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/036680dd-2560-4f36-a3e9-d9cb8204d9cd",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    }
   }
 }

@@ -10,7 +10,8 @@
     "build": "npm run build -w @snaglist/web",
     "lint": "npm run lint -w @snaglist/web",
     "mobile": "npm run start -w @snaglist/mobile",
-    "mobile:android": "npm run android -w @snaglist/mobile"
+    "mobile:android": "npm run android -w @snaglist/mobile",
+    "mobile:update": "cd apps/mobile && npx expo export --platform android && npx eas-cli@latest update --channel production --environment production --platform android --skip-bundler --non-interactive"
   },
   "engines": {
     "node": ">=22"

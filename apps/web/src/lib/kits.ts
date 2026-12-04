@@ -25,11 +25,15 @@ export const KITS: Kit[] = [
   { name: "Charcoal", bg: "#23272a", fg: "#fffdf9", sub: "#b8bec2", away: "#3a4045" },
 ];
 
+/** Forest and sand are the house colours: nobody wears them. */
+const WORN = KITS.filter((k) => k.name !== "Forest" && k.name !== "Sand");
+
 /** The same id always gets the same kit. */
 export function kitFor(id: string): Kit {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
-  return KITS[(h >>> 0) % KITS.length]!;
+  const kit = KITS[(h >>> 0) % KITS.length]!;
+  return WORN.includes(kit) ? kit : WORN[(h >>> 0) % WORN.length]!;
 }
 
 /** Kits for meaning, not identity. */

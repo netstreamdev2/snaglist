@@ -90,7 +90,7 @@ export async function loadLiveData(orgId: string, me: string): Promise<LiveData>
   const people: Record<string, Person> = {};
   for (const x of m.data ?? []) {
     const profile = profiles?.find((p) => p.id === x.user_id);
-    const name = profile?.full_name ?? "Former member";
+    const name = profile ? profile.full_name?.trim() || "No name yet" : "Former member";
     people[x.user_id as string] = { id: x.user_id as string, name, initials: initials(name), role: (x.title as string | null) ?? "", tint: "forest", photo: avatarUrl(x.user_id as string, profile?.avatar_path as string | null) };
   }
 

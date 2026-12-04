@@ -567,6 +567,25 @@ export const StatusWaiting = (p: IconProps) => (
   </Svg>
 );
 
+/** Three ridges of a fingerprint (the phone's keypad). */
+export const IconFingerprint = (p: IconProps) => (
+  <Svg {...p}>
+    <path className="ia" d="M8.5 20.5v-9a3.5 3.5 0 0 1 7 0v9z" />
+    <path d="M5 18v-6.5a7 7 0 0 1 14 0V16" />
+    <path d="M8.5 20.5v-9a3.5 3.5 0 0 1 7 0V18" />
+    <path d="M12 11.5v9" />
+  </Svg>
+);
+
+/** Delete a digit (the phone's keypad). */
+export const IconBackspace = (p: IconProps) => (
+  <Svg {...p}>
+    <path className="ia" d="M9 5.5h11.5v13H9L3.5 12Z" />
+    <path d="M9 5.5h11.5v13H9L3.5 12Z" />
+    <path d="m12 9.5 5 5M17 9.5l-5 5" />
+  </Svg>
+);
+
 /** Handed to someone outside: the square opens at the corner and an arrow leaves through it. */
 export const StatusThirdParty = (p: IconProps) => (
   <Svg {...p}>

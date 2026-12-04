@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { AppState, Modal, Text, View } from "react-native";
+import { AppState, Modal, Pressable, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AnimatedLogo } from "@/brand/logo";
+import { PinPad } from "@/components/pin-pad";
 import { Button, Icon } from "@/components/ui";
-import { phoneCanCheck, unlock, unlockOnReturn, useLocked } from "@/lib/app-lock";
+import { MAX_MISSES, phoneCanCheck, unlock, unlockOnReturn, unlockWithPin, useLock, useLocked } from "@/lib/app-lock";
+import { kitFor } from "@/lib/kits";
 import { useAuth } from "@/lib/session";
 import { color, font } from "@/lib/theme";
 
@@ -28,30 +30,60 @@ function LockMark() {
 
 function LockScreen() {
   const insets = useSafeAreaInsets();
-  const { viewer, signOut } = useAuth();
+  const { session, viewer, signOut } = useAuth();
+  const lock = useLock();
+  const hasPin = lock.pin !== null;
+  const out = lock.misses >= MAX_MISSES;
   const [note, setNote] = useState<string | null>(null);
 
   // Ask straight away, and again when they come back to a locked app.
   useEffect(() => {
     void phoneCanCheck().then((ok) => {
-      if (!ok) setNote("This phone has no screen lock. Set a PIN or fingerprint in its settings, or use your password each time.");
+      if (!ok && !hasPin) setNote("This phone has no screen lock. Set a PIN or fingerprint in its settings, or use your password each time.");
     });
     if (AppState.currentState === "active") void unlock();
     const sub = AppState.addEventListener("change", (s) => {
       if (s === "active") unlockOnReturn();
     });
     return () => sub.remove();
-  }, []);
+  }, [hasPin]);
+
+  const byPassword = async () => {
+    await signOut();
+    setNote("If you're still here, check your signal: signing in again needs it.");
+  };
+  const greeting = (
+    <Text style={{ fontFamily: font.display, fontSize: 32, lineHeight: 38, color: color.paper, textAlign: "center" }}>
+      {viewer ? "Welcome back, " : "Welcome "}
+      <Text style={{ fontFamily: font.displayItalic, color: color.sand400 }}>{viewer ? `${viewer.firstName}.` : "back."}</Text>
+    </Text>
+  );
+
+  if (hasPin) {
+    const misses = out ? "Too many tries. Use your password to get back in." : lock.misses ? `Not quite. ${MAX_MISSES - lock.misses} ${MAX_MISSES - lock.misses === 1 ? "try" : "tries"} left.` : "Enter your PIN.";
+    return (
+      <View style={{ flex: 1, backgroundColor: color.forest900, paddingTop: insets.top + 28, paddingBottom: insets.bottom + 18, paddingHorizontal: 24, alignItems: "center", justifyContent: "space-between" }}>
+        <AnimatedLogo width={132} color={color.paper} delay={80} />
+        <View style={{ gap: 8 }}>
+          {greeting}
+          <Text accessibilityLiveRegion="polite" style={{ fontFamily: font.ui, fontSize: 14.5, textAlign: "center", color: lock.misses ? color.sand400 : color.onDark2 }}>
+            {note ?? misses}
+          </Text>
+        </View>
+        <PinPad kit={kitFor(session?.user.id ?? "")} onPin={unlockWithPin} disabled={out} onFingerprint={lock.biometrics ? () => void unlock() : undefined} />
+        <Pressable onPress={() => void byPassword()} accessibilityRole="button" hitSlop={8} style={({ pressed }) => [{ minHeight: 44, paddingHorizontal: 16, justifyContent: "center" }, pressed && { opacity: 0.7 }]}>
+          <Text style={{ fontFamily: font.uiSemibold, fontSize: 14.5, color: color.onDark }}>Forgot it? Use my password</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: color.forest900, paddingTop: insets.top + 40, paddingBottom: insets.bottom + 28, paddingHorizontal: 28, alignItems: "center", justifyContent: "space-between" }}>
       <AnimatedLogo width={150} color={color.paper} delay={80} />
       <View style={{ alignItems: "center", gap: 26 }}>
         <LockMark />
-        <Text style={{ fontFamily: font.display, fontSize: 32, lineHeight: 38, color: color.paper, textAlign: "center" }}>
-          {viewer ? "Welcome back, " : "Welcome "}
-          <Text style={{ fontFamily: font.displayItalic, color: color.sand400 }}>{viewer ? `${viewer.firstName}.` : "back."}</Text>
-        </Text>
+        {greeting}
       </View>
       <View style={{ alignSelf: "stretch", gap: 10 }}>
         {note && <Text style={{ fontFamily: font.ui, fontSize: 13.5, color: color.onDark2, textAlign: "center" }}>{note}</Text>}
@@ -59,10 +91,7 @@ function LockScreen() {
         <Button
           label="Use my password instead"
           tone="ghost"
-          onPress={async () => {
-            await signOut();
-            setNote("If you're still here, check your signal: signing in again needs it.");
-          }}
+          onPress={() => void byPassword()}
         />
       </View>
     </View>

@@ -5,16 +5,26 @@ import Animated, { Easing, LinearTransition, SlideInLeft, SlideInRight } from "r
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Band, Icon, ScreenHeader, T } from "@/components/ui";
 import { loadPeople, type Person } from "@/lib/data";
-import { KITS, kitFor } from "@/lib/kits";
+import { KITS, kitFor, type Kit } from "@/lib/kits";
 import { useAuth } from "@/lib/session";
 import { color, font } from "@/lib/theme";
 
 type Filter = "all" | "leads";
 const isLead = (p: Person) => p.role === "admin" || p.management;
 
+/** A title's colour says which desk it belongs to, in the desks' own hues; anything else stays sand. */
+function titleKit(title: string | null): Kit {
+  if (!title) return KITS[9]!;
+  if (/develop|programmer|software/i.test(title)) return KITS[8]!;
+  if (/technician|field/i.test(title)) return KITS[2]!;
+  if (/support|service desk/i.test(title)) return KITS[4]!;
+  if (/operations|manager|director/i.test(title)) return KITS[6]!;
+  return KITS[9]!;
+}
+
 /**
  * Everyone in the workspace, as kit bands: the person in their own kit on
- * the left, their job title in that title's kit on the right.
+ * the left, their job title in its desk's kit on the right.
  */
 export default function People() {
   const insets = useSafeAreaInsets();
@@ -90,7 +100,7 @@ export default function People() {
           <Animated.View entering={(index % 2 ? SlideInRight : SlideInLeft).delay(Math.min(index, 10) * 70).duration(460).easing(Easing.out(Easing.cubic))} layout={LinearTransition.duration(240)}>
             <Band
               left={{ kit: kitFor(p.id), title: p.name, sub: `${p.role === "admin" ? "Admin" : "User"}${p.id === viewer?.id ? " · you" : ""} · since ${p.joined}` }}
-              right={{ kit: p.title ? kitFor(`title:${p.title}`) : KITS[9]!, title: p.title ?? "No title", sub: p.management ? "Management" : p.role === "admin" ? "Runs Snaglist here" : "Team" }}
+              right={{ kit: titleKit(p.title), title: p.title ?? "No title", sub: p.management ? "Management" : p.role === "admin" ? "Runs Snaglist here" : "Team" }}
             />
           </Animated.View>
         )}

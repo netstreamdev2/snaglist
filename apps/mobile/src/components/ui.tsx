@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from "react-native";
 import Svg, { Circle, Path, Polygon } from "react-native-svg";
-import type { Kit } from "@/lib/kits";
+import { KITS, type Kit } from "@/lib/kits";
 import { color, font, hairline } from "@/lib/theme";
 import { ICONS as PORTED } from "./icon-data";
 import { EXTRA_ICONS } from "./icon-extra";
@@ -104,14 +104,31 @@ export function Avatar({ name, kit, size = 40 }: { name: string; kit: Kit; size?
 
 /* ── The band (experimental kits) ───────────────────────────── */
 
+const [FOREST, SAND] = [KITS[0]!, KITS[9]!];
+const isHouse = (k: Kit) => k === FOREST || k === SAND;
+
+/** How different two kits look (weighted RGB distance). Under about 115 the split between them gets lost. */
+function apart(a: Kit, b: Kit) {
+  const [r1, g1, b1, r2, g2, b2] = [a, b].flatMap((k) => [1, 3, 5].map((i) => parseInt(k.bg.slice(i, i + 2), 16))) as [number, number, number, number, number, number];
+  const r = (r1 + r2) / 2;
+  return Math.sqrt((2 + r / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - r) / 256) * (b1 - b2) ** 2);
+}
+
+/** Two kits side by side never blend: when they're too close, a house colour steps in, and the person keeps theirs. */
+function pairKits(a: Kit, b: Kit): [Kit, Kit] {
+  if (apart(a, b) >= 115) return [a, b];
+  if (isHouse(a)) return [b === SAND ? FOREST : SAND, b];
+  return [a, SAND];
+}
+
 /**
  * A full-width band in two kits with a slanted split: the left kit for
  * who, the right kit for what. Names are uppercase and heavy; the small
  * line under each is the detail.
  */
 export function Band({
-  left,
-  right,
+  left: home,
+  right: away,
   height = 58,
   onPress,
   textStyle,
@@ -122,6 +139,9 @@ export function Band({
   onPress?: () => void;
   textStyle?: StyleProp<TextStyle>;
 }) {
+  const [leftKit, rightKit] = pairKits(home.kit, away.kit);
+  const left = { ...home, kit: leftKit };
+  const right = { ...away, kit: rightKit };
   const slant = 18;
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [{ height, flexDirection: "row", backgroundColor: right.kit.bg }, pressed && { opacity: 0.9 }]}>
