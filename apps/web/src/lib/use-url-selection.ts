@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef } from "react";
+import { useOpenHere } from "./open-here";
 
 /**
  * Ties one selection to a query parameter (e.g. ?site=s-marula):
@@ -12,6 +13,8 @@ import { useEffect, useEffectEvent, useRef } from "react";
  */
 export function useUrlSelection(key: string, value: string | null, onArrive: (value: string) => void) {
   const arrive = useEffectEvent(onArrive);
+  // A search result clicked while this page is already open.
+  useOpenHere(key, onArrive);
   const incoming = useRef<string | null | undefined>(undefined);
   const settled = useRef(false);
   const initialValue = useRef(value);

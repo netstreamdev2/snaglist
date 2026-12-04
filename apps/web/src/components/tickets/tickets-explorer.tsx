@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { useOpenTicket } from "@/lib/open-ticket";
+import { useOpenHere } from "@/lib/open-here";
 import { datePart, formatWhen, minutesBetween } from "@/lib/datetime";
 import { deskMeta, isClosed, statusMeta, type Desk, type Person, type Ticket } from "@/lib/mock-data";
 import { useLive, usePeople } from "@/components/live/live-data";
@@ -283,8 +283,8 @@ export function TicketsExplorer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A notification clicked while this page is already open.
-  useOpenTicket((code) => {
+  // A notification or search result clicked while this page is already open.
+  useOpenHere("ticket", (code) => {
     const match = tickets.find((t) => t.code === code);
     if (!match) return;
     if (isClosed(match.status)) setTab("all");

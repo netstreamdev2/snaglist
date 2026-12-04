@@ -38,7 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* The bell: people in the workspace only, never a support session */}
         <AlertsProvider who={viewer.workspace && !viewer.support ? { orgId: viewer.workspace.id, me: viewer.id, isAdmin: viewer.role === "admin" } : null}>
           <MobileShell viewer={viewer} />
-          <Topbar />
+          <Topbar orgId={viewer.workspace?.id} />
         </AlertsProvider>
         {viewer.support && viewer.workspace && <SupportSessionBar support={viewer.support} orgName={viewer.workspace.name} />}
         {support && orgId && <SupportBanner grant={support} orgId={orgId} />}

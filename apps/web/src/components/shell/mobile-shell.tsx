@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { cn } from "@/lib/cn";
 import { LogoMark } from "@/components/brand/logo";
-import { IconChat, IconClose, IconHardHat, IconHeadset, IconMenu, IconOverview, IconPlus, IconSearch, IconTerminal, IconTicket } from "@/components/icons";
+import { IconChat, IconClose, IconHardHat, IconHeadset, IconMenu, IconOverview, IconPlus, IconTerminal, IconTicket } from "@/components/icons";
 import { pertains } from "@/lib/roles";
 import type { Viewer } from "@/lib/viewer";
+import { SearchButton } from "./global-search";
 import { NotificationBell } from "./notification-bell";
 import { SidebarContent } from "./sidebar";
 
@@ -48,9 +49,7 @@ export function MobileShell({ viewer }: { viewer: Viewer }) {
           <LogoMark className="h-6 w-auto text-forest-700" />
         </Link>
         <div className="ml-auto flex items-center gap-1">
-          <button type="button" className="grid size-10 place-items-center text-ink-2 transition hover:bg-sand-100" aria-label="Search">
-            <IconSearch size={20} />
-          </button>
+          {viewer.workspace && <SearchButton orgId={viewer.workspace.id} />}
           <NotificationBell className="size-10 text-ink-2 hover:bg-sand-100" panelClassName="inset-x-3 top-[calc(100%+6px)]" />
         </div>
       </header>

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { kitFor } from "@/lib/kits";
-import { openTicketHere } from "@/lib/open-ticket";
+import { openHere } from "@/lib/open-here";
 import { createClient } from "@/lib/supabase/client";
 import { usePeople } from "@/components/live/live-data";
 import { IconArrowRight, IconChat, IconClose, IconPlus, IconTeam, IconTimer } from "@/components/icons";
@@ -142,7 +142,7 @@ export function TicketAnnouncer({ orgId, me, isAdmin }: { orgId: string; me: str
               type="button"
               onClick={() => {
                 dismiss(n.key);
-                openTicketHere(n.code);
+                openHere("ticket", n.code);
                 router.push(`/tickets?ticket=${n.code}`);
               }}
               className="flex w-full text-left"

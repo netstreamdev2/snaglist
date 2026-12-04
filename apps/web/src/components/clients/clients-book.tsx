@@ -513,7 +513,7 @@ export function ClientsBook({ records, isAdmin, readOnly, orgId, workspaceSla }:
           )}
         </div>
       ) : (
-        <div className="grid items-start gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
           <section aria-label="Clients" className="rise space-y-3 [--i:2] xl:sticky xl:top-24">
             <label className="group relative flex h-11 items-center border border-sand-300 bg-paper transition-colors focus-within:border-forest-700 hover:border-sand-500">
               <span className="sr-only">Search clients</span>

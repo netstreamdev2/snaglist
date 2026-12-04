@@ -6,7 +6,7 @@ import { IconAlert, IconArrowRight, IconBell, IconCamera, IconChat, IconCheck, I
 import { alertWords, concernsMe, type AlertEvent } from "@/lib/alert-words";
 import { cn } from "@/lib/cn";
 import { kitFor } from "@/lib/kits";
-import { openTicketHere } from "@/lib/open-ticket";
+import { openHere } from "@/lib/open-here";
 import { createClient } from "@/lib/supabase/client";
 
 /*
@@ -223,7 +223,7 @@ export function NotificationBell({ className, panelClassName }: { className: str
                       href={`/tickets?ticket=${a.code}`}
                       onClick={() => {
                         setOpen(null);
-                        openTicketHere(a.code);
+                        openHere("ticket", a.code);
                       }}
                       className={cn("flex transition hover:bg-sand-100", !fresh && "bg-sand-50")}>
                       <span className="grid w-11 shrink-0 place-items-center" style={{ backgroundColor: bg, color: fg }}>
