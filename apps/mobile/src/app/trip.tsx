@@ -13,6 +13,7 @@ import { useAuth } from "@/lib/session";
 import { color, font } from "@/lib/theme";
 import { isOn, isOpen, type Ticket } from "@/lib/tickets";
 import { arriveTrip, deleteTrip, editTrip, km, lastReading, loadMyTrips, logWholeTrip, saveOdometerPhoto, startTrip, type Place, type Trip } from "@/lib/trips";
+import { glassBackdrop } from "@/components/glass";
 
 type Way = "odometer" | "photo" | "route" | "manual";
 const WAYS: { key: Way; label: string; icon: "Key" | "Camera" | "Navigate" | "Plus" }[] = [
@@ -27,7 +28,7 @@ function Field({ label, ...p }: React.ComponentProps<typeof TextInput> & { label
   return (
     <View style={{ gap: 6 }}>
       <T v="label">{label}</T>
-      <TextInput {...p} placeholderTextColor="#9aa39f" style={{ minHeight: 48, borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper, paddingHorizontal: 12, paddingVertical: 10, fontFamily: font.ui, fontSize: 15.5, color: color.ink }} />
+      <TextInput {...p} placeholderTextColor="#9aa39f" style={{ minHeight: 48, borderWidth: 1, borderColor: color.sand300, backgroundColor: "rgba(255,253,249,0.86)", paddingHorizontal: 12, paddingVertical: 10, fontFamily: font.ui, fontSize: 15.5, color: color.ink, borderRadius: 12 }} />
     </View>
   );
 }
@@ -146,7 +147,7 @@ export default function TripScreen() {
 
   const title = mode === "start" ? "Start a trip" : mode === "arrive" ? "I've arrived" : "Edit trip";
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
+    <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 6 }}>
       <ScreenHeader eyebrow="Kilometres" title={title} onBack={() => goBack()} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 48 }}>
@@ -182,7 +183,7 @@ export default function TripScreen() {
                       onPress={() => (w.key === "route" ? router.replace("/trip-route") : setWay(w.key))}
                       accessibilityRole="radio"
                       accessibilityState={{ selected: on }}
-                      style={{ width: "48.6%", flexGrow: 1, minHeight: 58, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderWidth: 1, borderColor: on ? color.forest700 : color.sand300, backgroundColor: on ? color.forest700 : color.paper }}
+                      style={{ width: "48.6%", flexGrow: 1, minHeight: 58, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderWidth: 1, borderColor: on ? color.forest700 : color.sand300, backgroundColor: on ? color.forest700 : color.paper, borderRadius: 16 }}
                     >
                       <Icon name={w.icon} size={20} color={on ? color.paper : color.forest700} />
                       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, fontFamily: font.uiSemibold, fontSize: 14, color: on ? color.paper : color.ink }}>
@@ -254,7 +255,7 @@ export default function TripScreen() {
           )}
 
           {(mode === "arrive" || mode === "edit") && distance !== null && (
-            <Animated.View key={distance} entering={FadeIn.duration(200)} style={{ flexDirection: "row", alignItems: "baseline", gap: 10, backgroundColor: color.forest950, padding: 14 }}>
+            <Animated.View key={distance} entering={FadeIn.duration(200)} style={{ flexDirection: "row", alignItems: "baseline", gap: 10, backgroundColor: color.forest950, padding: 14, borderRadius: 16 }}>
               <Text style={{ fontFamily: font.mono, fontSize: 10, letterSpacing: 1, color: color.onDark3 }}>DISTANCE</Text>
               <Text style={{ fontFamily: font.monoMedium, fontSize: 28, color: distance > 500 ? color.sand400 : color.paper }}>{km(distance)} km</Text>
               {distance > 500 && <Text style={{ flex: 1, fontFamily: font.ui, fontSize: 12, color: color.sand400 }}>That&apos;s a long way: check both readings.</Text>}
@@ -266,7 +267,7 @@ export default function TripScreen() {
           )}
 
           {error && (
-            <Animated.View entering={FadeIn} style={{ borderLeftWidth: 2, borderLeftColor: color.breach, backgroundColor: "#fbe9e6", padding: 10 }}>
+            <Animated.View entering={FadeIn} style={{ borderLeftWidth: 2, borderLeftColor: color.breach, backgroundColor: "#fbe9e6", padding: 10, borderRadius: 12 }}>
               <Text style={{ fontFamily: font.uiMedium, color: color.breach }}>{error}</Text>
             </Animated.View>
           )}
@@ -284,7 +285,7 @@ export default function TripScreen() {
       {/* Arrived: the distance, stamped */}
       {done !== null && (
         <Animated.View entering={FadeIn.duration(160)} style={{ position: "absolute", inset: 0, backgroundColor: "rgba(10,33,28,0.6)", alignItems: "center", justifyContent: "center" }}>
-          <Animated.View entering={ZoomIn.duration(260)} style={{ backgroundColor: color.paper, paddingHorizontal: 28, paddingVertical: 20, alignItems: "center", borderTopWidth: 4, borderTopColor: color.forest700 }}>
+          <Animated.View entering={ZoomIn.duration(260)} style={{ backgroundColor: color.paper, paddingHorizontal: 28, paddingVertical: 20, alignItems: "center", borderTopWidth: 4, borderTopColor: color.forest700, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}>
             <Text style={{ fontFamily: font.mono, fontSize: 10, letterSpacing: 1.4, color: color.ink3 }}>TRIP LOGGED</Text>
             <Text style={{ fontFamily: font.monoMedium, fontSize: 36, color: color.forest700, marginTop: 4 }}>{km(done)} km</Text>
           </Animated.View>

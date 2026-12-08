@@ -8,6 +8,7 @@ import { Button, Icon, T, type IconName } from "@/components/ui";
 import { fmt, moveTicket, postTicketUpdate, type Person } from "@/lib/data";
 import { color, font } from "@/lib/theme";
 import { duration, FLOW, PRIORITY, sla, SLA_COLOR, STATUS, type Status, type Ticket } from "@/lib/tickets";
+import { frostedPaper } from "@/components/glass";
 
 /*
  * Working a ticket on the phone: the SLA clock, moving it on with the
@@ -51,7 +52,7 @@ function Facts({ items, dark }: { items: [string, string][]; dark?: boolean }) {
       {items.map(([k, v], i) => (
         <View key={k} style={{ flex: 1, paddingVertical: 9, paddingHorizontal: 12, borderLeftWidth: i ? 1 : 0, borderLeftColor: dark ? "rgba(236,228,211,0.12)" : color.sand300 }}>
           <Text style={{ fontFamily: font.mono, fontSize: 8.5, letterSpacing: 0.8, textTransform: "uppercase", color: dark ? color.onDark3 : color.ink3 }}>{k}</Text>
-          <Text numberOfLines={1} style={{ fontFamily: font.monoMedium, fontSize: 11.5, marginTop: 2, color: dark ? color.paper : color.ink }}>{v}</Text>
+          <Text style={{ fontFamily: font.monoMedium, fontSize: 11.5, marginTop: 2, color: dark ? color.paper : color.ink }}>{v}</Text>
         </View>
       ))}
     </View>
@@ -84,9 +85,9 @@ export function SlaClock({ ticket, now }: { ticket: Ticket; now: number }) {
     const margin = Math.round((new Date(ticket.slaDueAt).getTime() - closed) / 60000);
     const took = (closed - new Date(ticket.createdAt).getTime()) / 60000 - ticket.pausedTotalMin;
     return (
-      <View style={{ backgroundColor: met ? color.forest50 : "#fbe9e6", borderWidth: 1, borderColor: met ? color.forest200 : "#efc2bb" }}>
+      <View style={{ backgroundColor: met ? color.forest50 : "#fbe9e6", borderWidth: 1, borderColor: met ? color.forest200 : "#efc2bb", borderRadius: 16, overflow: "hidden" }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14 }}>
-          <View style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: met ? color.forest700 : color.breach }}>
+          <View style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: met ? color.forest700 : color.breach, borderRadius: 13 }}>
             <Icon name={met ? "Check" : "Alert"} size={20} color={color.paper} strokeWidth={2} />
           </View>
           <View style={{ flex: 1 }}>
@@ -106,7 +107,7 @@ export function SlaClock({ ticket, now }: { ticket: Ticket; now: number }) {
   const dueMs = new Date(ticket.slaDueAt).getTime() + pausedNow * 60000;
   const label = s.state === "breached" ? "Breached" : s.state === "risk" ? "At risk" : s.state === "paused" ? "Paused" : "On track";
   return (
-    <View style={{ backgroundColor: color.forest950 }}>
+    <View style={{ backgroundColor: color.forest950, borderRadius: 20, overflow: "hidden" }}>
       <View style={{ padding: 16, gap: 10 }}>
         <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12 }}>
           <View style={{ flex: 1 }}>
@@ -126,9 +127,9 @@ export function SlaClock({ ticket, now }: { ticket: Ticket; now: number }) {
           </View>
         </View>
         {/* The window; the last quarter (hatched) is the risk zone. */}
-        <View style={{ height: 8, backgroundColor: "rgba(236,228,211,0.12)" }}>
+        <View style={{ height: 8, backgroundColor: "rgba(236,228,211,0.12)", borderRadius: 4 }}>
           <View style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "25%", backgroundColor: "rgba(180,83,9,0.28)" }} />
-          <Animated.View style={[{ height: 8, width: "100%", backgroundColor: c === color.ink3 ? "#7383c7" : c, transformOrigin: "left" }, meter]} />
+          <Animated.View style={[{ height: 8, width: "100%", backgroundColor: c === color.ink3 ? "#7383c7" : c, transformOrigin: "left", borderRadius: 4 }, meter]} />
         </View>
       </View>
       <Facts dark items={facts} />
@@ -144,7 +145,7 @@ function Input(p: React.ComponentProps<typeof TextInput>) {
       onFocus={() => setFocus(true)}
       onBlur={() => setFocus(false)}
       placeholderTextColor="#9aa39f"
-      style={{ minHeight: p.multiline ? 84 : 48, borderWidth: 1, borderColor: focus ? color.forest700 : color.sand300, backgroundColor: color.paper, paddingHorizontal: 12, paddingVertical: 11, fontFamily: font.ui, fontSize: 15.5, color: color.ink, textAlignVertical: p.multiline ? "top" : "center" }}
+      style={{ minHeight: p.multiline ? 84 : 48, borderWidth: 1, borderColor: focus ? color.forest700 : color.sand300, backgroundColor: color.paper, paddingHorizontal: 12, paddingVertical: 11, fontFamily: font.ui, fontSize: 15.5, color: color.ink, textAlignVertical: p.multiline ? "top" : "center", borderRadius: 12 }}
     />
   );
 }
@@ -152,7 +153,7 @@ function Input(p: React.ComponentProps<typeof TextInput>) {
 function ErrorLine({ text }: { text: string | null }) {
   if (!text) return null;
   return (
-    <Animated.View entering={FadeIn} style={{ borderLeftWidth: 2, borderLeftColor: color.breach, backgroundColor: "#fbe9e6", padding: 10 }}>
+    <Animated.View entering={FadeIn} style={{ borderLeftWidth: 2, borderLeftColor: color.breach, backgroundColor: "#fbe9e6", padding: 10, borderRadius: 12 }}>
       <Text style={{ fontFamily: font.uiMedium, color: color.breach }}>{text}</Text>
     </Animated.View>
   );
@@ -205,9 +206,9 @@ export function MovePanel({ ticket, canMove, now, sinceMs, people, onMoved }: { 
     return (
       <View style={{ gap: 8 }}>
         <T v="label">Resolution</T>
-        <View style={{ backgroundColor: color.paper, borderWidth: 1, borderColor: color.sand300 }}>
+        <View style={{ ...frostedPaper, borderWidth: 1, borderRadius: 16, overflow: "hidden" }}>
           <View style={{ flexDirection: "row", gap: 12, padding: 14 }}>
-            <View style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700 }}>
+            <View style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700, borderRadius: 12 }}>
               <Icon name="Check" size={18} color={color.paper} strokeWidth={2} />
             </View>
             <View style={{ flex: 1, gap: 4 }}>
@@ -224,7 +225,7 @@ export function MovePanel({ ticket, canMove, now, sinceMs, people, onMoved }: { 
             </View>
           )}
           {reopening && (
-            <Animated.View entering={FadeInDown.duration(220)} style={{ borderTopWidth: 1, borderTopColor: color.sand300, backgroundColor: color.sand50, padding: 14, gap: 10 }}>
+            <Animated.View entering={FadeInDown.duration(220)} style={{ borderTopWidth: 1, borderTopColor: color.sand300, backgroundColor: color.sand50, padding: 14, gap: 10, borderRadius: 16 }}>
               <T v="label">Why is it being reopened? · required</T>
               <Input autoFocus multiline value={note} onChangeText={setNote} maxLength={1000} placeholder="The client called back: the link dropped again." />
               <T v="label">Reopen as</T>
@@ -232,7 +233,7 @@ export function MovePanel({ ticket, canMove, now, sinceMs, people, onMoved }: { 
                 {FLOW[ticket.desk]
                   .filter((s) => s !== "done" && s !== "waiting_client" && s !== "third_party")
                   .map((s) => (
-                    <Pressable key={s} onPress={() => setReopenTo(s)} accessibilityRole="radio" accessibilityState={{ selected: reopenTo === s }} style={{ paddingHorizontal: 12, height: 38, justifyContent: "center", borderWidth: 1, borderColor: reopenTo === s ? color.forest700 : color.sand300, backgroundColor: reopenTo === s ? color.forest700 : color.paper }}>
+                    <Pressable key={s} onPress={() => setReopenTo(s)} accessibilityRole="radio" accessibilityState={{ selected: reopenTo === s }} style={{ paddingHorizontal: 12, height: 38, justifyContent: "center", borderWidth: 1, borderColor: reopenTo === s ? color.forest700 : color.sand300, backgroundColor: reopenTo === s ? color.forest700 : color.paper, borderRadius: 12 }}>
                       <Text style={{ fontFamily: font.uiSemibold, fontSize: 13, color: reopenTo === s ? color.paper : color.ink }}>{STATUS[s]}</Text>
                     </Pressable>
                   ))}
@@ -260,8 +261,8 @@ export function MovePanel({ ticket, canMove, now, sinceMs, people, onMoved }: { 
       </View>
 
       {waiting && ticket.waitingSince && (
-        <View style={{ flexDirection: "row", gap: 10, padding: 12, borderWidth: 1, borderColor: current === "third_party" ? "#cdd2ec" : color.sand300, backgroundColor: current === "third_party" ? "#f1f2fa" : color.sand50 }}>
-          <View style={{ width: 34, height: 34, alignItems: "center", justifyContent: "center", backgroundColor: current === "third_party" ? "#5b6db5" : color.sand600 }}>
+        <View style={{ flexDirection: "row", gap: 10, padding: 12, borderWidth: 1, borderColor: current === "third_party" ? "#cdd2ec" : color.sand300, backgroundColor: current === "third_party" ? "#f1f2fa" : color.sand50, borderRadius: 12 }}>
+          <View style={{ width: 34, height: 34, alignItems: "center", justifyContent: "center", backgroundColor: current === "third_party" ? "#5b6db5" : color.sand600, borderRadius: 11 }}>
             <Icon name={current === "third_party" ? "Building" : "Headset"} size={17} color={color.paper} />
           </View>
           <View style={{ flex: 1 }}>
@@ -294,6 +295,7 @@ export function MovePanel({ ticket, canMove, now, sinceMs, people, onMoved }: { 
                   minHeight: 66,
                   padding: 10,
                   gap: 4,
+                  borderRadius: 16,
                   borderWidth: selected ? 2 : 1,
                   borderColor: isNow || selected ? color.forest700 : color.sand300,
                   backgroundColor: isNow ? color.forest50 : color.paper,
@@ -302,12 +304,12 @@ export function MovePanel({ ticket, canMove, now, sinceMs, people, onMoved }: { 
               >
                 <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
                   <Icon name={INFO[s].icon} size={15} color={isNow ? color.forest700 : color.ink2} />
-                  <Text numberOfLines={2} style={{ flex: 1, fontFamily: font.uiSemibold, fontSize: 13, lineHeight: 17, color: color.ink }}>{STATUS[s]}</Text>
+                  <Text style={{ flex: 1, fontFamily: font.uiSemibold, fontSize: 13, lineHeight: 17, color: color.ink }}>{STATUS[s]}</Text>
                 </View>
-                <Text numberOfLines={1} style={{ fontFamily: isNow ? font.monoMedium : font.ui, fontSize: isNow ? 10 : 11.5, color: isNow ? color.forest700 : color.ink3, textTransform: isNow ? "uppercase" : "none" }}>
+                <Text style={{ fontFamily: isNow ? font.monoMedium : font.ui, fontSize: isNow ? 10 : 11.5, color: isNow ? color.forest700 : color.ink3, textTransform: isNow ? "uppercase" : "none" }}>
                   {isNow ? `Now${sinceMs ? ` · ${span((now - sinceMs) / 60000)}` : ""}${editable ? " · edit" : ""}` : INFO[s].hint}
                 </Text>
-                {isNow && <View style={{ position: "absolute", top: 0, right: 0, width: 8, height: 8, backgroundColor: color.forest700 }} />}
+                {isNow && <View style={{ position: "absolute", top: 10, right: 10, width: 8, height: 8, backgroundColor: color.forest700, borderRadius: 3 }} />}
               </Pressable>
             </Animated.View>
           );
@@ -315,7 +317,7 @@ export function MovePanel({ ticket, canMove, now, sinceMs, people, onMoved }: { 
       </View>
 
       {pick && (
-        <Animated.View key={pick} entering={FadeInDown.duration(240)} style={{ borderWidth: 1, borderColor: color.forest700, backgroundColor: color.paper, padding: 14, gap: 10 }}>
+        <Animated.View key={pick} entering={FadeInDown.duration(240)} style={{ borderWidth: 1, borderColor: color.forest700, backgroundColor: color.paper, padding: 14, gap: 10, borderRadius: 16 }}>
           {(pick === "waiting_client" || pick === "third_party") && (
             <>
               <T v="label">{pick === "third_party" ? "Waiting on who? · required" : "Waiting on"}</T>
@@ -323,7 +325,7 @@ export function MovePanel({ ticket, canMove, now, sinceMs, people, onMoved }: { 
               {pick === "third_party" && (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                   {THIRD_PARTIES.map((x) => (
-                    <Pressable key={x} onPress={() => setOn(x)} style={{ paddingHorizontal: 10, height: 32, justifyContent: "center", borderWidth: 1, borderColor: on === x ? color.forest700 : color.sand300, backgroundColor: on === x ? color.forest50 : color.paper }}>
+                    <Pressable key={x} onPress={() => setOn(x)} style={{ paddingHorizontal: 10, height: 32, justifyContent: "center", borderWidth: 1, borderColor: on === x ? color.forest700 : color.sand300, backgroundColor: on === x ? color.forest50 : color.paper, borderRadius: 12 }}>
                       <Text style={{ fontFamily: font.uiMedium, fontSize: 12.5, color: color.ink }}>{x}</Text>
                     </Pressable>
                   ))}
@@ -344,9 +346,9 @@ export function MovePanel({ ticket, canMove, now, sinceMs, people, onMoved }: { 
               {/* On site: the client signs on this phone, and that closes it. */}
               <Pressable
                 onPress={() => router.push({ pathname: "/sign-off", params: { id: ticket.id, resolution } })}
-                style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderWidth: 1.5, borderColor: color.forest700, backgroundColor: pressed ? color.forest50 : color.paper })}
+                style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderWidth: 1.5, borderColor: color.forest700, backgroundColor: pressed ? color.forest50 : color.paper, borderRadius: 16 })}
               >
-                <View style={{ width: 38, height: 38, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700 }}>
+                <View style={{ width: 38, height: 38, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700, borderRadius: 12 }}>
                   <Icon name="Signature" size={20} color={color.paper} />
                 </View>
                 <View style={{ flex: 1 }}>

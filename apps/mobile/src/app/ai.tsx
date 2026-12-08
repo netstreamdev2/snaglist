@@ -12,6 +12,7 @@ import { SNAG_AI, type AiActResult, type AiCard, type AiTurn } from "@/lib/ai-ty
 import { goBack } from "@/lib/nav";
 import { useAuth } from "@/lib/session";
 import { color, font } from "@/lib/theme";
+import { glassBackdrop, frostedPaper } from "@/components/glass";
 
 /*
  * Snag AI on the phone: ask in plain words, get a short answer with the
@@ -42,12 +43,12 @@ function CardView({ card, done, onDo }: { card: AiCard; done?: AiActResult; onDo
   const [left, setLeft] = useState(false);
   if (card.type === "ticket")
     return (
-      <Pressable onPress={() => router.push({ pathname: "/ticket/[id]", params: { id: card.id } })} style={({ pressed }) => ({ borderWidth: 1, borderColor: color.sand300, backgroundColor: pressed ? color.sand50 : color.paper, padding: 10, flexDirection: "row", gap: 8, alignItems: "center" })}>
+      <Pressable onPress={() => router.push({ pathname: "/ticket/[id]", params: { id: card.id } })} style={({ pressed }) => ({ borderWidth: 1, ...frostedPaper, backgroundColor: pressed ? "rgba(255,253,249,0.96)" : frostedPaper.backgroundColor, padding: 10, flexDirection: "row", gap: 8, alignItems: "center", borderRadius: 12 })}>
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: font.monoMedium, fontSize: 10.5, color: color.ink3 }}>
             {card.code} · {card.status}
           </Text>
-          <Text numberOfLines={1} style={{ fontFamily: font.uiSemibold, fontSize: 14, color: color.ink }}>
+          <Text style={{ fontFamily: font.uiSemibold, fontSize: 14, color: color.ink }}>
             {card.title}
           </Text>
         </View>
@@ -56,16 +57,16 @@ function CardView({ card, done, onDo }: { card: AiCard; done?: AiActResult; onDo
     );
   if (card.type === "client")
     return (
-      <Pressable onPress={() => router.push({ pathname: "/client/[id]", params: { id: card.id } })} style={({ pressed }) => ({ borderWidth: 1, borderColor: color.sand300, backgroundColor: pressed ? color.sand50 : color.paper, padding: 10 })}>
+      <Pressable onPress={() => router.push({ pathname: "/client/[id]", params: { id: card.id } })} style={({ pressed }) => ({ borderWidth: 1, ...frostedPaper, backgroundColor: pressed ? "rgba(255,253,249,0.96)" : frostedPaper.backgroundColor, padding: 10, borderRadius: 12 })}>
         <Text style={{ fontFamily: font.uiSemibold, fontSize: 14, color: color.ink }}>{card.name}</Text>
-        <Text numberOfLines={1} style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
+        <Text style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
           {card.line}
         </Text>
       </Pressable>
     );
   if (card.type === "figure")
     return (
-      <View style={{ borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper, padding: 10, flexGrow: 1, minWidth: "47%" }}>
+      <View style={{ borderWidth: 1, ...frostedPaper, padding: 10, flexGrow: 1, minWidth: "47%", borderRadius: 12 }}>
         <Text style={{ fontFamily: font.mono, fontSize: 9.5, letterSpacing: 0.8, color: color.ink3, textTransform: "uppercase" }}>{card.label}</Text>
         <Text style={{ fontFamily: font.monoMedium, fontSize: 18, color: color.ink, marginTop: 2 }}>{card.value}</Text>
         {card.note ? <Text style={{ fontFamily: font.ui, fontSize: 11.5, color: color.ink3 }}>{card.note}</Text> : null}
@@ -73,7 +74,7 @@ function CardView({ card, done, onDo }: { card: AiCard; done?: AiActResult; onDo
     );
   const verb = card.kind === "log_ticket" ? "Log it" : card.kind === "move_ticket" ? "Do it" : card.kind === "ticket_update" ? "Post it" : "Add it";
   return (
-    <Animated.View entering={FadeInUp.duration(260)} style={{ alignSelf: "stretch", borderWidth: 1, borderColor: left ? color.sand300 : SNAG_AI.bg, borderLeftWidth: 4, backgroundColor: color.paper, opacity: left ? 0.6 : 1 }}>
+    <Animated.View entering={FadeInUp.duration(260)} style={{ alignSelf: "stretch", borderWidth: 1, borderColor: left ? color.sand300 : SNAG_AI.bg, borderLeftWidth: 4, backgroundColor: color.paper, opacity: left ? 0.6 : 1, borderRadius: 12, overflow: "hidden" }}>
       <View style={{ padding: 12, gap: 6 }}>
         <Text style={{ fontFamily: font.monoMedium, fontSize: 9.5, letterSpacing: 1, color: SNAG_AI.bg, textTransform: "uppercase" }}>Ready when you are</Text>
         <Text style={{ fontFamily: font.uiSemibold, fontSize: 15, color: color.ink }}>{card.heading}</Text>
@@ -85,7 +86,7 @@ function CardView({ card, done, onDo }: { card: AiCard; done?: AiActResult; onDo
         ))}
       </View>
       {done ? (
-        <View style={{ borderTopWidth: 1, borderTopColor: done.ok ? color.forest200 : "#efc2bb", backgroundColor: done.ok ? color.forest50 : "#fbe9e6", padding: 10, flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ borderTopWidth: 1, borderTopColor: done.ok ? color.forest200 : "#efc2bb", backgroundColor: done.ok ? color.forest50 : "#fbe9e6", padding: 10, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12 }}>
           {done.ok && <Icon name="Check" size={15} color={color.forest700} />}
           <Text style={{ flex: 1, fontFamily: font.uiSemibold, fontSize: 13, color: done.ok ? color.forest800 : color.breach }}>{done.ok ? done.message : done.error}</Text>
           {done.ok && done.ticketId ? (
@@ -106,11 +107,11 @@ function CardView({ card, done, onDo }: { card: AiCard; done?: AiActResult; onDo
               await onDo(card);
               setPending(false);
             }}
-            style={({ pressed }) => ({ flex: 1, height: 44, alignItems: "center", justifyContent: "center", backgroundColor: SNAG_AI.bg, opacity: pending || pressed ? 0.75 : 1 })}
+            style={({ pressed }) => ({ flex: 1, height: 44, alignItems: "center", justifyContent: "center", backgroundColor: SNAG_AI.bg, opacity: pending || pressed ? 0.75 : 1, borderRadius: 12 })}
           >
             <Text style={{ fontFamily: font.uiSemibold, fontSize: 14, color: "#fff" }}>{pending ? "Doing it…" : verb}</Text>
           </Pressable>
-          <Pressable onPress={() => setLeft(true)} style={{ height: 44, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300 }}>
+          <Pressable onPress={() => setLeft(true)} style={{ height: 44, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, borderRadius: 12 }}>
             <Text style={{ fontFamily: font.uiMedium, fontSize: 13, color: color.ink2 }}>Not now</Text>
           </Pressable>
         </View>
@@ -122,16 +123,16 @@ function CardView({ card, done, onDo }: { card: AiCard; done?: AiActResult; onDo
 /** Speaking: a live meter shaped like a voice, the minute running out, cancel or ask. Then "hearing". */
 function VoiceBar({ recording, level, ms, onCancel, onAsk }: { recording: boolean; level: number; ms: number; onCancel: () => void; onAsk: () => void }) {
   return (
-    <Animated.View entering={FadeInUp.duration(200)} style={{ flexDirection: "row", alignItems: "center", gap: 10, height: 54, paddingHorizontal: 8, borderWidth: 1, borderColor: SNAG_AI.bg, backgroundColor: "#f4f2ff" }}>
+    <Animated.View entering={FadeInUp.duration(200)} style={{ flexDirection: "row", alignItems: "center", gap: 10, height: 54, paddingHorizontal: 8, borderWidth: 1, borderColor: SNAG_AI.bg, backgroundColor: "#f4f2ff", borderRadius: 16 }}>
       {recording ? (
         <>
-          <View style={{ width: 30, height: 30, alignItems: "center", justifyContent: "center", backgroundColor: SNAG_AI.bg }}>
+          <View style={{ width: 30, height: 30, alignItems: "center", justifyContent: "center", backgroundColor: SNAG_AI.bg, borderRadius: 10 }}>
             <Icon name="Mic" size={16} color="#fff" />
           </View>
           <View style={{ flex: 1, height: 30, flexDirection: "row", alignItems: "center", gap: 2, overflow: "hidden" }}>
             {Array.from({ length: 28 }, (_, i) => {
               const v = level * (0.4 + 0.6 * Math.abs(Math.sin(i * 1.7 + ms / 160)));
-              return <View key={i} style={{ width: 3, height: Math.max(3, Math.round(v * 26)), backgroundColor: v > 0.04 ? SNAG_AI.bg : "#c9c4ef" }} />;
+              return <View key={i} style={{ width: 3, borderRadius: 1.5, height: Math.max(3, Math.round(v * 26)), backgroundColor: v > 0.04 ? SNAG_AI.bg : "#c9c4ef" }} />;
             })}
           </View>
           <Text style={{ fontFamily: font.mono, fontSize: 11, color: color.ink2 }}>
@@ -140,7 +141,7 @@ function VoiceBar({ recording, level, ms, onCancel, onAsk }: { recording: boolea
           <Pressable onPress={onCancel} accessibilityLabel="Cancel" hitSlop={6} style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center" }}>
             <Icon name="Close" size={18} color={color.ink2} />
           </Pressable>
-          <Pressable onPress={onAsk} accessibilityLabel="Done: put the words in the box" style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, height: 38, paddingHorizontal: 12, backgroundColor: SNAG_AI.bg, opacity: pressed ? 0.85 : 1 })}>
+          <Pressable onPress={onAsk} accessibilityLabel="Done: put the words in the box" style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, height: 38, paddingHorizontal: 12, backgroundColor: SNAG_AI.bg, opacity: pressed ? 0.85 : 1, borderRadius: 12 })}>
             <Icon name="Check" size={15} color="#fff" />
             <Text style={{ fontFamily: font.uiBold, fontSize: 14, color: "#fff" }}>Done</Text>
           </Pressable>
@@ -263,17 +264,17 @@ export default function AiScreen() {
   };
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color.sand200 }}>
-      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 10, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderBottomColor: color.sand300, backgroundColor: color.paper }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, ...glassBackdrop }}>
+      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 10, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.8)", backgroundColor: "rgba(247,242,233,0.72)"}}>
         <SnagAvatar size={38} thinking={thinking} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: font.uiSemibold, fontSize: 16, color: color.ink }}>Snag AI</Text>
-          <Text numberOfLines={1} style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
+          <Text style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
             {isAdmin ? "Admin · sees the whole workspace" : `${viewer?.title ?? "User"} · sees your work`}
           </Text>
         </View>
         {list.length > 0 && (
-          <Pressable onPress={() => setTurns([])} hitSlop={8} style={{ paddingHorizontal: 10, height: 34, justifyContent: "center", borderWidth: 1, borderColor: color.sand300 }}>
+          <Pressable onPress={() => setTurns([])} hitSlop={8} style={{ paddingHorizontal: 10, height: 34, justifyContent: "center", borderWidth: 1, borderColor: color.sand300, borderRadius: 12 }}>
             <Text style={{ fontFamily: font.uiMedium, fontSize: 12.5, color: color.ink2 }}>New</Text>
           </Pressable>
         )}
@@ -292,7 +293,7 @@ export default function AiScreen() {
             <View style={{ gap: 6, marginTop: 8 }}>
               {suggestions.map((q, i) => (
                 <Animated.View key={q} entering={FadeInDown.delay(80 + i * 60).duration(320)}>
-                  <Pressable onPress={() => void send(q)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", padding: 12, borderWidth: 1, borderColor: color.sand300, backgroundColor: pressed ? color.sand50 : color.paper })}>
+                  <Pressable onPress={() => void send(q)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", padding: 12, borderWidth: 1, ...frostedPaper, backgroundColor: pressed ? "rgba(255,253,249,0.96)" : frostedPaper.backgroundColor, borderRadius: 12 })}>
                     <Text style={{ flex: 1, fontFamily: font.ui, fontSize: 14.5, color: color.ink }}>{q}</Text>
                     <Icon name="ArrowRight" size={15} color={color.ink3} />
                   </Pressable>
@@ -304,13 +305,13 @@ export default function AiScreen() {
         {list.map((t) =>
           t.role === "user" ? (
             <Animated.View key={t.id} entering={FadeIn.duration(200)} style={{ alignSelf: "flex-end", maxWidth: "86%", alignItems: "flex-end", gap: 4 }}>
-              <View style={{ borderWidth: 1, borderColor: color.sand300, backgroundColor: color.sand50, padding: 10 }}>
+              <View style={{ borderWidth: 1, borderColor: "rgba(255,255,255,0.85)", backgroundColor: "rgba(255,253,249,0.55)", padding: 10, borderRadius: 12 }}>
                 <Text selectable style={{ fontFamily: font.ui, fontSize: 15, color: color.ink }}>{t.text}</Text>
               </View>
               {t.voice && (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                   <Icon name="Mic" size={11} color={color.ink3} />
-                  <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.ui, fontSize: 11, color: color.ink3 }}>
+                  <Text style={{ flexShrink: 1, fontFamily: font.ui, fontSize: 11, color: color.ink3 }}>
                     Spoken{t.voice.language && !/^en/i.test(t.voice.language) ? ` · ${t.voice.language}` : ""}
                     {t.voice.english ? <Text style={{ fontStyle: "italic" }}> · “{t.voice.english}”</Text> : null}
                   </Text>
@@ -328,7 +329,7 @@ export default function AiScreen() {
                       setTurns(turns.filter((x) => x.id !== t.id && !(x.role === "user" && x.text === t.question && x.id === t.id - 1)));
                       void send(t.question!);
                     }}
-                    style={{ alignSelf: "flex-start", height: 36, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }}
+                    style={{ alignSelf: "flex-start", height: 36, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, ...frostedPaper, borderRadius: 12 }}
                   >
                     <Text style={{ fontFamily: font.uiSemibold, fontSize: 13, color: color.ink }}>Try again</Text>
                   </Pressable>
@@ -352,11 +353,11 @@ export default function AiScreen() {
         )}
       </ScrollView>
 
-      <View style={{ padding: 10, paddingBottom: insets.bottom + 10, borderTopWidth: 1, borderTopColor: color.sand300, backgroundColor: color.paper }}>
+      <View style={{ padding: 10, paddingBottom: insets.bottom + 10, borderTopWidth: 1, borderTopColor: color.sand300, backgroundColor: color.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}>
         {recording || hearing ? (
           <VoiceBar recording={recording} level={level} ms={rec.durationMillis} onCancel={() => void stopVoice(false)} onAsk={() => void stopVoice(true)} />
         ) : (
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, borderWidth: 1, borderColor: text ? SNAG_AI.bg : color.sand300, paddingLeft: 12, paddingRight: 6, paddingVertical: 6 }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, borderWidth: 1, borderColor: text ? SNAG_AI.bg : color.sand300, paddingLeft: 12, paddingRight: 6, paddingVertical: 6, borderRadius: 12 }}>
           <TextInput
             ref={input}
             value={text}
@@ -367,12 +368,12 @@ export default function AiScreen() {
             placeholderTextColor="#9aa39f"
             style={{ flex: 1, maxHeight: 110, minHeight: 36, fontFamily: font.ui, fontSize: 16, color: color.ink, paddingVertical: 6 }}
           />
-          <Pressable onPress={() => void startVoice()} accessibilityLabel="Speak (the words go in the box)" style={({ pressed }) => ({ width: 40, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: text.trim() ? color.paper : SNAG_AI.bg, borderWidth: text.trim() ? 1 : 0, borderColor: color.sand300, opacity: pressed ? 0.8 : 1 })}>
+          <Pressable onPress={() => void startVoice()} accessibilityLabel="Speak (the words go in the box)" style={({ pressed }) => ({ width: 40, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: text.trim() ? color.paper : SNAG_AI.bg, borderWidth: text.trim() ? 1 : 0, borderColor: color.sand300, opacity: pressed ? 0.8 : 1, borderRadius: 13 })}>
             <Icon name="Mic" size={19} color={text.trim() ? SNAG_AI.bg : "#fff"} />
           </Pressable>
           {text.trim() ? (
             <Animated.View entering={ZoomIn.duration(180)}>
-              <Pressable disabled={thinking} onPress={() => void send(text)} accessibilityLabel="Send" style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: SNAG_AI.bg, opacity: thinking ? 0.4 : 1 }}>
+              <Pressable disabled={thinking} onPress={() => void send(text)} accessibilityLabel="Send" style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: SNAG_AI.bg, opacity: thinking ? 0.4 : 1, borderRadius: 13 }}>
                 <Icon name="Send" size={17} color="#fff" />
               </Pressable>
             </Animated.View>

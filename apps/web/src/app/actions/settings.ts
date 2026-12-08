@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { checkArea } from "@/lib/access";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
+import { MODULE_INFO } from "@/lib/modules";
 
 /*
  * Settings. Your own name for everyone; the workspace's name, SLA times,
@@ -115,4 +116,19 @@ export async function saveMileageRate(orgId: unknown, rate: unknown): Promise<Se
   if (error) return fail("That didn't save. Try again.");
   revalidatePath("/mileage");
   return done(n === null ? "Mileage rate cleared: claims show kilometres only." : `Mileage is claimed at R${n.toFixed(2)} per km.`);
+}
+
+/** Feature switches (Settings → Features): admins turn whole areas on or off. Off only hides; nothing is deleted. */
+export async function saveModules(orgId: unknown, modules: unknown): Promise<SettingsResult> {
+  const g = await admin(orgId);
+  if ("error" in g) return fail(g.error!);
+  const m = modules && typeof modules === "object" ? (modules as Record<string, unknown>) : {};
+  const clean = Object.fromEntries(MODULE_INFO.map((x) => x.key).filter((k) => typeof m[k] === "boolean").map((k) => [k, m[k] as boolean]));
+  if (!Object.keys(clean).length) return fail("Nothing to change.");
+  const { error } = await g.supabase.rpc("save_workspace_settings", { _org: g.orgId, _settings: { modules: clean } });
+  if (error) return fail("That didn't save. Try again.");
+  revalidatePath("/", "layout");
+  const [k, on] = Object.entries(clean)[0]!;
+  const label = MODULE_INFO.find((x) => x.key === k)?.label ?? "That";
+  return done(on ? `${label} is on for everyone in the workspace.` : `${label} is off: it's hidden for everyone, and nothing was deleted.`);
 }

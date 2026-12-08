@@ -58,6 +58,12 @@ export function alertWords(e: AlertEvent, me: string, nameOf: (id: string) => st
       return { who, text: d.action === "revoked" ? "stopped the customer link" : "shared it with the customer" };
     case "customer_message":
       return d.from_customer ? { who: say(d.name, 40) || "The customer", text: `wrote: “${say(d.body)}”` } : { who, text: `wrote to the customer: “${say(d.body)}”` };
+    case "privacy": {
+      const added = list(d.added);
+      if (!d.private) return { who, text: "opened it to everyone" };
+      if (added.includes(me)) return { who, text: "shared a private ticket with you" };
+      return { who, text: d.was_private ? "changed who can see it" : "made it private" };
+    }
     case "sla_risk":
       return { who: "SLA", text: "is about to breach" };
     case "sla_breached":

@@ -70,7 +70,7 @@ export function VoiceTranscript({ path, kit }: { path: string; kit: Kit }) {
         <AiMark size={11} color={kit.fg} />
         <Text style={{ fontFamily: font.uiSemibold, fontSize: 10, letterSpacing: 0.6, color: kit.fg, opacity: 0.85 }}>TRANSCRIPT</Text>
         {t.language && text !== "" && (
-          <Text style={{ fontFamily: font.mono, fontSize: 9.5, color: kit.fg, borderWidth: 1, borderColor: kit.fg, paddingHorizontal: 4, opacity: 0.85 }}>{english && t.english ? "English" : t.language}</Text>
+          <Text style={{ fontFamily: font.mono, fontSize: 9.5, color: kit.fg, borderWidth: 1, borderColor: kit.fg, paddingHorizontal: 4, opacity: 0.85, borderRadius: 7 }}>{english && t.english ? "English" : t.language}</Text>
         )}
       </View>
       {text ? (

@@ -1,6 +1,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { closeLock } from "./app-lock";
+import { rememberKits } from "./kits";
 import { dropPush } from "./push";
 import { supabase } from "./supabase";
 
@@ -9,7 +10,10 @@ import { supabase } from "./supabase";
  * workspace membership (role and job title) and platform role, each read
  * through row-level security as this person.
  */
-export type Role = "admin" | "user";
+export type Role = "admin" | "operations" | "user";
+
+/** How a role reads (2026-12-08: Admin, Operations, User). */
+export const ROLE_LABEL: Record<Role, string> = { admin: "Admin", operations: "Operations", user: "User" };
 export type Viewer = {
   id: string;
   email: string;
@@ -59,13 +63,18 @@ async function loadViewer(session: Session): Promise<Viewer> {
     supabase.from("first_passwords").select("user_id").eq("user_id", id).maybeSingle(),
   ]);
   const name = profile?.full_name?.trim() || nameFromEmail(email) || "there";
+  // Everyone's own kit colour, known before any screen draws a person (2026-12-08).
+  if (membership?.organizations?.id) {
+    const { data: kits } = await supabase.from("memberships").select("user_id, kit").eq("org_id", membership.organizations.id);
+    rememberKits(Object.fromEntries((kits ?? []).map((k) => [k.user_id as string, k.kit as number | null])));
+  }
   return {
     id,
     email,
     name,
     firstName: name.split(" ")[0] ?? name,
     needsName: !profile?.full_name?.trim(),
-    role: membership?.role === "admin" ? "admin" : "user",
+    role: membership?.role === "admin" || membership?.role === "operations" ? membership.role : "user",
     title: membership?.title ?? null,
     isPlatformAdmin: Boolean(platform),
     mustChangePassword: Boolean(firstPassword),

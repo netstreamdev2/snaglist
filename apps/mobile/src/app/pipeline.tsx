@@ -10,6 +10,7 @@ import { chanceOf, DEAL_STAGE, loadDeals, moveDeal, OPEN_STAGES, rand, yearValue
 import { useAuth } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
+import { glassBackdrop } from "@/components/glass";
 
 /*
  * The pipeline on the phone, for admins: every open deal by stage, with
@@ -43,7 +44,7 @@ export default function PipelineScreen() {
 
   if (viewer?.role !== "admin") {
     return (
-      <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
+      <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 6 }}>
         <ScreenHeader title="Pipeline" onBack={() => goBack()} />
         <T style={{ padding: 16 }}>The pipeline is for admins: deal values are commercial, like contract values.</T>
       </View>
@@ -66,7 +67,7 @@ export default function PipelineScreen() {
   const forecast = open.reduce((n, d) => n + (yearValue(d) * chanceOf(d)) / 100, 0);
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
+    <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 6 }}>
       <ScreenHeader eyebrow="Admins" title="Pipeline" onBack={() => goBack()} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 + insets.bottom }}>
         <Card style={{ flexDirection: "row" }}>
@@ -91,7 +92,7 @@ export default function PipelineScreen() {
           return (
             <View key={stage} style={{ gap: 6 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <View style={{ width: 10, height: 10, backgroundColor: DEAL_STAGE[stage].tone }} />
+                <View style={{ width: 10, height: 10, backgroundColor: DEAL_STAGE[stage].tone, borderRadius: 3 }} />
                 <Text style={{ flex: 1, fontFamily: font.monoMedium, fontSize: 11, letterSpacing: 1, textTransform: "uppercase", color: color.ink2 }}>
                   {DEAL_STAGE[stage].label} · {items.length}
                 </Text>
@@ -107,10 +108,10 @@ export default function PipelineScreen() {
                       <Pressable onPress={() => setOpenId(expanded ? null : d.id)} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12 }}>
                         <ClientMark id={d.clientId} name={d.clientName} size={32} />
                         <View style={{ flex: 1 }}>
-                          <Text numberOfLines={2} style={{ fontFamily: font.uiSemibold, fontSize: 14.5, color: color.ink }}>
+                          <Text style={{ fontFamily: font.uiSemibold, fontSize: 14.5, color: color.ink }}>
                             {d.title}
                           </Text>
-                          <Text numberOfLines={1} style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
+                          <Text style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
                             {d.clientName}
                             {d.expectedClose && at >= 0 ? ` · closes ${d.expectedClose}` : ""}
                             {d.stage === "lost" && d.lostReason ? ` · ${d.lostReason}` : ""}
@@ -126,20 +127,20 @@ export default function PipelineScreen() {
                           {losing === d.id ? (
                             <>
                               <T v="label">Why was it lost?</T>
-                              <TextInput autoFocus value={reason} onChangeText={setReason} maxLength={500} placeholder="Price, a competitor, timing…" placeholderTextColor="#9aa39f" style={{ minHeight: 46, borderWidth: 1, borderColor: color.breach, backgroundColor: color.paper, paddingHorizontal: 12, fontFamily: font.ui, fontSize: 15, color: color.ink }} />
-                              <Pressable disabled={!reason.trim()} onPress={() => void move(d, "lost", reason)} style={{ height: 44, alignItems: "center", justifyContent: "center", backgroundColor: color.breach, opacity: reason.trim() ? 1 : 0.5 }}>
+                              <TextInput autoFocus value={reason} onChangeText={setReason} maxLength={500} placeholder="Price, a competitor, timing…" placeholderTextColor="#9aa39f" style={{ minHeight: 46, borderWidth: 1, borderColor: color.breach, backgroundColor: color.paper, paddingHorizontal: 12, fontFamily: font.ui, fontSize: 15, color: color.ink, borderRadius: 12 }} />
+                              <Pressable disabled={!reason.trim()} onPress={() => void move(d, "lost", reason)} style={{ height: 44, alignItems: "center", justifyContent: "center", backgroundColor: color.breach, opacity: reason.trim() ? 1 : 0.5, borderRadius: 12 }}>
                                 <Text style={{ fontFamily: font.uiSemibold, fontSize: 14, color: color.paper }}>Mark as lost</Text>
                               </Pressable>
                             </>
                           ) : (
                             <View style={{ flexDirection: "row", gap: 6 }}>
-                              <Pressable disabled={at === 0} onPress={() => void move(d, OPEN_STAGES[at - 1]!)} style={{ flex: 1, height: 42, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, opacity: at === 0 ? 0.4 : 1 }}>
+                              <Pressable disabled={at === 0} onPress={() => void move(d, OPEN_STAGES[at - 1]!)} style={{ flex: 1, height: 42, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, opacity: at === 0 ? 0.4 : 1, borderRadius: 12 }}>
                                 <Text style={{ fontFamily: font.uiMedium, fontSize: 13, color: color.ink2 }}>Back</Text>
                               </Pressable>
-                              <Pressable onPress={() => setLosing(d.id)} style={{ flex: 1, height: 42, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.breach }}>
+                              <Pressable onPress={() => setLosing(d.id)} style={{ flex: 1, height: 42, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.breach, borderRadius: 12 }}>
                                 <Text style={{ fontFamily: font.uiMedium, fontSize: 13, color: color.breach }}>Lost</Text>
                               </Pressable>
-                              <Pressable onPress={() => void move(d, at === OPEN_STAGES.length - 1 ? "won" : OPEN_STAGES[at + 1]!)} style={{ flex: 1.4, height: 42, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700 }}>
+                              <Pressable onPress={() => void move(d, at === OPEN_STAGES.length - 1 ? "won" : OPEN_STAGES[at + 1]!)} style={{ flex: 1.4, height: 42, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700, borderRadius: 12 }}>
                                 <Text style={{ fontFamily: font.uiSemibold, fontSize: 13, color: color.paper }}>{at === OPEN_STAGES.length - 1 ? "Won" : DEAL_STAGE[OPEN_STAGES[at + 1]!].label}</Text>
                                 <Icon name={at === OPEN_STAGES.length - 1 ? "Check" : "ArrowRight"} size={15} color={color.paper} />
                               </Pressable>

@@ -9,6 +9,7 @@ import { KITS, type Kit } from "@/lib/kits";
 import { useAuth } from "@/lib/session";
 import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
+import { glassBackdrop, frostedPaper } from "@/components/glass";
 
 /** Each kind of event wears its own kit, so the feed reads at a glance. */
 function look(action: string): { kit: Kit; icon: IconName } {
@@ -54,7 +55,7 @@ export default function Activity() {
   }, [orgId, isAdmin, load]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
+    <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 6 }}>
       <ScreenHeader eyebrow="Admins only" title="Activity log" onBack={() => goBack()} />
       <T v="small" style={{ paddingHorizontal: 16 }}>
         {isAdmin ? "Every change to people, roles, titles and support access, as it happens." : "Only your workspace's admins can see the activity log."}
@@ -85,7 +86,7 @@ export default function Activity() {
         renderItem={({ item: a, index }) => {
           const { kit, icon } = look(a.action);
           return (
-            <Animated.View entering={FadeInDown.delay(Math.min(index, 10) * 45).duration(360)} style={{ flexDirection: "row", backgroundColor: color.paper, borderWidth: 1, borderColor: color.sand300 }}>
+            <Animated.View entering={FadeInDown.delay(Math.min(index, 10) * 45).duration(360)} style={{ flexDirection: "row", ...frostedPaper, borderWidth: 1, borderRadius: 16, overflow: "hidden" }}>
               <View style={{ width: 46, backgroundColor: kit.bg, alignItems: "center", justifyContent: "center" }}>
                 <Icon name={icon} size={19} color={kit.fg} />
               </View>

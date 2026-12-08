@@ -8,8 +8,9 @@ import * as Haptics from "@/lib/haptics";
 import { useAuth } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
+import { glassBackdrop } from "@/components/glass";
 
-const input = { minHeight: 52, borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper, paddingHorizontal: 14, fontFamily: font.ui, fontSize: 16, color: color.ink } as const;
+const input = { minHeight: 52, borderWidth: 1, borderColor: color.sand300, backgroundColor: "rgba(255,253,249,0.86)", paddingHorizontal: 14, fontFamily: font.ui, fontSize: 16, color: color.ink, borderRadius: 16 } as const;
 
 /** First sign-in: choose your own password before anything else opens (an admin made the account). */
 export default function NewPassword() {
@@ -59,7 +60,7 @@ export default function NewPassword() {
   }
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color.sand200 }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, ...glassBackdrop }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 36, paddingBottom: insets.bottom + 24, paddingHorizontal: 24, gap: 16 }}>
         <AnimatedLogo width={150} color={color.forest700} delay={100} />
         <Animated.View entering={FadeInDown.delay(150).duration(420)} style={{ marginTop: 20, gap: 8 }}>
@@ -75,13 +76,13 @@ export default function NewPassword() {
           <View style={{ gap: 7 }}>
             {rules.map((r) => (
               <View key={r.label} style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
-                <View style={{ width: 17, height: 17, borderWidth: 1, borderColor: r.ok ? color.forest700 : color.sand400, backgroundColor: r.ok ? color.forest700 : "transparent", alignItems: "center", justifyContent: "center" }}>{r.ok && <Icon name="Check" size={12} color={color.paper} />}</View>
+                <View style={{ width: 17, height: 17, borderWidth: 1, borderColor: r.ok ? color.forest700 : color.sand400, backgroundColor: r.ok ? color.forest700 : "transparent", alignItems: "center", justifyContent: "center", borderRadius: 5 }}>{r.ok && <Icon name="Check" size={12} color={color.paper} />}</View>
                 <Text style={{ fontFamily: font.ui, fontSize: 14, color: r.ok ? color.forest700 : color.ink3 }}>{r.label}</Text>
               </View>
             ))}
           </View>
           {error && (
-            <View style={{ borderLeftWidth: 2, borderLeftColor: color.breach, backgroundColor: "#fbe9e6", paddingHorizontal: 12, paddingVertical: 9 }}>
+            <View style={{ borderLeftWidth: 2, borderLeftColor: color.breach, backgroundColor: "#fbe9e6", paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12 }}>
               <Text style={{ fontFamily: font.uiMedium, fontSize: 14, color: color.breach }}>{error}</Text>
             </View>
           )}

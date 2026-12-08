@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
 import { isOpen, type Ticket } from "@/lib/tickets";
+import { glassBackdrop } from "@/components/glass";
 
 /*
  * A client on the phone: who they are, who to call there, their sites
@@ -24,7 +25,7 @@ import { isOpen, type Ticket } from "@/lib/tickets";
 
 function Action({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, height: 38, paddingHorizontal: 12, borderWidth: 1, borderColor: color.sand300, backgroundColor: pressed ? color.sand100 : color.paper })}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, height: 38, paddingHorizontal: 12, borderWidth: 1, borderColor: color.sand300, backgroundColor: pressed ? color.sand100 : color.paper, borderRadius: 12 })}>
       <Icon name={icon} size={15} color={color.forest700} />
       <Text style={{ fontFamily: font.uiSemibold, fontSize: 13, color: color.ink }}>{label}</Text>
     </Pressable>
@@ -71,10 +72,10 @@ export default function ClientScreen() {
     };
   }, [id, orgId]);
 
-  if (client === undefined) return <View style={{ flex: 1, backgroundColor: color.sand200 }} />;
+  if (client === undefined) return <View style={{ flex: 1, ...glassBackdrop }} />;
   if (!client) {
     return (
-      <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
+      <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 6 }}>
         <ScreenHeader title="Client not found" onBack={() => goBack()} />
         <T style={{ padding: 16 }}>It may have been archived, or it&apos;s in another workspace.</T>
       </View>
@@ -88,7 +89,7 @@ export default function ClientScreen() {
   const status = CLIENT_STATUS[client.status];
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
+    <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 6 }}>
       <ScreenHeader eyebrow={client.industry ?? "Client"} title={client.name} onBack={() => goBack()} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 + insets.bottom }}>
         <Animated.View entering={FadeInDown.duration(360)}>
@@ -97,10 +98,10 @@ export default function ClientScreen() {
               <ClientMark id={client.id} name={client.name} size={54} />
               <View style={{ flex: 1, gap: 4 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <View style={{ width: 7, height: 7, backgroundColor: status.tone }} />
+                  <View style={{ width: 7, height: 7, backgroundColor: status.tone, borderRadius: 2 }} />
                   <Text style={{ fontFamily: font.monoMedium, fontSize: 10, letterSpacing: 0.8, textTransform: "uppercase", color: status.tone }}>{status.label}</Text>
                   {client.tags.map((t) => (
-                    <Text key={t} style={{ fontFamily: font.mono, fontSize: 9.5, color: color.ink2, borderWidth: 1, borderColor: color.sand300, paddingHorizontal: 4 }}>
+                    <Text key={t} style={{ fontFamily: font.mono, fontSize: 9.5, color: color.ink2, borderWidth: 1, borderColor: color.sand300, paddingHorizontal: 4, borderRadius: 7 }}>
                       {t.toUpperCase()}
                     </Text>
                   ))}
@@ -140,20 +141,20 @@ export default function ClientScreen() {
           {client.contacts.length ? (
             client.contacts.map((k) => (
               <Card key={k.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10 }}>
-                <View style={{ width: 38, height: 38, backgroundColor: kitFor(k.id).bg, alignItems: "center", justifyContent: "center" }}>
+                <View style={{ width: 38, height: 38, backgroundColor: kitFor(k.id).bg, alignItems: "center", justifyContent: "center", borderRadius: 12 }}>
                   <Text style={{ fontFamily: font.uiSemibold, fontSize: 13, color: kitFor(k.id).fg }}>{monogramOf(k.name)}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text numberOfLines={1} style={{ fontFamily: font.uiSemibold, fontSize: 14.5, color: color.ink }}>
+                  <Text style={{ fontFamily: font.uiSemibold, fontSize: 14.5, color: color.ink }}>
                     {k.name}
                     {k.isPrimary ? <Text style={{ fontFamily: font.monoMedium, fontSize: 9, color: color.forest700 }}>{"  PRIMARY"}</Text> : null}
                   </Text>
-                  <T v="small" numberOfLines={1}>
+                  <T v="small">
                     {[k.role, k.phone].filter(Boolean).join(" · ") || "No details"}
                   </T>
                 </View>
                 {k.phone && (
-                  <Pressable onPress={() => call(k.phone!)} accessibilityLabel={`Call ${k.name}`} hitSlop={6} style={{ width: 42, height: 42, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700 }}>
+                  <Pressable onPress={() => call(k.phone!)} accessibilityLabel={`Call ${k.name}`} hitSlop={6} style={{ width: 42, height: 42, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700, borderRadius: 13 }}>
                     <Icon name="Phone" size={18} color={color.paper} />
                   </Pressable>
                 )}
@@ -179,7 +180,7 @@ export default function ClientScreen() {
                   {(s.address || s.suburb) && <T v="small">{[s.address, s.suburb].filter(Boolean).join(", ")}</T>}
                   {s.hours && <T v="small">{s.hours}</T>}
                   {s.access ? (
-                    <View style={{ borderLeftWidth: 2, borderLeftColor: color.sand400, backgroundColor: color.sand50, paddingHorizontal: 10, paddingVertical: 6 }}>
+                    <View style={{ borderLeftWidth: 2, borderLeftColor: color.sand400, backgroundColor: color.sand50, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 }}>
                       <Text style={{ fontFamily: font.ui, fontSize: 13, color: color.ink2 }}>Getting in: {s.access}</Text>
                     </View>
                   ) : null}

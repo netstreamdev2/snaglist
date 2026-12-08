@@ -14,6 +14,8 @@ import { kitFor } from "@/lib/kits";
 import { useAuth } from "@/lib/session";
 import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
+import { glass, glassInset, useTabBarSpace } from "@/components/glass";
+import { goBack } from "@/lib/nav";
 
 const ORDER = ["general", "support", "field", "dev"];
 const ago = (iso: string, now: number) => {
@@ -25,6 +27,7 @@ type Last = Awaited<ReturnType<typeof lastMessages>>[string];
 /** Every conversation: the workspace's channels, then your direct messages, live, with unread counts. */
 export default function Chat() {
   const insets = useSafeAreaInsets();
+  const bottom = useTabBarSpace();
   const { viewer } = useAuth();
   const orgId = viewer?.workspace?.id;
   const me = viewer?.id ?? "";
@@ -94,8 +97,14 @@ export default function Chat() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 16 }}>
-      <View style={{ paddingHorizontal: 16, flexDirection: "row", alignItems: "flex-end" }}>
+    <View style={{ flex: 1, backgroundColor: "transparent", paddingTop: insets.top + 16 }}>
+      <View style={{ paddingHorizontal: 16, flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
+        {/* Chat opens from Today's top bar (2026-12-08), so it has a way back */}
+        <Pressable onPress={() => goBack()} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} style={({ pressed }) => [glass, { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", alignSelf: "flex-start", marginTop: 4 }, pressed && { transform: [{ scale: 0.94 }] }]}>
+          <View style={{ transform: [{ rotate: "180deg" }] }}>
+            <Icon name="ArrowRight" size={18} color={color.ink} />
+          </View>
+        </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: font.display, fontSize: 32, letterSpacing: -0.6, color: color.ink }}>
             Ch<Text style={{ fontFamily: font.displayItalic, color: color.forest700 }}>at.</Text>
@@ -104,7 +113,7 @@ export default function Chat() {
             {viewer?.workspace?.name ?? "Your workspace"} · {online.size} online
           </T>
         </View>
-        <Pressable onPress={() => (void Haptics.selectionAsync(), setPicking(true))} accessibilityRole="button" accessibilityLabel="New direct message" style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 6, height: 42, paddingHorizontal: 14, backgroundColor: color.forest700 }, pressed && { opacity: 0.85 }]}>
+        <Pressable onPress={() => (void Haptics.selectionAsync(), setPicking(true))} accessibilityRole="button" accessibilityLabel="New direct message" style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 6, height: 44, paddingHorizontal: 16, borderRadius: 16, backgroundColor: color.forest700, backgroundImage: "linear-gradient(160deg, #3d7364 0%, #1a4f43 60%)", boxShadow: "0px 12px 24px -12px rgba(26,79,67,0.8)" }, pressed && { transform: [{ scale: 0.96 }] }]}>
           <Icon name="Plus" size={17} color={color.paper} />
           <Text style={{ fontFamily: font.uiBold, fontSize: 14, color: color.paper }}>Message</Text>
         </Pressable>
@@ -112,7 +121,7 @@ export default function Chat() {
       <FlatList
         data={sections}
         keyExtractor={(s) => s.c.id}
-        contentContainerStyle={{ padding: 16, gap: 6, paddingBottom: 32 }}
+        contentContainerStyle={{ padding: 16, gap: 8, paddingBottom: bottom }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -133,22 +142,24 @@ export default function Chat() {
           return (
             <Animated.View entering={FadeInDown.delay(Math.min(index, 10) * 45).duration(300)}>
               {head && <Text style={{ fontFamily: font.mono, fontSize: 9.5, letterSpacing: 1.1, color: color.ink3, marginTop: index ? 14 : 4, marginBottom: 4 }}>{head.toUpperCase()}</Text>}
-              <Pressable onPress={() => router.push({ pathname: "/chat/[id]", params: { id: c.id } })} style={({ pressed }) => [{ flexDirection: "row", minHeight: 64, backgroundColor: color.paper, borderWidth: unread ? 2 : 1, borderColor: unread ? kit.bg : color.sand300 }, pressed && { backgroundColor: color.sand50 }]}>
+              <Pressable onPress={() => router.push({ pathname: "/chat/[id]", params: { id: c.id } })} style={({ pressed }) => [glass, { flexDirection: "row", minHeight: 68, borderRadius: 20 }, unread && { borderWidth: 2, borderColor: kit.bg }, pressed && { transform: [{ scale: 0.985 }] }]}>
                 {dm && c.other ? (
                   <View style={{ width: 60, alignItems: "center", justifyContent: "center" }}>
                     <View>
                       <Square person={byId.get(c.other) ? { ...byId.get(c.other)!, role: "user", title: null, management: false, joined: "" } : null} size={42} />
-                      <View style={{ position: "absolute", right: -3, bottom: -3, width: 11, height: 11, borderWidth: 2, borderColor: color.paper, backgroundColor: online.has(c.other) ? color.ok : color.sand400 }} />
+                      <View style={{ position: "absolute", right: -3, bottom: -3, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: color.paper, backgroundColor: online.has(c.other) ? color.ok : color.sand400 }} />
                     </View>
                   </View>
                 ) : (
-                  <View style={{ width: 56, backgroundColor: kit.bg, alignItems: "center", justifyContent: "center" }}>
-                    <Icon name="Hash" size={22} color={kit.fg} />
+                  <View style={{ width: 60, alignItems: "center", justifyContent: "center" }}>
+                    <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: kit.bg, alignItems: "center", justifyContent: "center", boxShadow: `0px 8px 16px -8px ${kit.bg}` }}>
+                      <Icon name="Hash" size={21} color={kit.fg} />
+                    </View>
                   </View>
                 )}
                 <View style={{ flex: 1, paddingHorizontal: 12, paddingVertical: 10, justifyContent: "center" }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    <Text numberOfLines={1} style={{ flex: 1, fontFamily: dm ? font.uiBold : font.uiBlack, fontSize: 15, letterSpacing: dm ? 0 : 0.3, textTransform: dm ? "none" : "uppercase", color: color.ink }}>
+                    <Text style={{ flex: 1, fontFamily: dm ? font.uiBold : font.uiBlack, fontSize: 15, letterSpacing: dm ? 0 : 0.3, textTransform: dm ? "none" : "uppercase", color: color.ink }}>
                       {c.name}
                     </Text>
                     {l && <Text style={{ fontFamily: font.mono, fontSize: 10, color: unread ? kit.bg : color.ink3 }}>{ago(l.at, now)}</Text>}
@@ -158,7 +169,7 @@ export default function Chat() {
                       {preview(c)}
                     </Text>
                     {unread && (
-                      <Animated.View entering={FadeIn.duration(200)} style={{ minWidth: 20, height: 20, paddingHorizontal: 5, alignItems: "center", justifyContent: "center", backgroundColor: kit.bg }}>
+                      <Animated.View entering={FadeIn.duration(200)} style={{ minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: kit.bg }}>
                         <Text style={{ fontFamily: font.monoMedium, fontSize: 10.5, color: kit.fg }}>{c.unread > 99 ? "99+" : c.unread}</Text>
                       </Animated.View>
                     )}
@@ -185,16 +196,17 @@ function PeopleSheet({ open, people, online, onPick, onClose }: { open: boolean;
           <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
         </Animated.View>
         <View style={{ flex: 1, justifyContent: "flex-end" }} pointerEvents="box-none">
-          <Animated.View entering={SlideInDown.duration(300).easing(Easing.out(Easing.cubic))} exiting={SlideOutDown.duration(200)} style={{ maxHeight: "82%", backgroundColor: color.sand200, paddingBottom: insets.bottom, borderTopWidth: 3, borderTopColor: color.forest700 }}>
+          <Animated.View entering={SlideInDown.duration(300).easing(Easing.out(Easing.cubic))} exiting={SlideOutDown.duration(200)} style={{ maxHeight: "82%", backgroundColor: "#f6f1e7", paddingBottom: insets.bottom, borderTopLeftRadius: 28, borderTopRightRadius: 28, boxShadow: "0px -18px 40px -20px rgba(10,33,28,0.5)" }}>
+            <View style={{ alignSelf: "center", width: 42, height: 5, borderRadius: 3, backgroundColor: "rgba(16,36,31,0.18)", marginTop: 10 }} />
             <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 }}>
               <Text style={{ flex: 1, fontFamily: font.display, fontSize: 22, color: color.ink }}>
                 Message <Text style={{ fontFamily: font.displayItalic, color: color.forest700 }}>someone</Text>
               </Text>
-              <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close" style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }}>
+              <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close" style={[glass, { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" }]}>
                 <Icon name="Close" size={16} color={color.ink} />
               </Pressable>
             </View>
-            <View style={{ marginHorizontal: 16, flexDirection: "row", alignItems: "center", height: 48, borderWidth: 1, borderColor: color.forest700, backgroundColor: color.paper }}>
+            <View style={[glass, { marginHorizontal: 16, flexDirection: "row", alignItems: "center", height: 50, borderRadius: 16 }]}>
               <View style={{ width: 42, alignItems: "center" }}>
                 <Icon name="Search" size={18} color={color.forest700} />
               </View>
@@ -207,14 +219,14 @@ function PeopleSheet({ open, people, online, onPick, onClose }: { open: boolean;
               contentContainerStyle={{ padding: 16, paddingTop: 10, gap: 6 }}
               renderItem={({ item: p, index }) => (
                 <Animated.View entering={FadeInDown.delay(Math.min(index, 10) * 30).duration(220)}>
-                  <Pressable onPress={() => onPick(p.id)} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingHorizontal: 10, borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }, pressed && { backgroundColor: color.forest50 }]}>
+                  <Pressable onPress={() => onPick(p.id)} style={({ pressed }) => [glassInset, { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 62, paddingHorizontal: 12, borderRadius: 18 }, pressed && { backgroundColor: color.forest50 }]}>
                     <View>
                       <Square person={{ ...p, role: "user", title: p.title ?? null, management: false, joined: "" }} size={40} />
-                      <View style={{ position: "absolute", right: -3, bottom: -3, width: 11, height: 11, borderWidth: 2, borderColor: color.paper, backgroundColor: online.has(p.id) ? color.ok : color.sand400 }} />
+                      <View style={{ position: "absolute", right: -3, bottom: -3, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: color.paper, backgroundColor: online.has(p.id) ? color.ok : color.sand400 }} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text numberOfLines={1} style={{ fontFamily: font.uiSemibold, fontSize: 15, color: color.ink }}>{p.name}</Text>
-                      <Text numberOfLines={1} style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>{p.title ?? "No title"} · {online.has(p.id) ? "online" : "offline"}</Text>
+                      <Text style={{ fontFamily: font.uiSemibold, fontSize: 15, color: color.ink }}>{p.name}</Text>
+                      <Text style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>{p.title ?? "No title"} · {online.has(p.id) ? "online" : "offline"}</Text>
                     </View>
                     <Icon name="ArrowRight" size={16} color={color.ink3} />
                   </Pressable>

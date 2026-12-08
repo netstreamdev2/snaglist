@@ -82,6 +82,10 @@ export type Ticket = {
   siteInfo?: { address?: string; access?: string };
   assetId?: string;
   assetInfo?: { name: string; makeModel?: string; serial?: string; health: "ok" | "watch" | "fault" };
+  /** Private (2026-12-08): only whoever logged it, its team and `viewers` can open it. */
+  private?: boolean;
+  /** The people picked to see a private ticket (besides whoever logged it and its team). */
+  viewers?: string[];
 };
 
 export const tenant = {

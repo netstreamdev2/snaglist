@@ -4,7 +4,9 @@ import Svg, { Path, Rect } from "react-native-svg";
 import type { Person } from "@/lib/data";
 import { color, font } from "@/lib/theme";
 import { clock, code, DESKS, PRIORITY, sla, SLA_COLOR, STATUS, type Ticket } from "@/lib/tickets";
+import { glass } from "./glass";
 import { TeamStack } from "./person-select";
+import { PrivateTag } from "./private-picker";
 
 /** Priority as a little thermometer: a square bulb in its colour, and the tube filled 1/5 (Low) to 5/5 (Immediate). */
 export function Thermo({ priority, size = 14, track = color.sand400 }: { priority: Ticket["priority"]; size?: number; track?: string }) {
@@ -37,8 +39,8 @@ export function SlaChip({ ticket, now, big = false }: { ticket: Ticket; now: num
   const text =
     s.state === "paused" ? `Paused · ${clock(s.msLeft)}` : s.state === "met" ? "SLA met" : s.state === "missed" ? "SLA missed" : s.state === "breached" ? clock(s.msLeft) : `${clock(s.msLeft)} left`;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderColor: c, paddingHorizontal: big ? 8 : 6, height: big ? 28 : 22, backgroundColor: s.state === "breached" ? "#fbe9e6" : s.state === "risk" ? "#fdf1e2" : color.paper }}>
-      <View style={{ width: 6, height: 6, backgroundColor: c }} />
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderColor: c, borderRadius: 8, paddingHorizontal: big ? 8 : 6, height: big ? 28 : 22, backgroundColor: s.state === "breached" ? "#fbe9e6" : s.state === "risk" ? "#fdf1e2" : "rgba(255,253,249,0.85)" }}>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c }} />
       <Text style={{ fontFamily: font.monoMedium, fontSize: big ? 12 : 10, color: c, letterSpacing: 0.3 }}>{text}</Text>
     </View>
   );
@@ -50,10 +52,10 @@ export function SlaColumn({ ticket, now, width = 84 }: { ticket: Ticket; now: nu
   const c = SLA_COLOR[s.state];
   const word = s.state === "paused" ? "Paused" : s.state === "met" ? "Met" : s.state === "missed" ? "Missed" : s.state === "breached" ? "Over" : s.state === "risk" ? "At risk" : "Left";
   const time = s.state === "met" || s.state === "missed" ? "SLA" : clock(Math.abs(s.msLeft)).replace(" over", "");
-  const bg = s.state === "breached" || s.state === "missed" ? "#fbe9e6" : s.state === "risk" ? "#fdf1e2" : color.sand50;
+  const bg = s.state === "breached" || s.state === "missed" ? "rgba(251,233,230,0.9)" : s.state === "risk" ? "rgba(253,241,226,0.9)" : "rgba(16,36,31,0.035)";
   return (
-    <View style={{ width, alignItems: "center", justifyContent: "center", gap: 2, paddingHorizontal: 6, backgroundColor: bg, borderLeftWidth: 1, borderLeftColor: color.sand300 }}>
-      <Text numberOfLines={1} style={{ fontFamily: font.mono, fontSize: 8.5, letterSpacing: 0.9, textTransform: "uppercase", color: c }}>
+    <View style={{ width, alignItems: "center", justifyContent: "center", gap: 2, paddingHorizontal: 6, backgroundColor: bg }}>
+      <Text style={{ fontFamily: font.mono, fontSize: 8.5, letterSpacing: 0.9, textTransform: "uppercase", color: c }}>
         {word}
       </Text>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: font.monoMedium, fontSize: 16, color: c }}>
@@ -69,29 +71,30 @@ export function SlaColumn({ ticket, now, width = 84 }: { ticket: Ticket; now: nu
   );
 }
 
-/** A ticket in a list: desk colour down the left; number, title, client, status and who has it; the SLA in its own column. */
+/** A ticket in a list, on glass: the desk's colour as a bar at the left; number, the whole title, client, status and who has it; the SLA at the end. */
 export function TicketRow({ ticket, now, people, onPress }: { ticket: Ticket; now: number; people: Map<string, Person>; onPress: () => void }) {
   const desk = DESKS[ticket.desk];
   const team = (ticket.assignees.length ? ticket.assignees : ticket.assignee ? [ticket.assignee] : []).map((id) => people.get(id)).filter((p): p is Person => Boolean(p));
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [{ flexDirection: "row", backgroundColor: color.paper, borderWidth: 1, borderColor: color.sand300 }, pressed && { backgroundColor: color.sand50 }]}>
-      <View style={{ width: 5, backgroundColor: desk.kit.bg }} />
-      <View style={{ flex: 1, paddingHorizontal: 12, paddingVertical: 11, gap: 5 }}>
-        <Text numberOfLines={1} style={{ fontFamily: font.monoMedium, fontSize: 10.5, color: color.ink3, letterSpacing: 0.4 }}>
-          <Text style={{ color: color.ink }}>{code(ticket.number)}</Text>
-          <Text style={{ color: desk.kit.bg }}>{"  "}{ticket.category ?? desk.label}</Text>
-        </Text>
-        <Text numberOfLines={2} style={{ fontFamily: font.uiSemibold, fontSize: 15, lineHeight: 20, color: color.ink }}>
-          {ticket.title}
-        </Text>
+    <Pressable onPress={onPress} style={({ pressed }) => [glass, { flexDirection: "row", borderRadius: 20, overflow: "hidden" }, pressed && { transform: [{ scale: 0.985 }], opacity: 0.94 }]}>
+      <View style={{ position: "absolute", left: 7, top: 14, bottom: 14, width: 4, borderRadius: 2, backgroundColor: desk.kit.bg }} />
+      <View style={{ flex: 1, paddingLeft: 20, paddingRight: 12, paddingVertical: 12, gap: 5 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          <Text style={{ fontFamily: font.monoMedium, fontSize: 10.5, color: color.ink3, letterSpacing: 0.4 }}>
+            <Text style={{ color: color.ink }}>{code(ticket.number)}</Text>
+            <Text style={{ color: desk.kit.bg }}>{"  "}{ticket.category ?? desk.label}</Text>
+          </Text>
+          {ticket.private && <PrivateTag />}
+        </View>
+        <Text style={{ fontFamily: font.uiSemibold, fontSize: 15, lineHeight: 20, color: color.ink }}>{ticket.title}</Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.ui, fontSize: 12.5, color: color.ink3 }}>
+          <Text style={{ flex: 1, fontFamily: font.ui, fontSize: 12.5, lineHeight: 17, color: color.ink3 }}>
             {ticket.client ?? "No client"} · {STATUS[ticket.status]}
           </Text>
           {team.length ? (
             <TeamStack people={team} size={22} max={3} />
           ) : (
-            <View style={{ height: 20, paddingHorizontal: 5, borderWidth: 1, borderStyle: "dashed", borderColor: color.sand500, justifyContent: "center" }}>
+            <View style={{ height: 20, paddingHorizontal: 6, borderRadius: 6, borderWidth: 1, borderStyle: "dashed", borderColor: color.sand500, justifyContent: "center" }}>
               <Text style={{ fontFamily: font.mono, fontSize: 8.5, color: color.sand700, letterSpacing: 0.6 }}>NOBODY</Text>
             </View>
           )}
@@ -107,11 +110,13 @@ export function TicketRow({ ticket, now, people, onPress }: { ticket: Ticket; no
  * the web's SLA countdown and the phone's new-ticket button): a sharp
  * rectangle with a half-round notch cut from each side.
  */
-export function TicketShape({ width, height, fill, notch = 7, stroke }: { width: number; height: number; fill: string; notch?: number; stroke?: string }) {
-  const y = height / 2;
-  const d = `M0 0 H${width} V${y - notch} A${notch} ${notch} 0 0 0 ${width} ${y + notch} V${height} H0 V${y + notch} A${notch} ${notch} 0 0 0 0 ${y - notch} Z`;
+export function TicketShape({ width: w, height: h, fill, notch: n = 7, stroke, r = 0 }: { width: number; height: number; fill: string; notch?: number; stroke?: string; /** Corner radius (the glass look); 0 keeps it square. */ r?: number }) {
+  const y = h / 2;
+  const d = r
+    ? `M${r} 0 H${w - r} A${r} ${r} 0 0 1 ${w} ${r} V${y - n} A${n} ${n} 0 0 0 ${w} ${y + n} V${h - r} A${r} ${r} 0 0 1 ${w - r} ${h} H${r} A${r} ${r} 0 0 1 0 ${h - r} V${y + n} A${n} ${n} 0 0 0 0 ${y - n} V${r} A${r} ${r} 0 0 1 ${r} 0 Z`
+    : `M0 0 H${w} V${y - n} A${n} ${n} 0 0 0 ${w} ${y + n} V${h} H0 V${y + n} A${n} ${n} 0 0 0 0 ${y - n} Z`;
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", left: 0, top: 0 }}>
+    <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ position: "absolute", left: 0, top: 0 }}>
       <Path d={d} fill={fill} stroke={stroke} strokeWidth={stroke ? 1 : 0} />
     </Svg>
   );
@@ -130,6 +135,16 @@ export function CutTicketShape({ width, height, cut, fill, notch = 8, stroke }: 
   );
 }
 
+/** The countdown's ticket outline in glass: rounded corners, the half-round notches at the tear line kept (the user's exception). */
+function RoundCutTicketShape({ width: w, height: h, cut, fill, stroke, r = 20, n = 9 }: { width: number; height: number; cut: number; fill: string; stroke?: string; r?: number; n?: number }) {
+  const d = `M${r} 0 H${cut - n} A${n} ${n} 0 0 0 ${cut + n} 0 H${w - r} A${r} ${r} 0 0 1 ${w} ${r} V${h - r} A${r} ${r} 0 0 1 ${w - r} ${h} H${cut + n} A${n} ${n} 0 0 0 ${cut - n} ${h} H${r} A${r} ${r} 0 0 1 0 ${h - r} V${r} A${r} ${r} 0 0 1 ${r} 0 Z`;
+  return (
+    <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ position: "absolute", left: 0, top: 0 }}>
+      <Path d={d} fill={fill} stroke={stroke} strokeWidth={stroke ? 1 : 0} />
+    </Svg>
+  );
+}
+
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const hms = (ms: number) => {
   const s = Math.floor(Math.abs(ms) / 1000);
@@ -142,29 +157,32 @@ const hms = (ms: number) => {
  * the ticket. Red when breached, amber when at risk.
  */
 export function SlaTicket({ ticket, now, onPress }: { ticket: Ticket; now: number; onPress: () => void }) {
-  const [w, setW] = useState(0);
+  const [box, setBox] = useState({ w: 0, h: 0 });
   const s = sla(ticket, now);
   const tone = s.state === "breached" ? color.breach : s.state === "risk" ? color.risk : s.state === "paused" ? color.ink3 : color.ok;
-  const H = 92;
   const stub = 128;
+  const { w, h } = box;
   return (
-    <Pressable onPress={onPress} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={({ pressed }) => [{ height: H, flexDirection: "row" }, pressed && { opacity: 0.92 }]}>
-      {w > 0 && <CutTicketShape width={w} height={H} cut={w - stub} fill={color.paper} stroke={s.state === "breached" ? "#e7b3ab" : color.sand300} />}
+    <Pressable
+      onPress={onPress}
+      onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+      style={({ pressed }) => [{ minHeight: 96, flexDirection: "row", borderRadius: 20, boxShadow: `0px 16px 30px -18px ${s.state === "breached" ? "rgba(179,38,30,0.55)" : "rgba(16,36,31,0.4)"}` }, pressed && { transform: [{ scale: 0.985 }] }]}
+    >
+      {w > 0 && h > 0 && <RoundCutTicketShape width={w} height={h} cut={w - stub} fill="rgba(255,253,249,0.84)" stroke={s.state === "breached" ? "rgba(231,179,171,0.95)" : "rgba(255,255,255,0.95)"} />}
       {/* Tear line between body and stub */}
       {w > 0 && (
-        <View style={{ position: "absolute", left: w - stub - 0.5, top: 12, bottom: 12, width: 1, borderLeftWidth: 1, borderStyle: "dashed", borderColor: color.sand400 }} />
+        <View style={{ position: "absolute", left: w - stub - 0.5, top: 14, bottom: 14, width: 1, borderLeftWidth: 1, borderStyle: "dashed", borderColor: "rgba(16,36,31,0.2)" }} />
       )}
-      <View style={{ width: 5, backgroundColor: DESKS[ticket.desk].kit.bg, marginVertical: 0 }} />
-      <View style={{ flex: 1, paddingHorizontal: 12, justifyContent: "center", gap: 3 }}>
+      <View style={{ position: "absolute", left: 7, top: 16, bottom: 16, width: 4, borderRadius: 2, backgroundColor: DESKS[ticket.desk].kit.bg }} />
+      <View style={{ flex: 1, paddingLeft: 20, paddingRight: 12, paddingVertical: 14, justifyContent: "center", gap: 3 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Text style={{ fontFamily: font.monoMedium, fontSize: 10.5, color: color.ink }}>{code(ticket.number)}</Text>
           <Thermo priority={ticket.priority} size={13} />
-          <Text numberOfLines={1} style={{ fontFamily: font.monoMedium, fontSize: 10, letterSpacing: 0.4, textTransform: "uppercase", color: PRIORITY[ticket.priority].tone }}>{PRIORITY[ticket.priority].label}</Text>
+          <Text style={{ fontFamily: font.monoMedium, fontSize: 10, letterSpacing: 0.4, textTransform: "uppercase", color: PRIORITY[ticket.priority].tone }}>{PRIORITY[ticket.priority].label}</Text>
+          {ticket.private && <PrivateTag />}
         </View>
-        <Text numberOfLines={2} style={{ fontFamily: font.uiSemibold, fontSize: 14, lineHeight: 18, color: color.ink }}>
-          {ticket.title}
-        </Text>
-        <Text numberOfLines={1} style={{ fontFamily: font.ui, fontSize: 11.5, color: color.ink3 }}>
+        <Text style={{ fontFamily: font.uiSemibold, fontSize: 14, lineHeight: 18, color: color.ink }}>{ticket.title}</Text>
+        <Text style={{ fontFamily: font.ui, fontSize: 11.5, color: color.ink3 }}>
           {ticket.client ?? DESKS[ticket.desk].label}
         </Text>
       </View>
@@ -175,8 +193,8 @@ export function SlaTicket({ ticket, now, onPress }: { ticket: Ticket; now: numbe
         <Text adjustsFontSizeToFit numberOfLines={1} style={{ fontFamily: font.monoMedium, fontSize: 21, color: tone, paddingHorizontal: 8 }}>
           {hms(s.msLeft)}
         </Text>
-        <View style={{ width: stub - 36, height: 3, backgroundColor: color.sand200, marginTop: 4 }}>
-          <View style={{ width: `${Math.round(s.fraction * 100)}%`, height: 3, backgroundColor: tone }} />
+        <View style={{ width: stub - 36, height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: "rgba(16,36,31,0.08)", marginTop: 4 }}>
+          <View style={{ width: `${Math.round(s.fraction * 100)}%`, height: 4, borderRadius: 2, backgroundColor: tone }} />
         </View>
       </View>
     </Pressable>

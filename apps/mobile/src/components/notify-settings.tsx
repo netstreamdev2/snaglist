@@ -15,8 +15,8 @@ export function SquareSwitch({ on }: { on: boolean }) {
   }, [on, reduced, x]);
   const knob = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() * 22 }] }));
   return (
-    <View style={{ width: 48, height: 26, padding: 3, borderWidth: 1, borderColor: on ? color.forest700 : color.sand400, backgroundColor: on ? color.forest700 : color.sand200 }}>
-      <Animated.View style={[{ width: 18, height: 18, backgroundColor: on ? color.paper : color.ink3 }, knob]} />
+    <View style={{ width: 48, height: 26, padding: 3, borderWidth: 1, borderColor: on ? color.forest700 : color.sand400, backgroundColor: on ? color.forest700 : color.sand200, borderRadius: 8 }}>
+      <Animated.View style={[{ width: 18, height: 18, backgroundColor: on ? color.paper : color.ink3, borderRadius: 6 }, knob]} />
     </View>
   );
 }
@@ -76,7 +76,7 @@ export function NotifySettings({ me, isAdmin }: { me: string | undefined; isAdmi
                 accessibilityLabel={`${it.label}. ${it.hint}`}
                 style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingVertical: 8, borderTopWidth: 1, borderTopColor: color.sand200 }, pressed && { backgroundColor: color.sand50 }]}
               >
-                <View style={{ width: 34, height: 34, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.forest50 : color.sand100 }}>
+                <View style={{ width: 34, height: 34, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.forest50 : color.sand100, borderRadius: 11 }}>
                   <Icon name={it.icon} size={18} color={on ? color.forest700 : color.ink3} />
                 </View>
                 <View style={{ flex: 1 }}>

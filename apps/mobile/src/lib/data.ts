@@ -3,6 +3,7 @@ import type { Role } from "./session";
 import { fromRow, PRIORITY, type Desk, type Priority, type Status, type Ticket } from "./tickets";
 import { supabase } from "./supabase";
 import { linkWhere, type Where } from "./clients";
+import { rememberKits } from "./kits";
 
 /*
  * Real data for the phone app, read and written as the signed-in person.
@@ -19,10 +20,11 @@ export type Person = { id: string; name: string; role: Role; title: string | nul
 
 export async function loadPeople(orgId: string): Promise<{ people: Person[]; managementTitles: string[] }> {
   const [members, titles] = await Promise.all([
-    supabase.from("memberships").select("user_id, role, title, created_at").eq("org_id", orgId).order("created_at"),
+    supabase.from("memberships").select("user_id, role, title, created_at, kit").eq("org_id", orgId).order("created_at"),
     supabase.from("job_titles").select("name, is_management").eq("org_id", orgId),
   ]);
   const ids = (members.data ?? []).map((m) => m.user_id as string);
+  rememberKits(Object.fromEntries((members.data ?? []).map((m) => [m.user_id as string, m.kit as number | null])));
   const { data: profiles } = ids.length ? await supabase.from("profiles").select("id, full_name").in("id", ids) : { data: [] };
   const managementTitles = (titles.data ?? []).filter((t) => t.is_management).map((t) => t.name as string);
   const people = (members.data ?? [])
@@ -120,7 +122,7 @@ export async function loadDirectory(orgId: string, fresh = false): Promise<Map<s
 
 /* ── Tickets ────────────────────────────────────────────────── */
 
-const TICKET_COLS = "id, number, title, details, desk, priority, category, status, client, site, assignee, created_by, created_at, updated_at, sla_due_at, sla_paused_at, closed_at, sla_met, waiting_on, waiting_ref, waiting_since, sla_paused_total, resolution, closed_by, reopened_at, reopen_count, client_id, site_id, contact_id, ticket_assignees(user_id, is_lead)";
+const TICKET_COLS = "id, number, title, details, desk, priority, category, status, client, site, assignee, created_by, created_at, updated_at, sla_due_at, sla_paused_at, closed_at, sla_met, waiting_on, waiting_ref, waiting_since, sla_paused_total, resolution, closed_by, reopened_at, reopen_count, client_id, site_id, contact_id, ticket_assignees(user_id, is_lead), private, ticket_viewers(user_id)";
 
 export async function loadTickets(orgId: string): Promise<Ticket[]> {
   const { data } = await supabase.from("tickets").select(TICKET_COLS).eq("org_id", orgId).order("sla_due_at", { ascending: true }).limit(500);
@@ -148,7 +150,7 @@ function ticketError(err: { code?: string; message?: string }) {
   return "That didn't save. Check your connection and try again.";
 }
 
-export type NewTicket = { orgId: string; title: string; details: string; desk: Desk; priority: Priority; category: string | null; where: Where; team: string[]; lead: string | null };
+export type NewTicket = { orgId: string; title: string; details: string; desk: Desk; priority: Priority; category: string | null; where: Where; team: string[]; lead: string | null; private?: boolean; viewers?: string[] };
 
 export async function createTicket(input: NewTicket): Promise<{ id: string; number: number; warning?: string } | { error: string }> {
   const title = input.title.trim().replace(/\s+/g, " ");
@@ -162,7 +164,7 @@ export async function createTicket(input: NewTicket): Promise<{ id: string; numb
   const details = [input.details.trim().slice(0, 3998 - called.length), called].filter(Boolean).join("\n\n");
   const { data, error } = await supabase
     .from("tickets")
-    .insert({ org_id: input.orgId, title, details, desk: input.desk, priority: input.priority, category: input.category, ...where })
+    .insert({ org_id: input.orgId, title, details, desk: input.desk, priority: input.priority, category: input.category, private: input.private === true, ...where })
     .select("id, number")
     .single();
   if (error || !data) return { error: ticketError(error ?? {}) };
@@ -171,7 +173,23 @@ export async function createTicket(input: NewTicket): Promise<{ id: string; numb
     const err = await setTeam(data.id as string, input.team, input.lead);
     if (err) return { id: data.id as string, number: data.number as number, warning: `The ticket is logged, but the team didn't save: ${err}` };
   }
+  // A private ticket: the people picked to see it as well.
+  if (input.private && input.viewers?.length) {
+    const err = await setPrivacy(data.id as string, true, input.viewers);
+    if (err) return { id: data.id as string, number: data.number as number, warning: `The ticket is logged and private, but the people picked to see it didn't save: ${err}` };
+  }
   return { id: data.id as string, number: data.number as number };
+}
+
+/**
+ * Who can see a ticket: everyone, or private (whoever logged it, the team and
+ * `viewers`). Whoever logged it, or an admin who can open it; the database checks.
+ */
+export async function setPrivacy(ticketId: string, makePrivate: boolean, viewers: string[]): Promise<string | null> {
+  const { error } = await supabase.rpc("set_ticket_privacy", { _ticket: ticketId, _private: makePrivate, _viewers: makePrivate ? [...new Set(viewers)].slice(0, 30) : [] });
+  if (!error) return null;
+  if (error.message && !/violates|permission denied|row-level/i.test(error.message)) return error.message;
+  return "That didn't save. Try again.";
 }
 
 /** Sets everyone on a ticket at once; the lead must be one of them (defaults to the first). */

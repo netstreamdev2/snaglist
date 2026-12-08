@@ -41,7 +41,7 @@ function Glow({ tone, on }: { tone: string; on: boolean }) {
     o.set(withRepeat(withSequence(withTiming(0.55, { duration: 620 }), withTiming(0, { duration: 620 })), -1));
   }, [o, on, reduced]);
   const style = useAnimatedStyle(() => ({ opacity: o.get() }));
-  return <Animated.View pointerEvents="none" style={[{ position: "absolute", left: -5, top: -5, right: -5, bottom: -5, borderWidth: 3, borderColor: tone }, style]} />;
+  return <Animated.View pointerEvents="none" style={[{ position: "absolute", left: -5, top: -5, right: -5, bottom: -5, borderWidth: 3, borderColor: tone, borderRadius: 16 }, style]} />;
 }
 
 /**
@@ -89,7 +89,7 @@ export function PriorityMeter({ value, onChange, minutes, start }: { value: Prio
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 0, paddingTop: 6, paddingLeft: 5 }}>
         {/* The bulb */}
-        <View style={{ width: BULB, height: BULB, borderWidth: 2, borderColor: color.sand400, backgroundColor: color.paper, padding: 3 }}>
+        <View style={{ width: BULB, height: BULB, borderWidth: 2, borderColor: color.sand400, backgroundColor: color.paper, padding: 3, borderRadius: 7 }}>
           <Animated.View style={[{ flex: 1 }, bulb]} />
           <Glow tone={tone} on={value === "immediate"} />
         </View>
@@ -103,14 +103,14 @@ export function PriorityMeter({ value, onChange, minutes, start }: { value: Prio
             onAccessibilityAction={(e) => pick(picked + (e.nativeEvent.actionName === "increment" ? 1 : -1))}
             style={{ flex: 1, height: 44, justifyContent: "center" }}
           >
-            <View style={{ height: 20, marginLeft: -2, borderWidth: 2, borderLeftWidth: 0, borderColor: color.sand400, backgroundColor: color.sand50, padding: 2, justifyContent: "center" }}>
+            <View style={{ height: 20, marginLeft: -2, borderWidth: 2, borderLeftWidth: 0, borderColor: color.sand400, backgroundColor: color.sand50, padding: 2, justifyContent: "center", borderRadius: 6 }}>
               <Animated.View style={[{ height: "100%" }, mercury]} />
             </View>
             {/* A tick for each stop */}
             <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, flexDirection: "row" }}>
               {RISING.map((p, i) => (
                 <View key={p} style={{ flex: 1, alignItems: "center" }}>
-                  <View style={{ width: 2, height: 9, backgroundColor: i <= picked ? PRIORITY[p].tone : color.sand400 }} />
+                  <View style={{ width: 2, height: 9, backgroundColor: i <= picked ? PRIORITY[p].tone : color.sand400, borderRadius: 1 }} />
                 </View>
               ))}
             </View>
@@ -127,22 +127,22 @@ export function PriorityMeter({ value, onChange, minutes, start }: { value: Prio
         ))}
       </View>
       {/* The readout: label, SLA and the due time, replaced with a slide on every change */}
-      <View style={{ backgroundColor: color.forest950, overflow: "hidden" }}>
-        <View style={{ height: 3, backgroundColor: tone }} />
+      <View style={{ backgroundColor: color.forest950, borderRadius: 14, overflow: "hidden" }}>
+        <View style={{ height: 3, backgroundColor: tone, borderRadius: 1.5 }} />
         <Animated.View key={value} entering={FadeInDown.duration(220)} exiting={FadeOutUp.duration(140)} style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 12, gap: 12 }}>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Text numberOfLines={1} style={{ fontFamily: font.displayItalic, fontSize: 26, color: color.paper }}>
+              <Text style={{ fontFamily: font.displayItalic, fontSize: 26, color: color.paper }}>
                 {PRIORITY[value].label}
               </Text>
             </View>
-            <Text numberOfLines={1} style={{ fontFamily: font.mono, fontSize: 10.5, color: color.onDark2 }}>
+            <Text style={{ fontFamily: font.mono, fontSize: 10.5, color: color.onDark2 }}>
               due {clockTime.format(due)}
             </Text>
           </View>
           <View style={{ alignItems: "flex-end" }}>
             <Text style={{ fontFamily: font.mono, fontSize: 9, letterSpacing: 1, color: color.onDark3 }}>SLA</Text>
-            <Text numberOfLines={1} style={{ fontFamily: font.monoMedium, fontSize: 24, color: color.paper }}>
+            <Text style={{ fontFamily: font.monoMedium, fontSize: 24, color: color.paper }}>
               {duration(minutes(value))}
             </Text>
           </View>
@@ -181,14 +181,14 @@ export function CategoryGrid({ categories, value, onChange, disabled }: { catego
               }}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
-              style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", minHeight: 52, borderWidth: 1, borderColor: on ? kit.bg : color.sand300, backgroundColor: on ? kit.bg : color.paper }, pressed && !on && { backgroundColor: color.sand100 }, disabled && !on && { opacity: 0.5 }]}
+              style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", minHeight: 52, borderWidth: 1, borderColor: on ? kit.bg : color.sand300, backgroundColor: on ? kit.bg : color.paper, borderRadius: 16, overflow: "hidden" }, pressed && !on && { backgroundColor: color.sand100 }, disabled && !on && { opacity: 0.5 }]}
             >
               <View style={{ width: 44, alignSelf: "stretch", alignItems: "center", justifyContent: "center", backgroundColor: on ? kit.away : kit.bg }}>
                 <Animated.View key={String(on)} entering={on ? ZoomIn.duration(240) : undefined}>
                   <Icon name={icon} size={19} color={kit.fg} />
                 </Animated.View>
               </View>
-              <Text numberOfLines={2} style={{ flex: 1, paddingHorizontal: 10, fontFamily: font.uiSemibold, fontSize: 13, lineHeight: 16, color: on ? kit.fg : color.ink }}>
+              <Text style={{ flex: 1, paddingHorizontal: 10, fontFamily: font.uiSemibold, fontSize: 13, lineHeight: 16, color: on ? kit.fg : color.ink }}>
                 {c}
               </Text>
             </Pressable>
@@ -214,8 +214,8 @@ function Node({ state, onPress, disabled, label }: { state: "done" | "now" | "ne
   const size = state === "now" ? 22 : 16;
   return (
     <Pressable onPress={onPress} disabled={disabled || state === "now"} hitSlop={12} accessibilityRole="button" accessibilityLabel={label} style={{ width: 26, height: 26, alignItems: "center", justifyContent: "center" }}>
-      {state === "now" && <Animated.View style={[{ position: "absolute", width: 22, height: 22, borderWidth: 2, borderColor: color.forest700 }, ringStyle]} />}
-      <View style={{ width: size, height: size, backgroundColor: state === "next" ? color.paper : color.forest700, borderWidth: 2, borderColor: state === "next" ? color.sand400 : color.forest700 }} />
+      {state === "now" && <Animated.View style={[{ position: "absolute", width: 22, height: 22, borderWidth: 2, borderColor: color.forest700, borderRadius: 7 }, ringStyle]} />}
+      <View style={{ width: size, height: size, backgroundColor: state === "next" ? color.paper : color.forest700, borderWidth: 2, borderColor: state === "next" ? color.sand400 : color.forest700, borderRadius: 16 }} />
     </Pressable>
   );
 }
@@ -231,8 +231,8 @@ export function StatusTrack({ flow, value, onChange, disabled }: { flow: Status[
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ paddingVertical: 6 }}>
       {w > 0 && (
         <>
-          <View style={{ position: "absolute", left: step / 2, width: span, top: 18, height: 2, backgroundColor: color.sand300 }} />
-          <Animated.View style={[{ position: "absolute", left: step / 2, top: 18, height: 2, backgroundColor: color.forest700 }, progress]} />
+          <View style={{ position: "absolute", left: step / 2, width: span, top: 18, height: 2, backgroundColor: color.sand300, borderRadius: 1 }} />
+          <Animated.View style={[{ position: "absolute", left: step / 2, top: 18, height: 2, backgroundColor: color.forest700, borderRadius: 1 }, progress]} />
         </>
       )}
       <View style={{ flexDirection: "row" }}>

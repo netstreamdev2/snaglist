@@ -1,6 +1,12 @@
 // Phone-only icons, drawn to the same grammar as the web set (24px grid, 1.6 stroke, square caps,
 // one soft accent fill). Kept apart from icon-data.ts, which is regenerated from the web.
 export const EXTRA_ICONS = {
+  // Tasks, copied from the web's IconTasks: a checklist whose first box is open at the top-right, the check breaking out.
+  Tasks: [
+    { tag: "path", accent: true, d: "M3.5 4.5h5v5h-5z" },
+    { tag: "path", accent: false, d: "M8.5 7.5v2h-5v-5h3M3.5 14.5h5v5h-5zM12.5 7h8M12.5 17h8" },
+    { tag: "path", accent: false, d: "m5.3 6.6 1.7 1.7 4.2-4.2" },
+  ],
   // A signature over a line, copied from the web's IconSignature (client sign-off).
   Signature: [{ tag: "path", accent: false, d: "M3.5 16.5c1.8-2.6 3.4-8.5 5.4-8.5 2.3 0-.7 8.4 1.5 8.4 1.3 0 2.2-3 3.5-3 1.1 0 .9 2 2.1 2 .8 0 1.6-.5 2.5-1.2M3.5 20.5h17" }],
   // Two sharp links joined, copied from the web's IconLink (customer links).

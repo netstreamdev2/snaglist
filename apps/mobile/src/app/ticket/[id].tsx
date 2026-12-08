@@ -12,6 +12,7 @@ import { CategoryGrid, PriorityMeter } from "@/components/pickers";
 import { MovePanel, SlaClock, span, UpdateComposer } from "@/components/ticket-work";
 import { SignoffCard } from "@/components/signoff-card";
 import { CustomerLink } from "@/components/customer-link";
+import { PrivateTag, TicketPrivacyCard } from "@/components/private-picker";
 import { useNow } from "@/components/tickets";
 import { Button, Card, Icon, ScreenHeader, T } from "@/components/ui";
 import { attachFile, fmt, setTeam, loadAttachments, loadDirectory, loadTicket, loadTickets, loadTicketSetup, updateTicket, type Attachment, type LocalFile, type Person, type TicketEvent } from "@/lib/data";
@@ -20,6 +21,7 @@ import { loadClient, type Client } from "@/lib/clients";
 import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
 import { canMoveTicket, code, DESKS, duration, PRIORITY, STATUS, type Priority, type Status, type Ticket } from "@/lib/tickets";
+import { glassBackdrop } from "@/components/glass";
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -121,10 +123,10 @@ export default function TicketScreen() {
     if (!err) await load();
   }
 
-  if (ticket === undefined) return <View style={{ flex: 1, backgroundColor: color.sand200 }} />;
+  if (ticket === undefined) return <View style={{ flex: 1, ...glassBackdrop }} />;
   if (!ticket) {
     return (
-      <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
+      <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 6 }}>
         <ScreenHeader title="Ticket not found" onBack={() => goBack()} />
         <T style={{ padding: 16 }}>It may be in another workspace, or you don&apos;t have access to it.</T>
       </View>
@@ -168,18 +170,28 @@ export default function TicketScreen() {
     if (e.kind === "customer_link") return d.action === "revoked" ? "stopped the customer link" : d.action === "renewed" ? "sent the customer a new link" : "shared the ticket with the customer";
     if (e.kind === "customer_message") return d.from_customer ? "(customer) wrote through their link" : "wrote to the customer";
     if (e.kind === "signoff") return d.signed ? `collected the client's signature from ${d.name ?? "the client"}${typeof d.rating === "number" ? ` · rated ${d.rating}/5` : ""}` : `closed it without a client signature · ${d.no_signature ?? ""}`;
+    if (e.kind === "privacy") {
+      const added = (d.added as string[] | undefined) ?? [];
+      const head = d.private ? (d.was_private ? "changed who can see it" : "made it private") : "opened it to everyone";
+      return head + (d.private && added.length ? ` · shared with ${added.map((x) => nameOf(x).split(" ")[0]).join(", ")}` : "");
+    }
     if (e.kind === "attachment") return d.what === "voice" ? "added a voice note" : "added a photo";
     return e.kind;
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
+    <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 6 }}>
       <ScreenHeader eyebrow={`${code(ticket.number)} · ${desk.label}`} title={STATUS[ticket.status]} onBack={() => goBack()} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }}>
         <Animated.View entering={FadeInDown.duration(380)} style={{ flexDirection: "row" }}>
-          <View style={{ width: 6, backgroundColor: desk.kit.bg }} />
+          <View style={{ width: 6, borderRadius: 3, backgroundColor: desk.kit.bg }} />
           <View style={{ flex: 1, paddingLeft: 12 }}>
             <Text style={{ fontFamily: font.display, fontSize: 25, lineHeight: 31, color: color.ink, letterSpacing: -0.3 }}>{ticket.title}</Text>
+            {ticket.private && (
+              <View style={{ marginTop: 6 }}>
+                <PrivateTag size="normal" />
+              </View>
+            )}
           </View>
         </Animated.View>
 
@@ -220,7 +232,7 @@ export default function TicketScreen() {
               {team.length ? (
                 <View style={{ gap: 4 }}>
                   <TeamStack people={team} size={26} max={4} />
-                  <T v="strong" numberOfLines={2}>
+                  <T v="strong">
                     {team.length === 1 ? team[0]!.name : `${team[0]!.name.split(" ")[0]} leads, with ${team.slice(1).map((p) => p.name.split(" ")[0]).join(", ")}`}
                   </T>
                 </View>
@@ -252,7 +264,7 @@ export default function TicketScreen() {
                       {caller.phone ? <Text style={{ fontFamily: font.mono, fontSize: 12, color: color.ink2 }}>{caller.phone}</Text> : null}
                     </View>
                     {caller.phone && (
-                      <Pressable onPress={() => void Linking.openURL(`tel:${caller.phone!.replace(/[\s]+/g, "")}`)} accessibilityLabel={`Call ${caller.name}`} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700 }}>
+                      <Pressable onPress={() => void Linking.openURL(`tel:${caller.phone!.replace(/[\s]+/g, "")}`)} accessibilityLabel={`Call ${caller.name}`} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700, borderRadius: 14 }}>
                         <Icon name="Phone" size={19} color={color.paper} />
                       </Pressable>
                     )}
@@ -263,12 +275,12 @@ export default function TicketScreen() {
                     <T v="label">{site.name}</T>
                     {site.address ? <T v="small">{[site.address, site.suburb].filter(Boolean).join(", ")}</T> : null}
                     {site.access ? (
-                      <View style={{ borderLeftWidth: 2, borderLeftColor: color.sand400, backgroundColor: color.sand50, paddingHorizontal: 10, paddingVertical: 6 }}>
+                      <View style={{ borderLeftWidth: 2, borderLeftColor: color.sand400, backgroundColor: color.sand50, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 }}>
                         <Text style={{ fontFamily: font.ui, fontSize: 13, color: color.ink2 }}>Getting in: {site.access}</Text>
                       </View>
                     ) : null}
                     {site.lat !== null && site.lng !== null && (
-                      <Pressable onPress={() => void Linking.openURL(`geo:${site.lat},${site.lng}?q=${site.lat},${site.lng}(${encodeURIComponent(site.name)})`)} style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, height: 36, paddingHorizontal: 10, borderWidth: 1, borderColor: color.sand300, marginTop: 2 }}>
+                      <Pressable onPress={() => void Linking.openURL(`geo:${site.lat},${site.lng}?q=${site.lat},${site.lng}(${encodeURIComponent(site.name)})`)} style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, height: 36, paddingHorizontal: 10, borderWidth: 1, borderColor: color.sand300, marginTop: 2, borderRadius: 12 }}>
                         <Icon name="Navigate" size={15} color={color.forest700} />
                         <Text style={{ fontFamily: font.uiSemibold, fontSize: 13, color: color.ink }}>Open in Maps</Text>
                       </Pressable>
@@ -294,6 +306,8 @@ export default function TicketScreen() {
         <Animated.View entering={FadeInDown.delay(180).duration(380)}>
           <MovePanel key={`${ticket.id}-${ticket.status}`} ticket={ticket} canMove={canMove} now={now} sinceMs={sinceMs} people={people} onMoved={() => void load()} />
         </Animated.View>
+
+        <TicketPrivacyCard key={`${ticket.id}-${ticket.private}-${ticket.viewers.join(".")}`} ticket={ticket} people={people} me={viewer?.id ?? ""} canEdit={Boolean(viewer?.id) && (ticket.createdBy === viewer?.id || isAdmin)} onSaved={() => void load()} />
 
         {isAdmin && (
           <>
@@ -342,7 +356,7 @@ export default function TicketScreen() {
         )}
 
         {msg && (
-          <Animated.View entering={FadeIn} style={{ borderLeftWidth: 2, borderLeftColor: color.breach, backgroundColor: "#fbe9e6", padding: 10 }}>
+          <Animated.View entering={FadeIn} style={{ borderLeftWidth: 2, borderLeftColor: color.breach, backgroundColor: "#fbe9e6", padding: 10, borderRadius: 12 }}>
             <Text style={{ fontFamily: font.uiMedium, color: color.breach }}>{msg}</Text>
           </Animated.View>
         )}
@@ -355,7 +369,7 @@ export default function TicketScreen() {
                 .filter((f) => f.kind === "photo" && f.url)
                 .map((f) => (
                   <Animated.View key={f.id} entering={FadeIn.duration(220)}>
-                    <Image source={{ uri: f.url! }} style={{ width: 104, height: 104, backgroundColor: color.sand300 }} contentFit="cover" transition={200} />
+                    <Image source={{ uri: f.url! }} style={{ width: 104, height: 104, backgroundColor: color.sand300, borderRadius: 16 }} contentFit="cover" transition={200} />
                   </Animated.View>
                 ))}
             </View>
@@ -376,7 +390,7 @@ export default function TicketScreen() {
           {events.map((e, i) => (
             <Animated.View key={e.id} entering={FadeInDown.delay(Math.min(i, 8) * 40).duration(320)} layout={LinearTransition} style={{ flexDirection: "row", gap: 10 }}>
               <View style={{ alignItems: "center", width: 12 }}>
-                <View style={{ width: 9, height: 9, marginTop: 5, backgroundColor: i === 0 ? color.forest700 : color.sand400 }} />
+                <View style={{ width: 9, height: 9, marginTop: 5, backgroundColor: i === 0 ? color.forest700 : color.sand400, borderRadius: 3 }} />
                 {i < events.length - 1 && <View style={{ flex: 1, width: 1, backgroundColor: color.sand300 }} />}
               </View>
               <View style={{ flex: 1, paddingBottom: 12 }}>
@@ -386,7 +400,7 @@ export default function TicketScreen() {
                 {(() => {
                   const q = e.kind === "update" ? e.detail.body : e.kind === "status" ? (e.detail.to === "done" ? e.detail.resolution : e.detail.note) : e.kind === "resolution" ? e.detail.resolution : e.kind === "waiting" ? e.detail.note : e.kind === "signoff" ? e.detail.comment : e.kind === "customer_message" ? e.detail.body : undefined;
                   return typeof q === "string" && q ? (
-                    <View style={{ marginTop: 6, borderLeftWidth: 2, borderLeftColor: e.kind === "update" ? color.forest700 : color.sand400, backgroundColor: e.kind === "update" ? color.paper : color.sand50, paddingVertical: 7, paddingHorizontal: 10 }}>
+                    <View style={{ marginTop: 6, borderLeftWidth: 2, borderLeftColor: e.kind === "update" ? color.forest700 : color.sand400, backgroundColor: e.kind === "update" ? color.paper : color.sand50, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 12 }}>
                       <Text style={{ fontFamily: font.ui, fontSize: 13.5, lineHeight: 19, color: color.ink2 }}>{q}</Text>
                     </View>
                   ) : null;

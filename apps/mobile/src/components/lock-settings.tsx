@@ -72,7 +72,7 @@ function PinScreen({ job, kit, onClose }: { job: Job; kit: Kit; onClose: (n: Not
 
   return (
     <View style={{ flex: 1, backgroundColor: color.forest900, paddingTop: insets.top + 14, paddingBottom: insets.bottom + 24, paddingHorizontal: 24, justifyContent: "space-between" }}>
-      <Pressable onPress={() => onClose(null)} accessibilityRole="button" accessibilityLabel="Cancel" hitSlop={10} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(236,228,211,0.2)" }}>
+      <Pressable onPress={() => onClose(null)} accessibilityRole="button" accessibilityLabel="Cancel" hitSlop={10} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(236,228,211,0.2)", borderRadius: 14 }}>
         <Icon name="Close" size={20} color={color.onDark} />
       </Pressable>
       <View style={{ alignItems: "center", gap: 8 }}>
@@ -134,11 +134,11 @@ export function LockSettings({ kit }: { kit: Kit }) {
       </Row>
       <View style={{ paddingHorizontal: 14, paddingVertical: 12, gap: 8 }}>
         <Text style={{ fontFamily: font.uiSemibold, fontSize: 14.5, color: color.ink }}>Lock after you leave the app for</Text>
-        <View accessibilityRole="radiogroup" style={{ flexDirection: "row", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.sand50 }}>
+        <View accessibilityRole="radiogroup" style={{ flexDirection: "row", borderWidth: 1, borderColor: "rgba(255,255,255,0.85)", backgroundColor: "rgba(255,253,249,0.55)", borderRadius: 16, overflow: "hidden" }}>
           {[1, 5, 15].map((m) => {
             const on = lock.awayMin === m;
             return (
-              <Pressable key={m} onPress={() => (void Haptics.selectionAsync(), setAway(m))} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ flex: 1, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.forest700 : "transparent" }}>
+              <Pressable key={m} onPress={() => (void Haptics.selectionAsync(), setAway(m))} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ flex: 1, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.forest700 : "transparent", borderRadius: 12 }}>
                 <Text style={{ fontFamily: font.uiSemibold, fontSize: 13, color: on ? color.paper : color.ink2 }}>{m} min</Text>
               </Pressable>
             );
@@ -165,7 +165,7 @@ export function LockSettings({ kit }: { kit: Kit }) {
 
 function Small({ label, quiet, onPress }: { label: string; quiet?: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ height: 42, paddingHorizontal: 13, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: quiet ? color.sand300 : color.forest700, backgroundColor: quiet ? color.sand50 : color.forest700 }, pressed && { opacity: 0.85 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ height: 42, paddingHorizontal: 13, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: quiet ? color.sand300 : color.forest700, backgroundColor: quiet ? color.sand50 : color.forest700, borderRadius: 12 }, pressed && { opacity: 0.85 }]}>
       <Text style={{ fontFamily: font.uiBold, fontSize: 13.5, color: quiet ? color.ink2 : color.paper }}>{label}</Text>
     </Pressable>
   );

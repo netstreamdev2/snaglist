@@ -27,15 +27,15 @@ export const ticketLike = (me: string) => (t: Ticket): TicketLike => ({
 export function TicketRow({ t, me, active }: { t: Ticket; me: string; active?: boolean }) {
   const mine = t.team?.includes(me) || t.loggedBy === me;
   return (
-    <span className={cn("flex w-full min-w-0 items-center gap-2.5 text-left", active && "text-ink")}>
-      <span className="size-2 shrink-0" style={{ background: deskMeta[t.desk].color }} aria-hidden="true" />
-      <span className="shrink-0 font-mono text-[12px] text-ink">{t.code}</span>
-      <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink-2">
+    <span className={cn("flex w-full min-w-0 items-start gap-2.5 text-left", active && "text-ink")}>
+      <span className="mt-[5px] size-2 shrink-0 rounded-full" style={{ background: deskMeta[t.desk].color }} aria-hidden="true" />
+      <span className="mt-px shrink-0 font-mono text-[12px] text-ink">{t.code}</span>
+      <span className="min-w-0 flex-1 text-[13.5px] leading-snug text-ink-2">
         {t.title}
         {t.client && <span className="text-ink-3"> · {t.client}</span>}
       </span>
-      {mine && !t.closedAt && <span className="hidden shrink-0 border border-forest-700/30 px-1 font-mono text-[9.5px] text-forest-700 sm:inline">YOURS</span>}
-      <span className={cn("shrink-0 text-[11.5px]", t.closedAt ? "text-ink-3" : "text-ink-3")}>{t.closedAt ? "Closed" : statusMeta[t.status]?.label}</span>
+      {mine && !t.closedAt && <span className="mt-px hidden shrink-0 rounded-md bg-forest-700 px-1.5 py-px text-[10px] font-semibold text-paper sm:inline">Yours</span>}
+      <span className="mt-px shrink-0 text-[11.5px] text-ink-3">{t.closedAt ? "Closed" : statusMeta[t.status]?.label}</span>
     </span>
   );
 }
@@ -70,13 +70,13 @@ export function TicketPicker({ tickets, me, onPick, onClose }: { tickets: Ticket
   };
 
   return (
-    <div ref={box} role="dialog" aria-label="Mention a ticket" className="[animation:rise_.24s_cubic-bezier(0.22,0.8,0.24,1)_both] absolute right-0 bottom-full left-0 z-30 mb-1 border border-sand-300 bg-paper shadow-[0_-14px_34px_-18px_rgba(10,33,28,0.45)]">
-      <div className="flex items-center gap-2 border-b border-sand-200 px-3 py-2">
+    <div ref={box} role="dialog" aria-label="Mention a ticket" className="[animation:rise_.24s_cubic-bezier(0.22,0.8,0.24,1)_both] absolute right-0 bottom-full left-0 z-30 mb-2 overflow-hidden rounded-2xl bg-paper/95 shadow-[0_0_0_1px_rgb(16_36_31/0.08),0_-18px_40px_-20px_rgba(10,33,28,0.5)] backdrop-blur-md">
+      <div className="flex items-center gap-2 border-b border-[rgb(16_36_31/0.07)] px-3 py-2.5">
         <IconHash size={14} className="text-forest-700" />
         <span className="text-[12px] font-semibold tracking-wide text-ink uppercase">Mention a ticket</span>
         <span className="ml-auto text-[11px] text-ink-3">{q.trim() ? `${found.length || "No"} match${found.length === 1 ? "" : "es"}` : "Yours first, most urgent first"}</span>
       </div>
-      <ul role="listbox" className="max-h-72 overflow-y-auto py-1">
+      <ul role="listbox" className="stage-scroll max-h-72 p-1">
         {found.map((t, i) => (
           <li key={t.id} className="[animation:rise_.28s_cubic-bezier(0.22,0.8,0.24,1)_both] [animation-delay:calc(var(--i)*30ms)]" style={{ ["--i" as string]: i }}>
             <button
@@ -86,7 +86,7 @@ export function TicketPicker({ tickets, me, onPick, onClose }: { tickets: Ticket
               onMouseEnter={() => setPick(i)}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => onPick(t)}
-              className={cn("flex w-full items-center px-3 py-2", i === pick ? "bg-forest-50" : "hover:bg-sand-50")}
+              className={cn("flex w-full items-center rounded-xl px-3 py-2", i === pick ? "bg-forest-700/10" : "hover:bg-[rgb(16_36_31/0.04)]")}
             >
               <TicketRow t={t} me={me} active={i === pick} />
             </button>
@@ -94,7 +94,7 @@ export function TicketPicker({ tickets, me, onPick, onClose }: { tickets: Ticket
         ))}
         {!found.length && <li className="px-3 py-3 text-[13px] text-ink-3">{q.trim() ? <>No ticket matches “{q.trim()}”. Try the number, or another word from the title.</> : "No open tickets right now. Search to find a closed one."}</li>}
       </ul>
-      <label className="flex items-center gap-2 border-t border-sand-300 bg-sand-50 px-3">
+      <label className="flex items-center gap-2 border-t border-[rgb(16_36_31/0.07)] bg-[rgb(16_36_31/0.03)] px-3">
         <IconSearch size={15} className="shrink-0 text-forest-700" />
         <input
           ref={input}

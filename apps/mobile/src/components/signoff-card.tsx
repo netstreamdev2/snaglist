@@ -7,6 +7,7 @@ import type { Person } from "@/lib/data";
 import { loadSignoffs, PAD, type Signoff } from "@/lib/signoff";
 import { color, font } from "@/lib/theme";
 import { Icon } from "./ui";
+import { frostedPaper } from "@/components/glass";
 
 /** The client's sign-off on a closed job: their signature, name, when, the rating and comment; or why nobody signed. */
 export function SignoffCard({ ticketId, refreshKey, people, closed, canCollect }: { ticketId: string; refreshKey: string; people: Map<string, Person>; closed: boolean; canCollect: boolean }) {
@@ -23,7 +24,7 @@ export function SignoffCard({ ticketId, refreshKey, people, closed, canCollect }
     // A closed job nobody signed for yet: the technician can still hand the phone over.
     if (!closed || !canCollect) return null;
     return (
-      <Pressable onPress={() => router.push({ pathname: "/sign-off", params: { id: ticketId } })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderWidth: 1, borderStyle: "dashed", borderColor: color.forest700, backgroundColor: pressed ? color.sand100 : color.paper })}>
+      <Pressable onPress={() => router.push({ pathname: "/sign-off", params: { id: ticketId } })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderWidth: 1, borderStyle: "dashed", borderColor: color.forest700, backgroundColor: pressed ? color.sand100 : color.paper, borderRadius: 16 })}>
         <Icon name="Signature" size={20} color={color.forest700} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: font.uiSemibold, fontSize: 15, color: color.ink }}>Get the client&apos;s signature</Text>
@@ -37,7 +38,7 @@ export function SignoffCard({ ticketId, refreshKey, people, closed, canCollect }
   const by = s.collectedBy ? people.get(s.collectedBy)?.name : null;
 
   return (
-    <Animated.View entering={FadeInDown.duration(300)} style={{ borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }}>
+    <Animated.View entering={FadeInDown.duration(300)} style={{ borderWidth: 1, ...frostedPaper, borderRadius: 16, overflow: "hidden" }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.sand200 }}>
         <Icon name="Signature" size={18} color={s.signature ? color.forest700 : color.ink3} />
         <Text style={{ flex: 1, fontFamily: font.mono, fontSize: 10, letterSpacing: 1, color: color.ink3 }}>{s.signature ? "CLIENT SIGN-OFF" : "NO CLIENT SIGNATURE"}</Text>
@@ -46,7 +47,7 @@ export function SignoffCard({ ticketId, refreshKey, people, closed, canCollect }
       <View style={{ padding: 14, gap: 10 }}>
         {s.signature ? (
           <>
-            <View style={{ width: "100%", aspectRatio: PAD.w / PAD.h, backgroundColor: "#fffdf8", borderWidth: 1, borderColor: color.sand200 }}>
+            <View style={{ width: "100%", aspectRatio: PAD.w / PAD.h, backgroundColor: "#fffdf8", borderWidth: 1, borderColor: color.sand200, borderRadius: 16 }}>
               <Svg width="100%" height="100%" viewBox={`0 0 ${PAD.w} ${PAD.h}`}>
                 <Line x1={40} y1={170} x2={PAD.w - 40} y2={170} stroke={color.sand300} strokeWidth={1.5} />
                 <Path d={s.signature} stroke={color.ink} strokeWidth={3.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
@@ -66,7 +67,7 @@ export function SignoffCard({ ticketId, refreshKey, people, closed, canCollect }
         {s.rating ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
             {[1, 2, 3, 4, 5].map((n) => (
-              <View key={n} style={{ width: 14, height: 14, backgroundColor: n <= s.rating! ? color.forest700 : "transparent", borderWidth: 1.5, borderColor: n <= s.rating! ? color.forest700 : color.sand400 }} />
+              <View key={n} style={{ width: 14, height: 14, backgroundColor: n <= s.rating! ? color.forest700 : "transparent", borderWidth: 1.5, borderColor: n <= s.rating! ? color.forest700 : color.sand400, borderRadius: 4 }} />
             ))}
             <Text style={{ fontFamily: font.uiSemibold, fontSize: 13, color: color.forest700, marginLeft: 6 }}>{s.rating}/5</Text>
           </View>

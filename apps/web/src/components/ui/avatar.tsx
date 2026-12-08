@@ -23,7 +23,7 @@ export function Avatar({ id, size = 28 }: { id: string; size?: number }) {
     const frame = Math.max(2, Math.round(size * 0.075));
     const wedge = Math.round(size * 0.46);
     return (
-      <span title={person.name} className="relative inline-block shrink-0 overflow-hidden select-none" style={{ width: size, height: size, padding: frame, backgroundColor: kit.bg }}>
+      <span title={person.name} className="avatar-tile relative inline-block shrink-0 overflow-hidden select-none" style={{ width: size, height: size, padding: frame, backgroundColor: kit.bg }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- our own cached route, already a small square */}
         <img src={photo} alt="" width={size} height={size} loading="lazy" decoding="async" draggable={false} onError={() => setBroken(photo)} className="block size-full object-cover" style={{ backgroundColor: kit.away }} />
         <span aria-hidden="true" className="absolute" style={{ top: -wedge * 0.62, right: -wedge * 0.62, width: wedge, height: wedge, backgroundColor: kit.away, transform: "rotate(-18deg) skewX(-18deg)", boxShadow: `0 0 0 ${Math.max(1, frame * 0.6)}px ${kit.bg}` }} />
@@ -35,7 +35,7 @@ export function Avatar({ id, size = 28 }: { id: string; size?: number }) {
   return (
     <span
       title={person.name}
-      className="relative inline-grid shrink-0 place-items-center overflow-hidden font-semibold tracking-tight select-none"
+      className="avatar-tile relative inline-grid shrink-0 place-items-center overflow-hidden font-semibold tracking-tight select-none"
       style={{ width: size, height: size, fontSize: Math.round(size * 0.38), backgroundColor: kit.bg, color: kit.fg }}
     >
       <span aria-hidden="true" className="absolute" style={{ top: -size * 0.35, right: -size * 0.45, width: size, height: size * 0.7, backgroundColor: kit.away, transform: "rotate(-18deg)" }} />

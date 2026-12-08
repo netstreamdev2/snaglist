@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { timingSafeEqual } from "node:crypto";
+import { rememberKits } from "@/lib/kits";
 import { renderEmail, type EmailJob } from "@/lib/server/email";
 import { supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 
@@ -40,6 +41,8 @@ async function run(request: Request) {
   let sent = 0;
   let failed = 0;
   for (const j of (jobs ?? []) as { id: number; kind: EmailJob["kind"]; to_email: string; to_name: string; to_id: string; org_name: string; actor_id: string | null; actor_name: string | null; ticket: EmailJob["ticket"] }[]) {
+    // Everyone in the email wears their own kit colour (email_claim sends the workspace's kits).
+    rememberKits(((j.ticket as unknown as { kits?: Record<string, number> }).kits) ?? {});
     const mail = renderEmail({ kind: j.kind, toName: j.to_name, toId: j.to_id, orgName: j.org_name, actorId: j.actor_id, actorName: j.actor_name, ticket: j.ticket }, appUrl);
     const to = redirect || j.to_email;
     const res = await fetch("https://api.resend.com/emails", {

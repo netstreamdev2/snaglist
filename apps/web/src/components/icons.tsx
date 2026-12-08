@@ -44,6 +44,15 @@ export const IconTicket = (p: IconProps) => (
   </Svg>
 );
 
+/** Tasks: a checklist; the first box is open at the top-right and the check breaks out of it, like the logo. */
+export const IconTasks = (p: IconProps) => (
+  <Svg {...p}>
+    <path className="ia" d="M3.5 4.5h5v5h-5z" />
+    <path d="M8.5 7.5v2h-5v-5h3M3.5 14.5h5v5h-5zM12.5 7h8M12.5 17h8" />
+    <path d="m5.3 6.6 1.7 1.7 4.2-4.2" />
+  </Svg>
+);
+
 export const IconOverview = (p: IconProps) => (
   <Svg {...p}>
     <path className="ia" d="M3.5 3.5h7.5v10H3.5z" />

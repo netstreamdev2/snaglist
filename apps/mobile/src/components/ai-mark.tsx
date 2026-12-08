@@ -46,7 +46,7 @@ export function AiMark({ size = 18, color, thinking = false, node }: { size?: nu
 /** Snag AI's face: its own violet, the mark in pale lavender, lime nodes (they light in turn while it works). */
 export function SnagAvatar({ size = 32, thinking = false }: { size?: number; thinking?: boolean }) {
   return (
-    <View style={{ width: size, height: size, backgroundColor: SNAG_AI.bg, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: SNAG_AI.bg, alignItems: "center", justifyContent: "center" }}>
       <AiMark size={Math.round(size * 0.7)} color={SNAG_AI.fg} node={SNAG_AI.node} thinking={thinking} />
     </View>
   );

@@ -1,33 +1,45 @@
 /**
- * Roles. Inside a workspace there are two: Admin and User (mirrors the
- * `member_role` check in Postgres). Above every workspace sits the platform
+ * Roles. Inside a workspace there are three (2026-12-08): Admin (with the
+ * PA tools: notes, diary, reminders for others), Operations (Sales and the
+ * Operations area, otherwise a User) and User. Mirrors the `member_role`
+ * check in Postgres, where has_role(org, 'operations') also holds for Admins. Above every workspace sits the platform
  * super admin, granted only in the database (`platform_admins`). Being a
  * platform super admin gives no extra power inside any workspace: that
  * needs membership, or a support grant from the workspace's admins.
  * A job title ("Developer", "Field technician") is a label, never access.
  */
-export type Role = "admin" | "user";
+export type Role = "admin" | "operations" | "user";
+
+export const ROLES: Role[] = ["user", "operations", "admin"];
 
 export const roleLabels: Record<Role, string> = {
   admin: "Admin",
+  operations: "Operations",
   user: "User",
 };
 
 export const roleBlurbs: Record<Role, string> = {
-  admin: "Invites people, sets roles and titles, sees Administration and Management.",
-  user: "Works their tickets and jobs. No Administration or Management.",
+  admin: "Assigns tickets, runs Administration and Management, and has the PA tools: notes, diary and reminders for people.",
+  operations: "Runs Sales and Operations: deals, revenue and renewals, suppliers, deliveries and stock. Otherwise like a User.",
+  user: "Works their tickets and jobs. No Administration, Management or Sales.",
 };
+
+/** From a membership row's role (anything unknown is a User). */
+export const asRole = (v: unknown): Role => (v === "admin" || v === "operations" ? v : "user");
 
 export const PLATFORM_LABEL = "Platform super admin";
 
 /** Areas of the app that need more than a User. */
-export type Area = "administration" | "management" | "platform";
+export type Area = "administration" | "management" | "platform" | "operations" | "pa";
 
 type Who = { role: Role; isPlatformAdmin: boolean; workspace: unknown };
 
 export function canOpen(area: Area, who: Who) {
   if (area === "platform") return who.isPlatformAdmin;
-  return Boolean(who.workspace) && who.role === "admin";
+  if (!who.workspace) return false;
+  // Sales and Operations: Operations and Admins. Everything else here: Admins.
+  if (area === "operations") return who.role === "admin" || who.role === "operations";
+  return who.role === "admin";
 }
 
 /** Workspace pages need a workspace. */

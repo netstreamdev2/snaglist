@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { code, type Ticket } from "@/lib/tickets";
 import { color, font } from "@/lib/theme";
 import { Icon } from "./ui";
+import { frostedPaper } from "@/components/glass";
 
 /*
  * The customer's private link, from the phone: share it through the share
@@ -84,11 +85,11 @@ export function CustomerLink({ ticket, orgId, canShare, refreshKey, contactName 
   };
 
   return (
-    <Animated.View entering={FadeInDown.duration(300)} style={{ borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }}>
+    <Animated.View entering={FadeInDown.duration(300)} style={{ borderWidth: 1, ...frostedPaper, borderRadius: 16, overflow: "hidden" }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.sand200 }}>
         <Icon name="Link" size={18} color={link ? color.forest700 : color.ink3} />
         <Text style={{ flex: 1, fontFamily: font.mono, fontSize: 10, letterSpacing: 1, color: color.ink3 }}>CUSTOMER LINK</Text>
-        {link && <Text style={{ fontFamily: font.uiBold, fontSize: 10, letterSpacing: 0.8, color: color.paper, backgroundColor: color.forest700, paddingHorizontal: 6, paddingVertical: 2 }}>LIVE</Text>}
+        {link && <Text style={{ fontFamily: font.uiBold, fontSize: 10, letterSpacing: 0.8, color: color.paper, backgroundColor: color.forest700, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 7 }}>LIVE</Text>}
       </View>
       <View style={{ padding: 14, gap: 10 }}>
         <Text style={{ fontFamily: font.ui, fontSize: 13.5, lineHeight: 19, color: color.ink2 }}>
@@ -98,7 +99,7 @@ export function CustomerLink({ ticket, orgId, canShare, refreshKey, contactName 
         </Text>
         {canShare && (
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Pressable onPress={() => void share()} disabled={busy} style={({ pressed }) => ({ flex: 1, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: link ? color.paper : color.forest700, borderWidth: link ? 1 : 0, borderColor: color.sand300, opacity: busy ? 0.5 : pressed ? 0.85 : 1 })}>
+            <Pressable onPress={() => void share()} disabled={busy} style={({ pressed }) => ({ flex: 1, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: link ? color.paper : color.forest700, borderWidth: link ? 1 : 0, borderColor: color.sand300, opacity: busy ? 0.5 : pressed ? 0.85 : 1, borderRadius: 12, overflow: "hidden" })}>
               <Icon name="Link" size={17} color={link ? color.ink : color.paper} />
               <Text style={{ fontFamily: font.uiSemibold, fontSize: 14.5, color: link ? color.ink : color.paper }}>{link ? "Send a new link" : "Share with the customer"}</Text>
             </Pressable>
@@ -114,7 +115,7 @@ export function CustomerLink({ ticket, orgId, canShare, refreshKey, contactName 
           <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: color.sand200, paddingTop: 10 }}>
             <Text style={{ fontFamily: font.mono, fontSize: 10, letterSpacing: 1, color: color.ink3 }}>WITH THE CUSTOMER · THEY SEE THIS</Text>
             {messages.map((m) => (
-              <View key={m.id} style={m.from_customer ? { borderLeftWidth: 3, borderLeftColor: AMBER, backgroundColor: "#fbf3e6", padding: 10 } : { borderWidth: 1, borderColor: color.sand200, backgroundColor: color.sand50, padding: 10 }}>
+              <View key={m.id} style={m.from_customer ? { borderLeftWidth: 3, borderLeftColor: AMBER, backgroundColor: "#fbf3e6", padding: 10, borderRadius: 12 } : { borderWidth: 1, borderColor: color.sand200, backgroundColor: color.sand50, padding: 10, borderRadius: 12 }}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
                   <Text style={{ flex: 1, fontFamily: font.uiSemibold, fontSize: 12.5, color: color.ink }}>{m.from_customer ? `${m.name} · customer` : m.name}</Text>
                   <Text style={{ fontFamily: font.mono, fontSize: 10, color: color.ink3 }}>{hhmm(m.at)}</Text>
@@ -124,8 +125,8 @@ export function CustomerLink({ ticket, orgId, canShare, refreshKey, contactName 
             ))}
             {canShare && link && (
               <View style={{ flexDirection: "row", gap: 8 }}>
-                <TextInput value={reply} onChangeText={setReply} placeholder="Write to the customer…" placeholderTextColor="#9aa39f" multiline maxLength={2000} style={{ flex: 1, minHeight: 44, maxHeight: 120, borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper, paddingHorizontal: 10, paddingVertical: 10, fontFamily: font.ui, fontSize: 14.5, color: color.ink }} />
-                <Pressable onPress={() => void send()} disabled={busy || !reply.trim()} accessibilityLabel="Send to the customer" style={{ width: 44, alignItems: "center", justifyContent: "center", backgroundColor: AMBER, opacity: busy || !reply.trim() ? 0.4 : 1 }}>
+                <TextInput value={reply} onChangeText={setReply} placeholder="Write to the customer…" placeholderTextColor="#9aa39f" multiline maxLength={2000} style={{ flex: 1, minHeight: 44, maxHeight: 120, borderWidth: 1, borderColor: color.sand300, backgroundColor: "rgba(255,253,249,0.86)", paddingHorizontal: 10, paddingVertical: 10, fontFamily: font.ui, fontSize: 14.5, color: color.ink, borderRadius: 12 }} />
+                <Pressable onPress={() => void send()} disabled={busy || !reply.trim()} accessibilityLabel="Send to the customer" style={{ width: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: AMBER, opacity: busy || !reply.trim() ? 0.4 : 1 }}>
                   <Icon name="Send" size={18} color={color.paper} />
                 </Pressable>
               </View>

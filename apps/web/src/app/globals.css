@@ -2,12 +2,20 @@
 
 /* ─────────────────────────────────────────────────────────────
    Snaglist design tokens
-   Dark green · white · beige. Sharp corners are the house style:
-   the radius scale is removed so nothing rounds by accident.
-   Curves exist only where an object is genuinely round.
+   Dark green · white · beige. The console is moving from sharp
+   paper to frosted glass (2026-12-05, the client's call): the
+   radius scale is back for the glass look (see "Glass" below),
+   which is on the Overview first, for approval.
    ───────────────────────────────────────────────────────────── */
 @theme {
   --radius-*: initial;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-3xl: 30px;
 
   /* Forest — the brand. 700 is the logo colour. */
   --color-forest-50: #eef4f0;
@@ -1161,6 +1169,1101 @@
     opacity: 0;
     transform: translate(-50%, -50%) scale(1.9);
   }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Glass (2026-12-05, the client asked for it). Frosted panels
+   over a softly lit backdrop, keeping forest, sand and the kits.
+   Readability first: glass that carries text stays at least
+   ~62% paper, the backdrop stays light and low in contrast, and
+   every panel has a bright top edge and a faint ink hairline, so
+   it reads as a surface without being opaque. Glass never sits
+   on glass with its own blur (a blurred parent is the backdrop
+   for its children): inner tiles are translucent paper instead.
+   Scoped to `[data-look="glass"]` (LookScope) while the Overview
+   is up for approval.
+   ───────────────────────────────────────────────────────────── */
+@layer components {
+  .glass {
+    position: relative;
+    isolation: isolate;
+    border-radius: var(--radius-2xl);
+    background: linear-gradient(160deg, rgb(255 253 249 / 0.8), rgb(255 253 249 / 0.64));
+    -webkit-backdrop-filter: blur(22px) saturate(1.6);
+    backdrop-filter: blur(22px) saturate(1.6);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.95),
+      inset 0 0 0 1px rgb(255 255 255 / 0.45),
+      0 0 0 1px rgb(16 36 31 / 0.07),
+      0 2px 6px -2px rgb(16 36 31 / 0.06),
+      0 28px 50px -30px rgb(16 36 31 / 0.38);
+  }
+
+  /* A soft light that follows the pointer across the glass (SheenRoot sets --mx/--my). Under the content. */
+  .glass::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.5s var(--ease-soft);
+    background: radial-gradient(460px circle at var(--mx, 50%) var(--my, 0%), rgb(255 255 255 / 0.7), transparent 62%);
+  }
+  .glass:hover::after {
+    opacity: 1;
+  }
+
+  /* Deep forest glass: the brief, tooltips, the sidebar. */
+  .glass-dark {
+    position: relative;
+    isolation: isolate;
+    border-radius: var(--radius-2xl);
+    color: var(--color-on-dark);
+    background: linear-gradient(155deg, rgb(26 79 67 / 0.92), rgb(10 33 28 / 0.9));
+    -webkit-backdrop-filter: blur(22px) saturate(1.4);
+    backdrop-filter: blur(22px) saturate(1.4);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.16),
+      inset 0 0 0 1px rgb(255 255 255 / 0.06),
+      0 26px 50px -26px rgb(10 33 28 / 0.6);
+  }
+
+  /* Tiles and rows inside a glass panel: translucent paper, no blur of their own. */
+  .glass-inset {
+    border-radius: var(--radius-lg);
+    background: rgb(255 253 249 / 0.66);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      0 0 0 1px rgb(16 36 31 / 0.06),
+      0 8px 18px -12px rgb(16 36 31 / 0.28);
+    transition:
+      box-shadow 0.35s var(--ease-soft),
+      translate 0.35s var(--ease-soft),
+      background-color 0.35s var(--ease-soft);
+  }
+  a.glass-inset:hover,
+  .glass-inset.lift:hover {
+    translate: 0 -2px;
+    background: rgb(255 253 249 / 0.9);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 1),
+      0 0 0 1px rgb(16 36 31 / 0.08),
+      0 16px 30px -16px rgb(16 36 31 / 0.35);
+  }
+
+  /*
+   * A glass icon: a tile in the thing's colour, tilted behind, and a frosted
+   * face in front that lets the colour glow through (--hue, --s for size).
+   * The face blurs only what's in its own panel, which is the tile behind it.
+   */
+  .glass-icon {
+    position: relative;
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: var(--s, 40px);
+    height: var(--s, 40px);
+    color: var(--hue);
+  }
+  .glass-icon::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 32%;
+    background: linear-gradient(140deg, color-mix(in oklab, var(--hue) 55%, white), var(--hue));
+    transform: translate(20%, -18%) rotate(10deg) scale(0.84);
+    transition: transform 0.5s var(--ease-soft);
+  }
+  .glass-icon > .face {
+    position: absolute;
+    inset: 0;
+    border-radius: 32%;
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.82), rgb(255 255 255 / 0.4));
+    -webkit-backdrop-filter: blur(5px) saturate(1.4);
+    backdrop-filter: blur(5px) saturate(1.4);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 1),
+      inset 0 0 0 1px rgb(255 255 255 / 0.6),
+      0 8px 16px -8px color-mix(in oklab, var(--hue) 70%, transparent);
+  }
+  .glass-icon > svg {
+    position: relative;
+  }
+  .glass:hover .glass-icon::before,
+  .glass-inset:hover .glass-icon::before {
+    transform: translate(26%, -24%) rotate(16deg) scale(0.86);
+  }
+
+  /* Segmented control on glass: the active part is a raised paper lozenge that slides. */
+  .glass-seg {
+    position: relative;
+    display: inline-flex;
+    padding: 4px;
+    border-radius: var(--radius-md);
+    background: rgb(16 36 31 / 0.06);
+    box-shadow: inset 0 1px 2px rgb(16 36 31 / 0.08);
+  }
+  .glass-seg-thumb {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    border-radius: 9px;
+    background: var(--color-paper);
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 1) inset,
+      0 0 0 1px rgb(16 36 31 / 0.06),
+      0 4px 10px -4px rgb(16 36 31 / 0.3);
+    transition:
+      left 0.45s var(--ease-soft),
+      width 0.45s var(--ease-soft);
+  }
+
+  /* The lit backdrop behind the glass: sand with slow, blurred lights in house and kit colours. */
+  .glass-world {
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    overflow: hidden;
+    pointer-events: none;
+    background:
+      radial-gradient(110% 80% at 50% -20%, #fdf9f1 0%, transparent 60%),
+      linear-gradient(180deg, #f4eee3 0%, #ede4d3 100%);
+  }
+  .glass-world > span {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--w);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--c);
+    opacity: var(--o, 0.5);
+    filter: blur(80px);
+    will-change: transform;
+    animation: glass-drift var(--dur, 40s) ease-in-out var(--d, 0s) infinite alternate;
+  }
+
+  /* The live SLA ticket, in glass: the same stub and notches (the user's exception), now rounded. */
+  .sla-glass {
+    --n: 10px;
+    --cut: 206px;
+    -webkit-mask:
+      radial-gradient(circle var(--n) at 0 var(--cut), #0000 calc(var(--n) - 0.5px), #000 var(--n)) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--n) at 100% var(--cut), #0000 calc(var(--n) - 0.5px), #000 var(--n)) right / 51% 100% no-repeat;
+    mask:
+      radial-gradient(circle var(--n) at 0 var(--cut), #0000 calc(var(--n) - 0.5px), #000 var(--n)) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--n) at 100% var(--cut), #0000 calc(var(--n) - 0.5px), #000 var(--n)) right / 51% 100% no-repeat;
+  }
+  .sla-glass-perf {
+    position: absolute;
+    pointer-events: none;
+    left: calc(var(--n) + 10px);
+    right: calc(var(--n) + 10px);
+    top: calc(var(--cut) - 1.5px);
+    height: 3px;
+    background: radial-gradient(circle, rgb(16 36 31 / 0.22) 1.2px, transparent 1.6px) left center / 8px 3px repeat-x;
+  }
+  @container sla (width >= 44rem) {
+    .sla-glass {
+      --cut: 300px;
+      -webkit-mask:
+        radial-gradient(circle var(--n) at var(--cut) 0, #0000 calc(var(--n) - 0.5px), #000 var(--n)) top / 100% 51% no-repeat,
+        radial-gradient(circle var(--n) at var(--cut) 100%, #0000 calc(var(--n) - 0.5px), #000 var(--n)) bottom / 100% 51% no-repeat;
+      mask:
+        radial-gradient(circle var(--n) at var(--cut) 0, #0000 calc(var(--n) - 0.5px), #000 var(--n)) top / 100% 51% no-repeat,
+        radial-gradient(circle var(--n) at var(--cut) 100%, #0000 calc(var(--n) - 0.5px), #000 var(--n)) bottom / 100% 51% no-repeat;
+    }
+    .sla-glass-perf {
+      left: calc(var(--cut) - 1.5px);
+      right: auto;
+      top: calc(var(--n) + 10px);
+      bottom: calc(var(--n) + 10px);
+      width: 3px;
+      height: auto;
+      background: radial-gradient(circle, rgb(16 36 31 / 0.22) 1.2px, transparent 1.6px) center top / 3px 8px repeat-y;
+    }
+  }
+}
+
+@keyframes glass-drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(var(--tx, 8%), var(--ty, 6%), 0) scale(1.18);
+  }
+}
+
+/* The ring on the SLA health gauge sweeps in (pathLength = 1). */
+@keyframes ring-sweep {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Logging a ticket (2026-12-05): the desk cards and their little
+   scenes, Snag AI's working shimmer, the typing caret, and the
+   "logged" stamp. Scenes only move while a card is hovered or
+   focused; their still frame is the whole picture, so reduced
+   motion loses nothing.
+   ───────────────────────────────────────────────────────────── */
+@keyframes wave-out {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+
+@keyframes road-run {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+@keyframes van-bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -1.5px;
+  }
+}
+
+@keyframes speed-line {
+  from {
+    opacity: 0.7;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+}
+
+/* A line of code (pathLength 1): there, backspaced, typed again, held. */
+@keyframes code-line {
+  0%,
+  12% {
+    stroke-dashoffset: 0;
+  }
+  24% {
+    stroke-dashoffset: 1;
+  }
+  52%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes float-y {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -5px;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes caret {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+/* The stage (logging a ticket): see "The stage" in the components layer. */
+@property --stage-hue {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #1a4f43;
+}
+
+@keyframes stage-veil-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes stage-veil-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes stage-body-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+
+@keyframes stage-body-out {
+  to {
+    opacity: 0;
+    transform: scale(1.015);
+    filter: blur(6px);
+  }
+}
+
+@keyframes portal-in {
+  from {
+    opacity: 0;
+    transform: translateY(90px) rotateX(26deg) scale(0.86);
+    filter: blur(12px);
+  }
+}
+
+@keyframes portal-away {
+  to {
+    opacity: 0;
+    transform: translateY(120px) scale(0.82);
+    filter: blur(14px);
+  }
+}
+
+@keyframes shine {
+  from {
+    transform: translateX(-160%) skewX(-20deg);
+  }
+  to {
+    transform: translateX(300%) skewX(-20deg);
+  }
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--from, 44px)) scale(1.02);
+    filter: blur(12px);
+  }
+}
+
+@keyframes step-out {
+  to {
+    opacity: 0;
+    transform: translateY(var(--to, -36px)) scale(0.97);
+    filter: blur(12px);
+  }
+}
+
+@keyframes word-blur {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(0.35em);
+  }
+}
+
+@keyframes hl-in {
+  from {
+    background-size: 0% 100%;
+    box-shadow: inset 0 0 0 transparent;
+  }
+}
+
+@keyframes land {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes aura {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1.5px var(--a),
+      0 0 18px -6px var(--a);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px var(--a),
+      0 0 34px -2px var(--a);
+  }
+}
+
+@keyframes scan {
+  from {
+    transform: translateY(-110%);
+  }
+  to {
+    transform: translateY(240%);
+  }
+}
+
+@keyframes vignette {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+@keyframes orbit {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* Our dropdown lists (FilterSelect) open from their button. */
+@keyframes menu-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+
+@keyframes menu-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+
+@keyframes ai-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgb(75 63 209 / 0.3),
+      0 0 0 0 rgb(75 63 209 / 0);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgb(75 63 209 / 0.45),
+      0 0 0 6px rgb(75 63 209 / 0.1);
+  }
+}
+
+@layer components {
+  /* ── The stage: logging a ticket takes over the screen ── */
+  .stage {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    --stage-hue: #1a4f43;
+    transition: --stage-hue 0.9s var(--ease-soft);
+  }
+  /* The app behind, blurred and dimmed under a forest veil lit in the desk's colour. */
+  .stage-veil {
+    position: absolute;
+    inset: 0;
+    -webkit-backdrop-filter: blur(28px) saturate(1.25);
+    backdrop-filter: blur(28px) saturate(1.25);
+    background:
+      radial-gradient(75% 60% at 50% -10%, color-mix(in oklab, var(--stage-hue) 48%, transparent), transparent 72%),
+      radial-gradient(60% 45% at 50% 112%, color-mix(in oklab, var(--stage-hue) 26%, transparent), transparent 70%),
+      linear-gradient(180deg, rgb(7 24 20 / 0.72), rgb(7 24 20 / 0.86));
+    animation: stage-veil-in 0.6s var(--ease-soft) both;
+  }
+  .stage-lights {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .stage-lights > span {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--w);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: color-mix(in oklab, var(--stage-hue) var(--mix, 80%), white);
+    opacity: var(--o, 0.4);
+    filter: blur(90px);
+    will-change: transform;
+    animation: glass-drift var(--dur, 40s) ease-in-out var(--d, 0s) infinite alternate;
+  }
+  /* A soft light that follows the pointer across the dark. */
+  .stage-spot {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(560px circle at var(--sx, 50%) var(--sy, 28%), rgb(255 253 249 / 0.075), transparent 65%);
+  }
+  .stage-grain {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.5;
+    mix-blend-mode: soft-light;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  /*
+   * One screen, no page scroll (the user's rule): the rail on top, the
+   * scene filling the middle, Back and Continue at the bottom. Phones,
+   * where a scene can't fit, scroll the whole body instead.
+   */
+  .stage-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 253 249 / 0.22) transparent;
+    animation: stage-body-in 0.7s var(--ease-soft) 0.06s both;
+  }
+  @media (min-width: 1024px) {
+    .stage-body {
+      overflow: hidden;
+    }
+  }
+  /* A list inside a scene that may be longer than its box: a thin scrollbar of its own. */
+  .stage-scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(16 36 31 / 0.18) transparent;
+  }
+  .stage-scroll-dark {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 253 249 / 0.22) transparent;
+  }
+  .stage[data-instant] .stage-veil,
+  .stage[data-instant] .stage-body {
+    animation: none;
+  }
+  .stage[data-leaving] .stage-veil {
+    animation: stage-veil-out 0.36s var(--ease-soft) forwards;
+  }
+  .stage[data-leaving] .stage-body {
+    animation: stage-body-out 0.3s var(--ease-soft) forwards;
+  }
+
+  /* ── Desk portals ── */
+  .portal-wrap {
+    position: relative;
+    animation: portal-in 0.95s var(--ease-soft) both;
+    animation-delay: calc(var(--i, 0) * 110ms + 180ms);
+  }
+  .portal {
+    --rx: 0deg;
+    --ry: 0deg;
+    --lift: 0px;
+    --sc: 1;
+    transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift)) scale(var(--sc));
+    transition:
+      transform 0.55s var(--ease-soft),
+      opacity 0.5s var(--ease-soft),
+      filter 0.5s var(--ease-soft),
+      box-shadow 0.55s var(--ease-soft);
+  }
+  .portal:hover,
+  .portal:focus-visible {
+    --lift: -14px;
+    --sc: 1.035;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.95),
+      0 0 0 1px color-mix(in oklab, var(--hue) 45%, transparent),
+      0 60px 100px -46px var(--hue),
+      0 0 80px -24px color-mix(in oklab, var(--hue) 70%, transparent);
+  }
+  /* The others step back while one is under the pointer. */
+  .portals:has(.portal:hover) .portal:not(:hover) {
+    --sc: 0.95;
+    opacity: 0.45;
+    filter: blur(2.5px) saturate(0.6);
+  }
+  .portal-floor {
+    position: absolute;
+    left: 14%;
+    right: 14%;
+    bottom: -30px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--hue);
+    filter: blur(28px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s var(--ease-soft);
+  }
+  .portal:hover ~ .portal-floor {
+    opacity: 0.6;
+  }
+  .portal[data-away] {
+    animation: portal-away 0.5s var(--ease-soft) forwards;
+  }
+  /* A band of light that crosses a card once as the pointer arrives. */
+  .shine {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .shine::before {
+    content: "";
+    position: absolute;
+    top: -30%;
+    bottom: -30%;
+    left: 0;
+    width: 38%;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+    transform: translateX(-160%) skewX(-20deg);
+  }
+  :hover > .shine::before,
+  :focus-visible > .shine::before,
+  .shine[data-run]::before {
+    animation: shine 0.95s var(--ease-soft);
+  }
+  /* Scenes set their loops inline; these win over that (important beats inline). */
+  .portal .scene-move {
+    animation-play-state: paused !important;
+  }
+  .portal:hover .scene-move,
+  .portal:focus-visible .scene-move,
+  [data-intro] .portal .scene-move {
+    animation-play-state: running !important;
+  }
+
+  /* ── Steps ── */
+  .step-enter {
+    animation: step-in 0.65s var(--ease-soft) both;
+  }
+  .step-leave {
+    animation: step-out 0.36s var(--ease-soft) forwards;
+  }
+  /* Words arriving out of a blur, one after another (--i, --d). */
+  .word-blur {
+    display: inline-block;
+    white-space: pre;
+    animation: word-blur 0.55s var(--ease-soft) both;
+    animation-delay: calc(var(--d, 0s) + var(--i, 0) * 24ms);
+  }
+  .magnet {
+    transition: translate 0.35s var(--ease-soft);
+  }
+
+  /* ── The notes: what was understood is marked as you type ── */
+  .notes-mirror mark {
+    color: transparent;
+    border-radius: 5px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    background: linear-gradient(var(--c), var(--c)) no-repeat 0 0 / 100% 100%;
+    box-shadow: inset 0 -2px 0 var(--line);
+    animation: hl-in 0.5s var(--ease-soft) both;
+  }
+
+  /* ── The ticket being built: a holographic glass card ── */
+  .holo {
+    --rx: 0deg;
+    --ry: 0deg;
+    --px: 50;
+    --py: 30;
+    transform: perspective(1000px) rotateX(var(--rx)) rotateY(var(--ry));
+    transition: transform 0.6s var(--ease-soft);
+  }
+  .holo::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: inherit;
+    pointer-events: none;
+    mix-blend-mode: soft-light;
+    background: linear-gradient(115deg, transparent calc(var(--px) * 1% - 32%), rgb(255 255 255 / 0.7) calc(var(--px) * 1%), transparent calc(var(--px) * 1% + 32%));
+  }
+  .holo-edge {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    padding: 1.5px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(from calc(var(--px) * 3.6deg), var(--hue), #e3b874, #4b3fd1, #a6dcd8, var(--hue));
+    opacity: 0.75;
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+  .land {
+    animation: land 0.6s var(--ease-soft) both;
+  }
+  /* A slow glow for whoever Snag AI suggests (--a). */
+  .aura {
+    animation: aura 2.6s ease-in-out infinite;
+  }
+  /* Corner brackets that close in on a card: Snag AI locking on. */
+  .lock > i {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border: 0 solid var(--lock, #4b3fd1);
+    opacity: 0;
+    transition:
+      opacity 0.3s var(--ease-soft),
+      translate 0.45s var(--ease-soft);
+    pointer-events: none;
+  }
+  .lock > i:nth-child(1) {
+    top: -6px;
+    left: -6px;
+    border-top-width: 2.5px;
+    border-left-width: 2.5px;
+    border-top-left-radius: 8px;
+    translate: -10px -10px;
+  }
+  .lock > i:nth-child(2) {
+    top: -6px;
+    right: -6px;
+    border-top-width: 2.5px;
+    border-right-width: 2.5px;
+    border-top-right-radius: 8px;
+    translate: 10px -10px;
+  }
+  .lock > i:nth-child(3) {
+    bottom: -6px;
+    left: -6px;
+    border-bottom-width: 2.5px;
+    border-left-width: 2.5px;
+    border-bottom-left-radius: 8px;
+    translate: -10px 10px;
+  }
+  .lock > i:nth-child(4) {
+    bottom: -6px;
+    right: -6px;
+    border-bottom-width: 2.5px;
+    border-right-width: 2.5px;
+    border-bottom-right-radius: 8px;
+    translate: 10px 10px;
+  }
+  .lock:hover > i,
+  .lock[data-locked] > i {
+    opacity: 1;
+    translate: 0 0;
+  }
+  /* Snag AI writing: a violet light passing down the panel. */
+  .scanline {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .scanline::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    height: 45%;
+    background: linear-gradient(180deg, transparent, rgb(75 63 209 / 0.14), transparent);
+    animation: scan 1.7s linear infinite;
+  }
+  /* The screen's edges flash once in a colour (--v), for an Immediate priority. */
+  .vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    pointer-events: none;
+    box-shadow: inset 0 0 180px 50px var(--v);
+    animation: vignette 1.1s ease-in-out 2 both;
+  }
+  /* Snag AI's three nodes circling while it works. */
+  .orbit {
+    animation: orbit 2.8s linear infinite;
+  }
+
+  /* ── All tickets ── */
+  /* A ticket card glows in its desk's colour (--hue) under the pointer. */
+  .ticket-card:hover,
+  .ticket-card:focus-visible {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.95),
+      0 0 0 1px color-mix(in oklab, var(--hue) 38%, transparent),
+      0 26px 46px -26px var(--hue);
+  }
+  /* An open ticket: the list behind blurs and dims; it clears again as the ticket closes. */
+  .ticket-dialog::backdrop {
+    background: rgb(7 24 20 / 0.42);
+    -webkit-backdrop-filter: blur(10px) saturate(1.1);
+    backdrop-filter: blur(10px) saturate(1.1);
+    animation: stage-veil-in 0.45s var(--ease-soft) both;
+  }
+  .ticket-dialog[data-closing]::backdrop {
+    animation: stage-veil-out 0.42s var(--ease-soft) forwards;
+  }
+  /* Snag AI at work: soft violet lines sweeping. */
+  .ai-skeleton {
+    border-radius: 8px;
+    background: linear-gradient(90deg, rgb(75 63 209 / 0.06) 0%, rgb(75 63 209 / 0.18) 50%, rgb(75 63 209 / 0.06) 100%) 0 0 / 200% 100%;
+    animation: shimmer 1.6s linear infinite;
+  }
+
+  /* Filled in by Snag AI: a violet hairline that breathes once, then rests. */
+  .ai-filled {
+    box-shadow:
+      0 0 0 1px rgb(75 63 209 / 0.3),
+      0 0 0 0 rgb(75 63 209 / 0);
+    animation: ai-breathe 1.6s ease-in-out 2;
+  }
+
+  /* The pen while Snag AI is writing. */
+  .type-caret::after {
+    content: "";
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    margin-left: 2px;
+    vertical-align: -0.15em;
+    background: #4b3fd1;
+    animation: caret 0.9s steps(1) infinite;
+  }
+}
+
+/* Shared pieces, rounded inside the glass look. Unlayered, so they win over the sharp utilities. */
+[data-look="glass"] .tag {
+  border-radius: var(--radius-sm);
+}
+[data-look="glass"] .avatar-tile,
+[data-look="glass"] .desk-badge {
+  border-radius: 30%;
+}
+[data-look="glass"] kbd {
+  border-radius: 6px;
+}
+[data-look="glass"] main .paper-edge {
+  border-radius: var(--radius-2xl);
+  background: linear-gradient(160deg, rgb(255 253 249 / 0.8), rgb(255 253 249 / 0.64));
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    0 0 0 1px rgb(16 36 31 / 0.07),
+    0 28px 50px -30px rgb(16 36 31 / 0.38);
+}
+[data-look="glass"] main .paper-edge :is(button, a) {
+  border-radius: 6px;
+}
+
+/* The map's own chrome, rounded on glass: the zoom stack and its little labels. Pins keep their shape. */
+[data-look="glass"] .map-controls {
+  overflow: hidden;
+  border-radius: 12px;
+  border-color: rgb(16 36 31 / 0.1);
+  background: rgb(255 253 249 / 0.88);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 10px 24px -12px rgb(16 36 31 / 0.4);
+}
+[data-look="glass"] .map-controls > button {
+  border-color: rgb(16 36 31 / 0.08);
+}
+[data-look="glass"] .snag-map .print-label {
+  border-radius: 6px;
+}
+
+/* A client card glows in its kit (--hue) under the pointer, like a ticket card in its desk's colour. */
+[data-look="glass"] .client-card:hover,
+[data-look="glass"] .client-card:focus-visible {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    0 0 0 1px color-mix(in oklab, var(--hue) 38%, transparent),
+    0 26px 46px -26px var(--hue);
+}
+
+/*
+ * Sheets and forms on glass (Clients so far; components/clients/client-forms.tsx).
+ * The same markup stays sharp on pages that haven't moved: these classes only
+ * mean something inside [data-look="glass"]. The panel is the most opaque glass
+ * we use, since it carries a whole form.
+ */
+.sheet-glass::backdrop {
+  background: rgb(7 24 20 / 0.34);
+  -webkit-backdrop-filter: blur(8px) saturate(1.1);
+  backdrop-filter: blur(8px) saturate(1.1);
+  animation: fade-in 0.35s var(--ease-soft) both;
+}
+.sheet-panel {
+  background: linear-gradient(165deg, rgb(255 253 249 / 0.95), rgb(250 245 236 / 0.9));
+  -webkit-backdrop-filter: blur(26px) saturate(1.5);
+  backdrop-filter: blur(26px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 1),
+    inset 0 0 0 1px rgb(255 255 255 / 0.5),
+    0 0 0 1px rgb(16 36 31 / 0.08),
+    0 40px 80px -30px rgb(7 24 20 / 0.55);
+}
+[data-look="glass"] .field {
+  border-radius: 12px;
+  border-color: rgb(16 36 31 / 0.12);
+  background-color: rgb(255 253 249 / 0.85);
+  box-shadow:
+    inset 0 1px 2px rgb(16 36 31 / 0.05),
+    0 1px 0 rgb(255 255 255 / 0.9);
+  transition:
+    border-color 0.25s var(--ease-soft),
+    box-shadow 0.25s var(--ease-soft),
+    background-color 0.25s var(--ease-soft);
+}
+[data-look="glass"] .field:hover {
+  border-color: rgb(16 36 31 / 0.22);
+}
+[data-look="glass"] .field:focus,
+[data-look="glass"] .field:focus-within {
+  border-color: var(--color-forest-700);
+  background-color: var(--color-paper);
+  box-shadow: 0 0 0 3px rgb(26 79 67 / 0.14);
+}
+[data-look="glass"] .choice {
+  border-radius: 12px;
+  transition:
+    border-color 0.25s var(--ease-soft),
+    background-color 0.25s var(--ease-soft),
+    color 0.25s var(--ease-soft),
+    translate 0.25s var(--ease-soft),
+    box-shadow 0.25s var(--ease-soft);
+}
+[data-look="glass"] .choice:not([aria-pressed="true"], [aria-checked="true"]) {
+  border-color: rgb(16 36 31 / 0.12);
+  background-color: rgb(255 253 249 / 0.85);
+}
+[data-look="glass"] .choice:not([aria-pressed="true"], [aria-checked="true"]):hover {
+  translate: 0 -1px;
+  border-color: rgb(26 79 67 / 0.5);
+}
+[data-look="glass"] .choice:is([aria-pressed="true"], [aria-checked="true"]) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 8px 18px -10px rgb(16 36 31 / 0.5);
+}
+[data-look="glass"] .tick {
+  border-radius: 6px;
+}
+[data-look="glass"] .tick > .tick {
+  border-radius: 2px;
+}
+[data-look="glass"] .go {
+  border-radius: 14px;
+  background-image: linear-gradient(160deg, color-mix(in oklab, #1a4f43 72%, white), #1a4f43 60%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 16px 30px -16px #1a4f43;
+  transition:
+    translate 0.3s var(--ease-soft),
+    filter 0.3s var(--ease-soft);
+}
+[data-look="glass"] .go:hover:not(:disabled) {
+  translate: 0 -1px;
+  filter: brightness(1.08);
+}
+[data-look="glass"] .alt {
+  border-radius: 14px;
+  border-color: rgb(179 38 30 / 0.22);
+  background-color: rgb(255 253 249 / 0.7);
+}
+[data-look="glass"] .alt:hover:not(:disabled) {
+  border-color: rgb(179 38 30 / 0.6);
+  background-color: rgb(251 233 230 / 0.8);
+}
+[data-look="glass"] .boxed {
+  border-radius: 16px;
+  border-color: rgb(16 36 31 / 0.1);
+}
+[data-look="glass"] .boxed.menu {
+  top: calc(100% + 6px);
+  border-top-width: 1px;
+  border-color: rgb(16 36 31 / 0.1);
+  padding: 4px;
+  box-shadow: 0 22px 40px -20px rgb(10 33 28 / 0.5);
+}
+[data-look="glass"] .boxed.menu button {
+  border-radius: 10px;
+}
+[data-look="glass"] .note-bad {
+  border-left-width: 0;
+  border-radius: 12px;
+  box-shadow: inset 3px 0 0 var(--color-breach);
+}
+
+/* The shell, floating in glass. */
+[data-look="glass"] .shell-sidebar {
+  inset: 12px auto 12px 12px;
+  width: 248px;
+}
+[data-look="glass"] .shell-sidebar > div {
+  border-radius: 28px;
+  background: linear-gradient(170deg, rgb(26 79 67 / 0.9), rgb(10 33 28 / 0.92));
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 0 0 1px rgb(255 255 255 / 0.06),
+    0 30px 60px -30px rgb(10 33 28 / 0.65);
+}
+[data-look="glass"] .shell-topbar {
+  top: 12px;
+  height: 64px;
+  margin: 12px 16px 0 4px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 22px;
+  background: rgb(255 253 249 / 0.6);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    0 0 0 1px rgb(16 36 31 / 0.07),
+    0 18px 40px -28px rgb(16 36 31 / 0.4);
+}
+[data-look="glass"] .shell-topbar :is(input, button, a),
+[data-look="glass"] .shell-mobilebar :is(input, button, a) {
+  border-radius: 14px;
+}
+[data-look="glass"] .shell-mobilebar {
+  top: 8px;
+  margin: 8px 8px 0;
+  border: 0;
+  border-radius: 18px;
+  background: rgb(255 253 249 / 0.66);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    0 0 0 1px rgb(16 36 31 / 0.07),
+    0 14px 30px -20px rgb(16 36 31 / 0.4);
+}
+[data-look="glass"] .shell-tabbar {
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  border: 0;
+  border-radius: 24px;
+  background: rgb(255 253 249 / 0.7);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    0 0 0 1px rgb(16 36 31 / 0.07),
+    0 18px 40px -20px rgb(16 36 31 / 0.45);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -27,8 +27,25 @@ export const KITS: Kit[] = [
 /** Forest and sand are the house colours: nobody wears them. */
 const WORN = KITS.filter((k) => k.name !== "Forest" && k.name !== "Sand");
 
-/** The same id always gets the same kit. */
+/*
+ * Each member's own kit (2026-12-08): memberships.kit, chosen by the
+ * database when they join so nobody in a workspace shares a colour while
+ * there are kits to go round. The apps remember the workspace's kits as soon
+ * as they know who's signed in (rememberKits); anyone not in the list
+ * (clients, desks, someone just added) falls back to the hash below, which
+ * is also how the database picks a newcomer's first choice.
+ */
+const assigned = new Map<string, number>();
+
+/** Remember who wears which kit (user id → index into KITS). */
+export function rememberKits(kits: Record<string, number | null | undefined>) {
+  for (const [id, k] of Object.entries(kits)) if (typeof k === "number" && KITS[k] && WORN.includes(KITS[k]!)) assigned.set(id, k);
+}
+
+/** The same id always gets the same kit: their assigned one, else from the id. */
 export function kitFor(id: string): Kit {
+  const own = assigned.get(id);
+  if (own !== undefined) return KITS[own]!;
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
   const kit = KITS[(h >>> 0) % KITS.length]!;

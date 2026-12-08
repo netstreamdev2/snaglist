@@ -10,6 +10,7 @@ import { PriorityMark, SlaChip } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { moveTicket } from "@/app/actions/tickets";
 import type { Ticket, TicketStatus } from "@/lib/mock-data";
+import { PrivateTag } from "@/components/tickets/private-picker";
 
 /* ─────────────────────────────────────────────────────────────
    The field desk. A pipeline bar (to dispatch → on the way → on site →
@@ -134,6 +135,7 @@ function JobRow({ t, me, isAdmin, readOnly, index, signoff }: { t: Ticket; me: s
           <Link href={`/tickets?ticket=${t.code}`} className="group min-w-0">
             <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <span className="font-mono text-[12px] font-semibold whitespace-nowrap text-ink">{t.code}</span>
+              {t.private && <PrivateTag className="h-5 text-[10.5px]" />}
               <PriorityMark priority={t.priority} level={t.level} />
               {t.status !== "done" && t.slaMinutesLeft !== undefined && <SlaChip left={t.slaMinutesLeft} total={t.slaTotal ?? 60} />}
             </p>

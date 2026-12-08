@@ -11,6 +11,7 @@ import { hasMapbox, MAPBOX_TOKEN, newSession, retrieve, route, suggest, type Rou
 import { useAuth } from "@/lib/session";
 import { color, font } from "@/lib/theme";
 import { here, km, logWholeTrip, type Place } from "@/lib/trips";
+import { glassBackdrop } from "@/components/glass";
 
 if (hasMapbox) void Mapbox.setAccessToken(MAPBOX_TOKEN);
 
@@ -20,10 +21,10 @@ type End = "from" | "to";
 function Pin({ label, dark }: { label: string; dark?: boolean }) {
   return (
     <View style={{ alignItems: "center" }}>
-      <View style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center", backgroundColor: dark ? color.forest900 : color.sand400, borderWidth: 2, borderColor: color.paper }}>
+      <View style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center", backgroundColor: dark ? color.forest900 : color.sand400, borderWidth: 2, borderColor: color.paper, borderRadius: 9 }}>
         <Text style={{ fontFamily: font.monoMedium, fontSize: 12, color: dark ? color.paper : color.forest950 }}>{label}</Text>
       </View>
-      <View style={{ width: 2, height: 10, backgroundColor: dark ? color.forest900 : color.sand400 }} />
+      <View style={{ width: 2, height: 10, backgroundColor: dark ? color.forest900 : color.sand400, borderRadius: 1 }} />
     </View>
   );
 }
@@ -167,7 +168,7 @@ export default function TripRoute() {
 
   if (!hasMapbox) {
     return (
-      <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top }}>
+      <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top }}>
         <ScreenHeader eyebrow="Kilometres" title="Map route" onBack={() => goBack()} />
         <View style={{ padding: 16, gap: 12 }}>
           <T v="title">The map needs a Mapbox key</T>
@@ -187,9 +188,9 @@ export default function TripRoute() {
           setQ("");
           setHits([]);
         }}
-        style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46, paddingHorizontal: 10, backgroundColor: color.paper, borderWidth: 1, borderColor: on ? color.forest700 : color.sand300 }}
+        style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46, paddingHorizontal: 10, backgroundColor: color.paper, borderWidth: 1, borderColor: on ? color.forest700 : color.sand300, borderRadius: 12 }}
       >
-        <View style={{ width: 22, height: 22, alignItems: "center", justifyContent: "center", backgroundColor: end === "from" ? color.forest900 : color.sand400 }}>
+        <View style={{ width: 22, height: 22, alignItems: "center", justifyContent: "center", backgroundColor: end === "from" ? color.forest900 : color.sand400, borderRadius: 7 }}>
           <Text style={{ fontFamily: font.monoMedium, fontSize: 10, color: end === "from" ? color.paper : color.forest950 }}>{end === "from" ? "A" : "B"}</Text>
         </View>
         {on ? (
@@ -203,7 +204,7 @@ export default function TripRoute() {
             style={{ flex: 1, fontFamily: font.ui, fontSize: 15, color: color.ink, paddingVertical: 8 }}
           />
         ) : (
-          <Text numberOfLines={1} style={{ flex: 1, fontFamily: value ? font.uiSemibold : font.ui, fontSize: 14.5, color: value ? color.ink : color.ink3 }}>
+          <Text style={{ flex: 1, fontFamily: value ? font.uiSemibold : font.ui, fontSize: 14.5, color: value ? color.ink : color.ink3 }}>
             {value?.name ?? placeholder}
           </Text>
         )}
@@ -217,7 +218,7 @@ export default function TripRoute() {
   };
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top }}>
       <ScreenHeader eyebrow="Kilometres" title="Map route" onBack={() => goBack()} />
 
       <View style={{ paddingHorizontal: 16, gap: 6, paddingBottom: 10, zIndex: 5 }}>
@@ -227,8 +228,8 @@ export default function TripRoute() {
           <Animated.View entering={FadeIn.duration(160)} style={{ position: "absolute", left: 16, right: 16, top: editing === "from" ? 50 : 102, backgroundColor: color.paper, borderWidth: 1, borderColor: color.sand300, elevation: 8, shadowColor: "#000", shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }}>
             {hits.map((h, i) => (
               <Pressable key={h.id} onPress={() => void pick(h)} style={({ pressed }) => [{ paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: color.sand200 }, pressed && { backgroundColor: color.sand50 }]}>
-                <Text numberOfLines={1} style={{ fontFamily: font.uiSemibold, fontSize: 14.5, color: color.ink }}>{h.name}</Text>
-                {h.detail ? <Text numberOfLines={1} style={{ fontFamily: font.ui, fontSize: 12.5, color: color.ink3 }}>{h.detail}</Text> : null}
+                <Text style={{ fontFamily: font.uiSemibold, fontSize: 14.5, color: color.ink }}>{h.name}</Text>
+                {h.detail ? <Text style={{ fontFamily: font.ui, fontSize: 12.5, color: color.ink3 }}>{h.detail}</Text> : null}
               </Pressable>
             ))}
           </Animated.View>
@@ -260,7 +261,7 @@ export default function TripRoute() {
           )}
         </MapView>
         {routing && (
-          <View style={{ position: "absolute", top: 10, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: color.forest950 }}>
+          <View style={{ position: "absolute", top: 10, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: color.forest950, borderRadius: 12 }}>
             <ActivityIndicator size="small" color={color.sand400} />
             <Text style={{ fontFamily: font.mono, fontSize: 11, color: color.paper }}>Finding the road…</Text>
           </View>
@@ -269,7 +270,7 @@ export default function TripRoute() {
 
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight: 300 }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 16 }}>
         {found ? (
-          <Animated.View entering={FadeInDown.duration(280)} style={{ flexDirection: "row", backgroundColor: color.forest900 }}>
+          <Animated.View entering={FadeInDown.duration(280)} style={{ flexDirection: "row", backgroundColor: color.forest900, borderRadius: 20, overflow: "hidden" }}>
             <View style={{ flex: 1, padding: 12 }}>
               <Text style={{ fontFamily: font.mono, fontSize: 9.5, letterSpacing: 1, color: color.sand400, textTransform: "uppercase" }}>By road</Text>
               <Text style={{ fontFamily: font.monoMedium, fontSize: 28, color: color.paper }}>{km(found.km)} km</Text>
@@ -286,14 +287,14 @@ export default function TripRoute() {
         {found && (
           <>
             <PurposeGrid value={purpose} onChange={setPurpose} />
-            <TextInput value={client} onChangeText={setClient} placeholder="Client (optional)" placeholderTextColor="#9aa39f" style={{ minHeight: 46, borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper, paddingHorizontal: 12, fontFamily: font.ui, fontSize: 15, color: color.ink }} />
+            <TextInput value={client} onChangeText={setClient} placeholder="Client (optional)" placeholderTextColor="#9aa39f" style={{ minHeight: 46, borderWidth: 1, borderColor: color.sand300, backgroundColor: "rgba(255,253,249,0.86)", paddingHorizontal: 12, fontFamily: font.ui, fontSize: 15, color: color.ink, borderRadius: 12 }} />
           </>
         )}
 
         {error ? <T style={{ color: color.breach }}>{error}</T> : null}
 
         {done !== null ? (
-          <Animated.View entering={ZoomIn.duration(240)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 50, backgroundColor: color.forest700 }}>
+          <Animated.View entering={ZoomIn.duration(240)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 50, backgroundColor: color.forest700, borderRadius: 16 }}>
             <Icon name="Check" size={20} color={color.paper} />
             <Text style={{ fontFamily: font.uiBold, fontSize: 15, color: color.paper }}>{km(done)} km logged</Text>
           </Animated.View>

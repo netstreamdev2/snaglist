@@ -10,16 +10,20 @@ import type { Person } from "@/lib/mock-data";
 import { archiveClient, archiveContact, archiveSite, saveClient, saveContact, saveSite } from "@/app/actions/clients";
 import { IconClose, IconPin, IconSearch } from "@/components/icons";
 import { SiteMap } from "@/components/places/site-map";
+import { FilterSelect } from "@/components/ui/filter-select";
+import { useGlassLook } from "@/components/shell/look-scope";
 
 /*
  * The forms behind the Clients page: a client, a contact, a site. Each
  * opens in a sheet that slides in from the right (Esc or the backdrop
  * closes it). Anyone adds; admins edit and archive (the server and the
- * database check that again).
+ * database check that again). On glass pages (useGlassLook) the sheet floats
+ * as a frosted panel and the fields round off (`.field`, `.choice`, `.go`,
+ * `.alt`, `.boxed`, `.note-bad` in globals.css); elsewhere it stays sharp.
  */
 
-export const fieldCls = "h-10 w-full border border-sand-300 bg-paper px-3 text-[13.5px] text-ink outline-none transition placeholder:text-ink-3 focus:border-forest-700";
-export const areaCls = "w-full resize-y border border-sand-300 bg-paper px-3 py-2.5 text-[13.5px] leading-relaxed text-ink outline-none transition placeholder:text-ink-3 focus:border-forest-700";
+export const fieldCls = "field h-10 w-full border border-sand-300 bg-paper px-3 text-[13.5px] text-ink outline-none transition placeholder:text-ink-3 focus:border-forest-700";
+export const areaCls = "field w-full resize-y border border-sand-300 bg-paper px-3 py-2.5 text-[13.5px] leading-relaxed text-ink outline-none transition placeholder:text-ink-3 focus:border-forest-700";
 
 export function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
   return (
@@ -37,6 +41,7 @@ export function Field({ label, hint, children, className }: { label: string; hin
 export function Sheet({ open, title, eyebrow, onClose, children, footer }: { open: boolean; title: string; eyebrow?: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [closing, setClosing] = useState(false);
+  const glass = useGlassLook();
   useEffect(() => {
     const d = ref.current;
     if (open && d && !d.open) d.showModal();
@@ -48,6 +53,44 @@ export function Sheet({ open, title, eyebrow, onClose, children, footer }: { ope
     ref.current?.close();
     onClose();
   };
+  if (glass)
+    return (
+      <dialog
+        ref={ref}
+        aria-label={title}
+        onCancel={(e) => {
+          e.preventDefault();
+          close();
+        }}
+        onClick={(e) => e.target === ref.current && close()}
+        className="sheet-glass fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-[544px] overflow-visible bg-transparent p-0"
+      >
+        {open && (
+          <div
+            className={cn("sheet-panel absolute inset-3 flex flex-col overflow-hidden rounded-[28px] sm:inset-4", closing ? "drawer-out" : "drawer-right")}
+            onAnimationEnd={(e) => closing && e.target === e.currentTarget && finish()}
+          >
+            <div className="flex shrink-0 items-start gap-3 px-6 pt-6 pb-4">
+              <div className="min-w-0 flex-1">
+                {eyebrow && <p className="text-[11px] font-semibold tracking-[0.14em] text-ink-3 uppercase">{eyebrow}</p>}
+                <h2 className="mt-1 font-display text-[26px] leading-[1.1] font-[440] tracking-[-0.01em] text-ink">{title}</h2>
+              </div>
+              <button type="button" onClick={close} aria-label="Close" className="glass-inset lift grid size-10 shrink-0 place-items-center rounded-xl text-ink-2 outline-none hover:text-ink focus-visible:shadow-[0_0_0_2px_var(--color-forest-700)]">
+                <IconClose size={18} className="transition-transform duration-300 hover:rotate-90" />
+              </button>
+            </div>
+            <div aria-hidden="true" className="mx-6 h-px shrink-0 bg-[linear-gradient(90deg,transparent,rgb(16_36_31/0.12),transparent)]" />
+            <div className="stage-scroll panel-in flex-1 space-y-4 px-6 py-5">{children}</div>
+            {footer && (
+              <>
+                <div aria-hidden="true" className="mx-6 h-px shrink-0 bg-[linear-gradient(90deg,transparent,rgb(16_36_31/0.12),transparent)]" />
+                <div className="shrink-0 px-6 pt-4 pb-6">{footer}</div>
+              </>
+            )}
+          </div>
+        )}
+      </dialog>
+    );
   return (
     <dialog
       ref={ref}
@@ -81,13 +124,13 @@ export function Sheet({ open, title, eyebrow, onClose, children, footer }: { ope
 function Footer({ pending, label, onSave, onArchive, archiveLabel, error }: { pending: boolean; label: string; onSave: () => void; onArchive?: () => void; archiveLabel?: string; error: string | null }) {
   return (
     <div className="grid gap-2">
-      {error && <p className="panel-in border-l-2 border-breach bg-[#fbe9e6] px-3 py-2 text-[13px] font-medium text-breach">{error}</p>}
+      {error && <p className="note-bad panel-in border-l-2 border-breach bg-[#fbe9e6] px-3 py-2 text-[13px] font-medium text-breach">{error}</p>}
       <div className="flex gap-2">
-        <button type="button" disabled={pending} onClick={onSave} className="h-11 flex-1 bg-forest-700 text-[13.5px] font-semibold text-paper transition hover:bg-forest-800 disabled:opacity-50">
+        <button type="button" disabled={pending} onClick={onSave} className="go h-11 flex-1 bg-forest-700 text-[13.5px] font-semibold text-paper transition hover:bg-forest-800 disabled:opacity-50">
           {pending ? "Saving…" : label}
         </button>
         {onArchive && (
-          <button type="button" disabled={pending} onClick={onArchive} className="h-11 border border-sand-300 px-4 text-[13px] font-medium text-breach transition hover:border-breach disabled:opacity-50">
+          <button type="button" disabled={pending} onClick={onArchive} className="alt h-11 border border-sand-300 px-4 text-[13px] font-medium text-breach transition hover:border-breach disabled:opacity-50">
             {archiveLabel ?? "Archive"}
           </button>
         )}
@@ -100,6 +143,7 @@ function Footer({ pending, label, onSave, onArchive, archiveLabel, error }: { pe
 
 export function ClientSheet({ open, client, people, isAdmin, onClose, onSaved }: { open: boolean; client?: ClientRecord; people: Person[]; isAdmin: boolean; onClose: () => void; onSaved: (id: string) => void }) {
   const router = useRouter();
+  const glass = useGlassLook();
   const [form, setForm] = useState(() => ({
     name: client?.name ?? "",
     industry: client?.industry ?? "",
@@ -160,23 +204,37 @@ export function ClientSheet({ open, client, people, isAdmin, onClose, onSaved }:
         <span className="print-label text-ink-2">Status</span>
         <div role="radiogroup" className="grid grid-cols-4 gap-1.5">
           {(Object.keys(CLIENT_STATUS) as ClientStatus[]).map((s) => (
-            <button key={s} type="button" role="radio" aria-checked={form.status === s} onClick={() => setForm((f) => ({ ...f, status: s }))} className={cn("h-10 border text-[12.5px] font-semibold transition", form.status === s ? "text-paper" : "border-sand-300 bg-paper text-ink hover:border-forest-700")} style={form.status === s ? { background: CLIENT_STATUS[s].tone, borderColor: CLIENT_STATUS[s].tone } : undefined}>
+            <button key={s} type="button" role="radio" aria-checked={form.status === s} onClick={() => setForm((f) => ({ ...f, status: s }))} className={cn("choice h-10 border text-[12.5px] font-semibold transition", form.status === s ? "text-paper" : "border-sand-300 bg-paper text-ink hover:border-forest-700")} style={form.status === s ? { background: CLIENT_STATUS[s].tone, borderColor: CLIENT_STATUS[s].tone } : undefined}>
               {CLIENT_STATUS[s].label}
             </button>
           ))}
         </div>
       </div>
-      <Field label="Account manager">
-        <select value={form.manager} onChange={set("manager")} className={fieldCls}>
-          <option value="">Nobody yet</option>
-          {people.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-              {p.role ? ` · ${p.role}` : ""}
-            </option>
-          ))}
-        </select>
-      </Field>
+      {glass ? (
+        <div className="grid gap-1.5">
+          <span className="print-label text-ink-2">Account manager</span>
+          <FilterSelect
+            block
+            label="Account manager"
+            value={form.manager}
+            fallback=""
+            onChange={(v) => setForm((f) => ({ ...f, manager: v }))}
+            options={[{ value: "", label: "Nobody yet" }, ...people.map((p) => ({ value: p.id, label: p.role ? `${p.name} · ${p.role}` : p.name }))]}
+          />
+        </div>
+      ) : (
+        <Field label="Account manager">
+          <select value={form.manager} onChange={set("manager")} className={fieldCls}>
+            <option value="">Nobody yet</option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+                {p.role ? ` · ${p.role}` : ""}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Phone">
           <input value={form.phone} onChange={set("phone")} maxLength={40} inputMode="tel" placeholder="011 555 0178" className={cn(fieldCls, "font-mono text-[13px]")} />
@@ -237,8 +295,8 @@ export function ContactSheet({ open, clientId, clientName, contact, isAdmin, onC
           <input value={form.email} onChange={set("email")} maxLength={160} type="email" placeholder="thuli@marula.co.za" className={fieldCls} />
         </Field>
       </div>
-      <button type="button" role="checkbox" aria-checked={form.isPrimary} onClick={() => setForm((f) => ({ ...f, isPrimary: !f.isPrimary }))} className="flex w-full items-center gap-3 border border-sand-300 bg-paper p-3 text-left transition hover:border-forest-700">
-        <span className={cn("grid size-[18px] shrink-0 place-items-center border", form.isPrimary ? "border-forest-700 bg-forest-700" : "border-sand-400")}>{form.isPrimary && <span className="size-2 bg-paper" />}</span>
+      <button type="button" role="checkbox" aria-checked={form.isPrimary} onClick={() => setForm((f) => ({ ...f, isPrimary: !f.isPrimary }))} className="choice flex w-full items-center gap-3 border border-sand-300 bg-paper p-3 text-left transition hover:border-forest-700">
+        <span className={cn("tick grid size-[18px] shrink-0 place-items-center border", form.isPrimary ? "border-forest-700 bg-forest-700" : "border-sand-400")}>{form.isPrimary && <span className="tick size-2 bg-paper" />}</span>
         <span>
           <span className="block text-[13.5px] font-semibold text-ink">Primary contact</span>
           <span className="block text-[12px] text-ink-3">The first person we call. Takes over from the current one.</span>
@@ -302,21 +360,21 @@ export function SiteSheet({ open, clientId, clientName, site, isAdmin, onClose }
     <Sheet open={open} eyebrow={clientName} title={site ? `Edit ${site.name}` : "Add a site"} onClose={onClose} footer={<Footer pending={pending} error={error} label={site ? "Save site" : "Add site"} onSave={save} onArchive={site && isAdmin ? archive : undefined} archiveLabel="Remove" />}>
       {hasMapbox && (
         <div className="relative">
-          <label className="flex h-11 items-center border border-sand-300 bg-paper focus-within:border-forest-700">
+          <label className="field flex h-11 items-center border border-sand-300 bg-paper focus-within:border-forest-700">
             <span className="grid w-10 place-items-center text-ink-3">
               <IconSearch size={17} />
             </span>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find the address on the map…" className="h-full flex-1 bg-transparent pr-3 text-[13.5px] outline-none placeholder:text-ink-3" />
           </label>
           {hits.length > 0 && q.trim().length >= 3 && (
-            <ul className="panel-in absolute inset-x-0 top-full z-10 max-h-64 overflow-y-auto border border-t-0 border-forest-700 bg-paper shadow-[0_18px_30px_-18px_rgb(10_33_28/0.5)]">
+            <ul className="boxed menu panel-in absolute inset-x-0 top-full z-10 max-h-64 overflow-y-auto border border-t-0 border-forest-700 bg-paper shadow-[0_18px_30px_-18px_rgb(10_33_28/0.5)]">
               {hits.map((h) => (
                 <li key={h.id}>
                   <button type="button" onClick={() => void choose(h)} className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left hover:bg-forest-50">
                     <IconPin size={16} className="mt-0.5 shrink-0 text-forest-700" />
                     <span className="min-w-0">
-                      <span className="block truncate text-[13.5px] font-semibold text-ink">{h.name}</span>
-                      <span className="block truncate text-[11.5px] text-ink-3">{h.detail}</span>
+                      <span className="block text-[13.5px] leading-snug font-semibold text-ink">{h.name}</span>
+                      <span className="block text-[11.5px] leading-snug text-ink-3">{h.detail}</span>
                     </span>
                   </button>
                 </li>
@@ -325,7 +383,7 @@ export function SiteSheet({ open, clientId, clientName, site, isAdmin, onClose }
           )}
         </div>
       )}
-      <div className="overflow-hidden border border-sand-300 bg-paper">
+      <div className="boxed overflow-hidden border border-sand-300 bg-paper">
         <SiteMap
           points={pin ? [{ id: "pin", lat: pin.lat, lng: pin.lng, title: form.name || "This site", subtitle: form.suburb, health: "ok", open: 0 }] : []}
           selectedId={pin ? "pin" : null}

@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from "react-native";
 import Svg, { Circle, Path, Polygon } from "react-native-svg";
 import { KITS, type Kit } from "@/lib/kits";
-import { color, font, hairline } from "@/lib/theme";
+import { color, font } from "@/lib/theme";
+import { glass } from "./glass";
 import { ICONS as PORTED } from "./icon-data";
 import { EXTRA_ICONS } from "./icon-extra";
 
@@ -46,9 +47,9 @@ export function Icon({ name, size = 20, color: c = color.ink, strokeWidth = 1.6 
 
 /* ── Surfaces ───────────────────────────────────────────────── */
 
-/** A plain sharp rectangle with a hairline (the web's paper-edge). */
+/** A frosted glass panel (2026-12-05; it was a sharp paper rectangle). */
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[{ backgroundColor: color.paper, ...hairline }, style]}>{children}</View>;
+  return <View style={[glass, { borderRadius: 20 }, style]}>{children}</View>;
 }
 
 export function Button({
@@ -58,14 +59,15 @@ export function Button({
   style,
   ...p
 }: PressableProps & { label: string; icon?: IconName; tone?: "forest" | "ghost" | "danger"; style?: StyleProp<ViewStyle> }) {
-  const bg = tone === "forest" ? color.forest700 : color.paper;
   const fg = tone === "forest" ? color.paper : tone === "danger" ? color.breach : color.ink;
   return (
     <Pressable
       {...p}
       style={({ pressed }) => [
-        { minHeight: 48, paddingHorizontal: 18, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: bg },
-        tone !== "forest" && { borderWidth: 1, borderColor: color.sand300 },
+        { minHeight: 48, paddingHorizontal: 18, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 16 },
+        tone === "forest"
+          ? { backgroundColor: color.forest700, backgroundImage: "linear-gradient(160deg, #3d7364 0%, #1a4f43 60%)", boxShadow: "0px 12px 24px -12px rgba(26,79,67,0.8)" }
+          : { backgroundColor: "rgba(255,253,249,0.85)", borderWidth: 1, borderColor: "rgba(16,36,31,0.1)", borderRadius: 16, overflow: "hidden" },
         pressed && { opacity: 0.85, transform: [{ scale: 0.985 }] },
         p.disabled && { opacity: 0.5 },
         style,
@@ -77,16 +79,16 @@ export function Button({
   );
 }
 
-/** A sharp tag, never a pill. */
+/** A small rounded tag (never a pill). */
 export function Tag({ label, kit, style }: { label: string; kit?: Kit; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[{ paddingHorizontal: 6, height: 22, justifyContent: "center", borderWidth: 1, borderColor: kit ? kit.bg : color.sand300, backgroundColor: kit ? kit.bg : color.sand50 }, style]}>
+    <View style={[{ paddingHorizontal: 7, height: 22, justifyContent: "center", borderRadius: 7, borderWidth: 1, borderColor: kit ? kit.bg : "rgba(16,36,31,0.1)", backgroundColor: kit ? kit.bg : "rgba(255,253,249,0.8)" }, style]}>
       <Text style={{ fontFamily: font.monoMedium, fontSize: 9.5, letterSpacing: 0.9, textTransform: "uppercase", color: kit ? kit.fg : color.ink2 }}>{label}</Text>
     </View>
   );
 }
 
-/** Initials on a square in the person's kit. */
+/** Initials on a rounded tile in the person's kit. */
 export function Avatar({ name, kit, size = 40 }: { name: string; kit: Kit; size?: number }) {
   const initials =
     name
@@ -96,7 +98,7 @@ export function Avatar({ name, kit, size = 40 }: { name: string; kit: Kit; size?
       .slice(0, 2)
       .toUpperCase() || "?";
   return (
-    <View style={{ width: size, height: size, backgroundColor: kit.bg, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: size, height: size, borderRadius: size * 0.3, backgroundColor: kit.bg, alignItems: "center", justifyContent: "center" }}>
       <Text style={{ fontFamily: font.uiBold, fontSize: size * 0.36, color: kit.fg }}>{initials}</Text>
     </View>
   );
@@ -144,7 +146,7 @@ export function Band({
   const right = { ...away, kit: rightKit };
   const slant = 18;
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [{ height, flexDirection: "row", backgroundColor: right.kit.bg }, pressed && { opacity: 0.9 }]}>
+    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [{ height, flexDirection: "row", backgroundColor: right.kit.bg, borderRadius: 18, overflow: "hidden", boxShadow: "0px 14px 28px -16px rgba(16,36,31,0.5)" }, pressed && { opacity: 0.9 }]}>
       <View style={{ flex: 1, backgroundColor: left.kit.bg, justifyContent: "center", alignItems: "flex-end", paddingRight: 6, paddingLeft: 12 }}>
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={[variants.band, { color: left.kit.fg, textAlign: "right" }, textStyle]}>
           {left.title}
@@ -169,18 +171,18 @@ const styles = StyleSheet.create({
   bandSub: { fontFamily: font.monoMedium, fontSize: 8.5, letterSpacing: 0.8, textTransform: "uppercase", marginTop: 2 },
 });
 
-/** Header for screens pushed over the tabs: a sharp back arrow, an eyebrow and a Fraunces title. */
+/** Header for screens pushed over the tabs: a round back button, an eyebrow and a Fraunces title. */
 export function ScreenHeader({ title, eyebrow, onBack, right }: { title: string; eyebrow?: string; onBack: () => void; right?: ReactNode }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
-      <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} style={({ pressed }) => [{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }, pressed && { backgroundColor: color.sand100 }]}>
+      <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} style={({ pressed }) => [{ width: 42, height: 42, alignItems: "center", justifyContent: "center", ...glass, borderRadius: 21 }, pressed && { transform: [{ scale: 0.94 }] }]}>
         <View style={{ transform: [{ rotate: "180deg" }] }}>
           <Icon name="ArrowRight" size={18} color={color.ink} />
         </View>
       </Pressable>
       <View style={{ flex: 1 }}>
         {eyebrow ? <T v="label">{eyebrow}</T> : null}
-        <Text numberOfLines={1} style={{ fontFamily: font.display, fontSize: 24, lineHeight: 29, color: color.ink, letterSpacing: -0.3 }}>
+        <Text style={{ fontFamily: font.display, fontSize: 24, lineHeight: 29, color: color.ink, letterSpacing: -0.3 }}>
           {title}
         </Text>
       </View>

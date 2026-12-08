@@ -3,19 +3,21 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { addCategory, addChannel, removeCategory, saveMileageRate, setChannelTopic, updateMyName, updateSlaMinutes, updateWorkspaceName, type SettingsResult } from "@/app/actions/settings";
-import { IconArrowRight, IconAt, IconBell, IconChat, IconCheck, IconClose, IconHash, IconKey, IconLock, IconMail, IconPeople, IconPlus, IconRoute, IconShield, IconSliders, IconTeam, IconTicket, IconTimer, type IconProps } from "@/components/icons";
+import { addCategory, addChannel, removeCategory, saveMileageRate, saveModules, setChannelTopic, updateMyName, updateSlaMinutes, updateWorkspaceName, type SettingsResult } from "@/app/actions/settings";
+import { IconArrowRight, IconAt, IconBell, IconBox, IconBriefcase, IconHardHat, IconTerminal, IconChat, IconCheck, IconClose, IconHash, IconKey, IconLock, IconMail, IconPeople, IconPlus, IconRoute, IconShield, IconSliders, IconTeam, IconTicket, IconTimer, type IconProps } from "@/components/icons";
 import { usePeople } from "@/components/live/live-data";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/cn";
+import { MODULE_INFO, type ModuleKey, type Modules } from "@/lib/modules";
+import { roleLabels } from "@/lib/roles";
 import { kitFor } from "@/lib/kits";
 import { createClient } from "@/lib/supabase/client";
 
 export type SettingsData = {
-  me: { id: string; name: string; email: string; title: string | null; role: "admin" | "user"; lastSignIn: string | null };
+  me: { id: string; name: string; email: string; title: string | null; role: "admin" | "operations" | "user"; lastSignIn: string | null };
   notify: Record<string, boolean>;
   prefs: Record<string, string | boolean>;
-  workspace: { id: string; name: string; slug: string; plan: string; members: number; sla: Record<string, number>; categories: string[]; channels: { id: string; name: string; topic: string | null }[]; mileageRate: number | null };
+  workspace: { id: string; name: string; slug: string; plan: string; members: number; sla: Record<string, number>; categories: string[]; channels: { id: string; name: string; topic: string | null }[]; mileageRate: number | null; modules: Modules };
   isAdmin: boolean;
   support: boolean;
 };
@@ -152,7 +154,7 @@ function Profile({ me, support }: { me: SettingsData["me"]; support: boolean }) 
         <div className="min-w-0 flex-1">
           <p className="font-display text-[26px] leading-tight text-ink">{me.name}</p>
           <p className="mt-1 text-[13px] text-ink-3">
-            {me.title ?? "No job title"} · {me.role === "admin" ? "Admin" : "User"}
+            {me.title ?? "No job title"} · {roleLabels[me.role]}
           </p>
           <p className="mt-2 flex items-center gap-2 text-[12.5px] text-ink-3">
             <span className="inline-flex">
@@ -187,7 +189,7 @@ function Profile({ me, support }: { me: SettingsData["me"]; support: boolean }) 
       <Row label="Job title and role" hint="Set by your workspace's admins. A title is a label; your role decides what you can open.">
         <span className="flex gap-2">
           <span className="border border-sand-300 bg-sand-50 px-2.5 py-1 text-[12.5px] text-ink-2">{me.title ?? "No title"}</span>
-          <span className={cn("border px-2.5 py-1 text-[12.5px]", me.role === "admin" ? "border-forest-700 bg-forest-800 text-paper" : "border-sand-300 bg-sand-50 text-ink-2")}>{me.role === "admin" ? "Admin" : "User"}</span>
+          <span className={cn("border px-2.5 py-1 text-[12.5px]", me.role === "admin" ? "border-forest-700 bg-forest-800 text-paper" : "border-sand-300 bg-sand-50 text-ink-2")}>{roleLabels[me.role]}</span>
         </span>
       </Row>
     </Section>
@@ -478,6 +480,8 @@ function Workspace({ ws, can, support }: { ws: SettingsData["workspace"]; can: b
         </Row>
       </Section>
 
+      <Features ws={ws} can={can} locked={locked} />
+
       <Section id="sla" icon={IconTimer} title="SLA times" hint="How long each priority has, from the moment a ticket is logged. Waiting on a third party pauses the clock." locked={locked}>
         {PRIORITIES.map((p) => (
           <SlaRow key={p.key} p={p} minutes={ws.sla[p.key] ?? DEFAULT_SLA[p.key]!} orgId={ws.id} can={can} />
@@ -587,6 +591,50 @@ function Workspace({ ws, can, support }: { ws: SettingsData["workspace"]; can: b
         </Row>
       </Section>
     </>
+  );
+}
+
+const MODULE_ICON: Partial<Record<ModuleKey, (p: IconProps) => ReactNode>> = { field: IconHardHat, dev: IconTerminal, sales: IconBriefcase, operations: IconBox };
+
+/** Whole areas on or off for the workspace (2026-12-08): off hides them for everyone; nothing is deleted. */
+function Features({ ws, can, locked }: { ws: SettingsData["workspace"]; can: boolean; locked?: string }) {
+  const router = useRouter();
+  const [mods, setMods] = useState<Modules>(ws.modules);
+  const [res, setRes] = useState<SettingsResult | null>(null);
+  const [pending, start] = useTransition();
+  const flip = (k: ModuleKey, on: boolean) => {
+    setMods((m) => ({ ...m, [k]: on }));
+    start(async () => {
+      const r = await saveModules(ws.id, { [k]: on });
+      setRes(r);
+      if (r.ok) router.refresh();
+      else setMods((m) => ({ ...m, [k]: !on }));
+    });
+  };
+  return (
+    <Section id="features" icon={IconSliders} title="Features" hint="Switch off what this workspace doesn't use: it disappears from the menu, the desks and the phone for everyone. Nothing is deleted; switch it back on and it's all there." locked={locked}>
+      <div className="px-6 py-3">
+        <div className="divide-y divide-sand-200 border border-sand-200">
+          {MODULE_INFO.filter((x) => MODULE_ICON[x.key]).map((x) => {
+            const Icon = MODULE_ICON[x.key]!;
+            const on = mods[x.key];
+            return (
+              <div key={x.key} className="flex items-center gap-3 px-4 py-3">
+                <span className={cn("grid size-8 place-items-center", on ? "bg-forest-50 text-forest-700" : "bg-sand-100 text-ink-3")}>
+                  <Icon size={16} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-semibold text-ink">{x.label}</p>
+                  <p className="text-[12.5px] text-ink-3">{x.blurb}</p>
+                </div>
+                <Switch on={on} disabled={!can || pending} label={x.label} onChange={(v) => flip(x.key, v)} />
+              </div>
+            );
+          })}
+        </div>
+        <Note r={res} />
+      </div>
+    </Section>
   );
 }
 

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type 
 import { cn } from "@/lib/cn";
 import { SNAG_AI, type AiActResult, type AiAnswer, type AiCard, type AiTurn } from "@/lib/ai-types";
 import { prefersReducedMotion } from "@/lib/motion";
-import { AiAvatar } from "@/components/brand/ai-mark";
+import { AiAvatar, AiMark } from "@/components/brand/ai-mark";
 import { IconArrowRight, IconCheck, IconClose, IconSend } from "@/components/icons";
 import { useRecorder, type Recording } from "@/components/chat/media";
 
@@ -59,9 +59,11 @@ export function AskSnagButton() {
       onClick={() => toggleSnagAi()}
       aria-expanded={s.open}
       aria-label="Ask Snag AI (Ctrl+J)"
-      className={cn("group flex h-11 items-center gap-2.5 border pr-3.5 pl-1.5 text-sm font-semibold transition", s.open ? "border-[#4b3fd1] bg-[#efedff] text-[#2a2380]" : "border-sand-300 text-ink-2 hover:border-[#4b3fd1] hover:bg-paper hover:text-ink")}
+      title="Ask Snag AI (Ctrl + J)"
+      className={cn("group flex h-11 items-center gap-2 border pr-3.5 pl-3 text-sm font-semibold transition", s.open ? "border-[#4b3fd1] bg-[#efedff] text-[#2a2380]" : "border-sand-300 text-ink-2 hover:border-[#4b3fd1] hover:bg-paper hover:text-ink")}
     >
-      <AiAvatar size={30} thinking={s.busy} />
+      {/* Snag AI's mark on its own (no tile behind it), in its violet */}
+      <AiMark size={22} thinking={s.busy} node={SNAG_AI.bg} className="shrink-0 text-[#4b3fd1] transition-transform duration-300 group-hover:scale-110" />
       Ask
       <span className="font-mono text-[10px] text-ink-3">Ctrl J</span>
     </button>

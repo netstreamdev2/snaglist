@@ -18,7 +18,7 @@ import { createClient } from "@/lib/supabase/client";
 
 /** Who's looking: their id, whether they're an admin, and whether they may change anything (support views never). */
 export type LiveViewer = { id: string; isAdmin: boolean; readOnly: boolean };
-type Live = { tickets: Ticket[]; people: Record<string, Person>; now: string; nowMs: number; live: boolean; viewer: LiveViewer };
+type Live = { tickets: Ticket[]; people: Record<string, Person>; now: string; nowMs: number; live: boolean; viewer: LiveViewer; hiddenPrivate?: { open: number; total: number } };
 
 const LiveContext = createContext<Live>({ tickets: [], people: {}, now: localTime(0), nowMs: 0, live: false, viewer: { id: "", isAdmin: false, readOnly: true } });
 
@@ -43,7 +43,7 @@ export function minutesLeft(t: Ticket, nowMs: number) {
   return Math.round((t.dueAtMs - (t.pausedAtMs ?? nowMs)) / 60000);
 }
 
-export function LiveDataProvider({ data, orgId, viewer, children }: { data: { tickets: Ticket[]; people: Record<string, Person>; nowMs: number }; orgId: string; viewer: LiveViewer; children: ReactNode }) {
+export function LiveDataProvider({ data, orgId, viewer, children }: { data: { tickets: Ticket[]; people: Record<string, Person>; nowMs: number; hiddenPrivate?: { open: number; total: number } }; orgId: string; viewer: LiveViewer; children: ReactNode }) {
   const router = useRouter();
   const [nowMs, setNowMs] = useState(data.nowMs);
 
@@ -65,6 +65,7 @@ export function LiveDataProvider({ data, orgId, viewer, children }: { data: { ti
       .channel(`live-tickets:${orgId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "tickets", filter }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "ticket_assignees", filter }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "ticket_viewers", filter }, refresh)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "ticket_events", filter }, refresh)
       .subscribe();
     return () => {
@@ -81,6 +82,7 @@ export function LiveDataProvider({ data, orgId, viewer, children }: { data: { ti
       nowMs,
       live: true,
       viewer,
+      hiddenPrivate: data.hiddenPrivate,
     }),
     [data, nowMs, viewer],
   );

@@ -78,9 +78,9 @@ export function PinPad({ kit, onPin, disabled, onFingerprint }: { kit: Kit; onPi
         {Array.from({ length: PIN_LENGTH }, (_, i) => (
           <View
             key={i}
-            style={{ width: 50, height: 58, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: state === "wrong" ? "#e98b80" : i === pin.length || state === "right" ? color.sand400 : LINE, backgroundColor: state === "right" ? color.sand400 : color.forest950 }}
+            style={{ width: 50, height: 58, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: state === "wrong" ? "#e98b80" : i === pin.length || state === "right" ? color.sand400 : LINE, backgroundColor: state === "right" ? color.sand400 : color.forest950, borderRadius: 16 }}
           >
-            {i < pin.length && <Animated.View entering={reduced ? undefined : ZoomIn.duration(130)} style={{ width: 16, height: 16, backgroundColor: state === "wrong" ? "#e98b80" : state === "right" ? color.forest900 : color.sand400 }} />}
+            {i < pin.length && <Animated.View entering={reduced ? undefined : ZoomIn.duration(130)} style={{ width: 16, height: 16, backgroundColor: state === "wrong" ? "#e98b80" : state === "right" ? color.forest900 : color.sand400, borderRadius: 5 }} />}
           </View>
         ))}
       </Animated.View>

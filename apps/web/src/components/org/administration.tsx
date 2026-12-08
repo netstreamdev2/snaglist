@@ -19,7 +19,7 @@ import {
   type ActionResult,
 } from "@/app/actions/members";
 import { cn } from "@/lib/cn";
-import { PLATFORM_LABEL, roleBlurbs, roleLabels, type Role } from "@/lib/roles";
+import { PLATFORM_LABEL, ROLES, roleBlurbs, roleLabels, type Role } from "@/lib/roles";
 import {
   IconBadge,
   IconCheck,
@@ -80,6 +80,7 @@ export type AdminData = {
 
 const ROLE_TONE: Record<Role, string> = {
   admin: "border-forest-700 bg-forest-800 text-paper",
+  operations: "border-[#8a5a1c] bg-[#f6ead6] text-[#6b4210]",
   user: "border-sand-300 bg-sand-50 text-ink-2",
 };
 
@@ -96,7 +97,7 @@ function RoleBadge({ role }: { role: Role }) {
   );
 }
 
-const roleOptions: SelectOption[] = (["user", "admin"] as Role[]).map((r) => ({
+const roleOptions: SelectOption[] = ROLES.map((r) => ({
   value: r,
   label: roleLabels[r],
   description: roleBlurbs[r],
@@ -243,28 +244,19 @@ function describe(e: AdminData["events"][number]): ReactNode {
 }
 
 type Mark = "yes" | "no" | "own" | "ask";
-const MATRIX: { what: string; marks: [Mark, Mark, Mark]; note?: string }[] = [
-  { what: "See every workspace on Snaglist", marks: ["yes", "no", "no"] },
-  {
-    what: "See the overview, tickets, clients, sites and chat",
-    marks: ["yes", "yes", "yes"],
-  },
-  {
-    what: "Update their own jobs (status, notes, photos, sign-off)",
-    marks: ["yes", "yes", "own"],
-  },
-  {
-    what: "Log customer calls as tickets",
-    marks: ["yes", "yes", "ask"],
-    note: "Open question: can technicians and developers log tickets too?",
-  },
-  { what: "Assign and reassign tickets", marks: ["yes", "yes", "no"] },
-  { what: "Open Administration and Management", marks: ["yes", "yes", "no"] },
-  {
-    what: "Invite people and set roles and titles",
-    marks: ["yes", "yes", "no"],
-  },
-  { what: "Create workspaces", marks: ["yes", "no", "no"] },
+// Platform super admin · Admin · Operations · User (2026-12-08).
+const MATRIX: { what: string; marks: [Mark, Mark, Mark, Mark]; note?: string }[] = [
+  { what: "See workspace names, plans and counts on Snaglist", marks: ["yes", "no", "no", "no"] },
+  { what: "See the overview, tickets, clients, sites and chat", marks: ["ask", "yes", "yes", "yes"], note: "Platform super admins only while this workspace's admins open support access, read only." },
+  { what: "Log tickets, move the ones they're on, sign off jobs", marks: ["no", "yes", "yes", "yes"] },
+  { what: "Assign and reassign tickets; change desk and priority", marks: ["no", "yes", "no", "no"] },
+  { what: "Open a private ticket", marks: ["no", "own", "own", "own"], note: "Only whoever logged it, the people on it and the people picked: not even other admins." },
+  { what: "Sales: deals, revenue and renewals", marks: ["no", "yes", "yes", "no"] },
+  { what: "Operations: suppliers, deliveries and stock", marks: ["no", "yes", "yes", "no"] },
+  { what: "PA tools: notes, diary and reminders for people", marks: ["no", "yes", "no", "no"] },
+  { what: "Open Administration and Management", marks: ["no", "yes", "no", "no"] },
+  { what: "Invite people and set roles and titles", marks: ["no", "yes", "no", "no"] },
+  { what: "Create workspaces", marks: ["yes", "no", "no", "no"] },
 ];
 
 function MarkCell({ mark }: { mark: Mark }) {
@@ -758,7 +750,7 @@ export function Administration({
             className="paper-edge panel-in overflow-x-auto bg-paper"
             aria-label="Roles and access"
           >
-            <table className="w-full min-w-[680px] text-left text-[13.5px]">
+            <table className="w-full min-w-[780px] text-left text-[13.5px]">
               <thead>
                 <tr className="border-b border-sand-300">
                   <th className="p-4 font-semibold text-ink">
@@ -769,7 +761,7 @@ export function Administration({
                       {PLATFORM_LABEL}
                     </span>
                   </th>
-                  {(["admin", "user"] as Role[]).map((r) => (
+                  {(["admin", "operations", "user"] as Role[]).map((r) => (
                     <th key={r} className="w-32 p-4 text-center">
                       <RoleBadge role={r} />
                     </th>

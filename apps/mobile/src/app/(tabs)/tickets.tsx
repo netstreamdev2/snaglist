@@ -9,6 +9,7 @@ import { loadDirectory, loadTickets, type Person } from "@/lib/data";
 import { useAuth } from "@/lib/session";
 import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
+import { glass, glassInset, useTabBarSpace } from "@/components/glass";
 import { code, isOn, isOpen, sla, type Ticket } from "@/lib/tickets";
 
 type Filter = "mine" | "open" | "unassigned" | "waiting" | "closed";
@@ -16,6 +17,7 @@ type Filter = "mine" | "open" | "unassigned" | "waiting" | "closed";
 /** Every ticket in the workspace, read through row-level security, live. */
 export default function Tickets() {
   const insets = useSafeAreaInsets();
+  const bottom = useTabBarSpace();
   const { viewer } = useAuth();
   const orgId = viewer?.workspace?.id;
   const me = viewer?.id;
@@ -78,12 +80,12 @@ export default function Tickets() {
     .sort((a, b) => (filter === "closed" ? new Date(b.closedAt ?? b.updatedAt).getTime() - new Date(a.closedAt ?? a.updatedAt).getTime() : sla(a, now).msLeft - sla(b, now).msLeft));
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 16 }}>
+    <View style={{ flex: 1, backgroundColor: "transparent", paddingTop: insets.top + 16 }}>
       <View style={{ paddingHorizontal: 16, gap: 10 }}>
         <Text style={{ fontFamily: font.display, fontSize: 32, letterSpacing: -0.6, color: color.ink }}>
           Tick<Text style={{ fontFamily: font.displayItalic, color: color.forest700 }}>ets.</Text>
         </Text>
-        <View style={{ flexDirection: "row", alignItems: "center", height: 44, borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }}>
+        <View style={[glass, { flexDirection: "row", alignItems: "center", height: 48, borderRadius: 16 }]}>
           <View style={{ width: 40, alignItems: "center" }}>
             <Icon name="Search" size={17} color={color.ink3} />
           </View>
@@ -95,17 +97,17 @@ export default function Tickets() {
           ) : null}
         </View>
       </View>
-      <View style={{ borderBottomWidth: 1, borderBottomColor: color.sand300, marginTop: 6 }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16 }}>
+      {/* Status as glass chips; the chosen one is forest */}
+      <View style={{ marginTop: 10 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 6 }}>
           {tabs.map((t) => {
             const on = filter === t.key;
             const n = all.filter(pass[t.key]).length;
             return (
-              <Pressable key={t.key} onPress={() => setFilter(t.key)} style={{ paddingVertical: 11, marginRight: 18 }}>
-                <Text style={{ fontFamily: on ? font.uiSemibold : font.uiMedium, fontSize: 14, color: on ? color.ink : color.ink3 }}>
-                  {t.label} <Text style={{ fontFamily: font.mono, fontSize: 11, color: on ? color.forest700 : color.ink3 }}>{n}</Text>
+              <Pressable key={t.key} onPress={() => setFilter(t.key)} style={({ pressed }) => [on ? { backgroundColor: color.forest700, borderRadius: 14, boxShadow: "0px 8px 16px -8px rgba(26,79,67,0.8)" } : [glassInset, { borderRadius: 14 }], { height: 36, paddingHorizontal: 13, justifyContent: "center" }, pressed && { transform: [{ scale: 0.96 }] }]}>
+                <Text style={{ fontFamily: on ? font.uiBold : font.uiMedium, fontSize: 13.5, color: on ? color.paper : color.ink2 }}>
+                  {t.label} <Text style={{ fontFamily: font.monoMedium, fontSize: 11, color: on ? "rgba(255,253,249,0.8)" : color.ink3 }}>{n}</Text>
                 </Text>
-                {on && <Animated.View layout={LinearTransition} style={{ position: "absolute", left: 0, right: 0, bottom: -1, height: 2, backgroundColor: color.forest700 }} />}
               </Pressable>
             );
           })}
@@ -114,7 +116,7 @@ export default function Tickets() {
       <FlatList
         data={shown}
         keyExtractor={(t) => t.id}
-        contentContainerStyle={{ padding: 16, gap: 8, paddingBottom: 32 }}
+        contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: bottom }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

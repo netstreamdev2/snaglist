@@ -5,6 +5,7 @@ import Animated, { Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSh
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, T } from "@/components/ui";
 import { color, font } from "@/lib/theme";
+import { glassBackdrop, frostedPaper } from "@/components/glass";
 
 /*
  * The app's 404: "off the map", like the console's. 404 rolls up on
@@ -46,7 +47,7 @@ function Scan({ delay }: { delay: number }) {
     t.set(withDelay(delay, withRepeat(withTiming(1, { duration: 2400, easing: Easing.out(Easing.cubic) }), -1)));
   }, [t, delay, reduced]);
   const style = useAnimatedStyle(() => ({ opacity: reduced ? 0.35 : 0.7 * (1 - t.get()), transform: [{ scale: 0.4 + t.get() * 1.5 }] }));
-  return <Animated.View pointerEvents="none" style={[{ position: "absolute", width: 150, height: 150, borderWidth: 2, borderColor: color.forest600 }, style]} />;
+  return <Animated.View pointerEvents="none" style={[{ position: "absolute", width: 150, height: 150, borderWidth: 2, borderColor: color.forest600, borderRadius: 16 }, style]} />;
 }
 
 function Pin() {
@@ -61,10 +62,10 @@ function Pin() {
   const style = useAnimatedStyle(() => ({ opacity: o.get(), transform: [{ translateY: y.get() }] }));
   return (
     <Animated.View style={[{ position: "absolute", alignItems: "center", bottom: "50%" }, style]}>
-      <View style={{ width: 48, height: 48, backgroundColor: color.forest800, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: 48, height: 48, backgroundColor: color.forest800, alignItems: "center", justifyContent: "center", borderRadius: 15 }}>
         <Text style={{ fontFamily: font.monoMedium, fontSize: 18, color: color.sand200 }}>?</Text>
       </View>
-      <View style={{ width: 3, height: 18, backgroundColor: color.forest800 }} />
+      <View style={{ width: 3, height: 18, backgroundColor: color.forest800, borderRadius: 1.5 }} />
     </Animated.View>
   );
 }
@@ -73,7 +74,7 @@ export default function NotFound() {
   const insets = useSafeAreaInsets();
   const path = usePathname();
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 16, paddingHorizontal: 20 }}>
+    <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 16, paddingHorizontal: 20 }}>
       {/* A faint map grid */}
       <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: 0.5 }}>
         {Array.from({ length: 18 }, (_, i) => (
@@ -93,11 +94,11 @@ export default function NotFound() {
         <Drum digit={4} delay={370} />
       </View>
 
-      <View style={{ height: 230, marginTop: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, backgroundColor: "rgba(255,253,249,0.75)", overflow: "hidden" }}>
+      <View style={{ height: 230, marginTop: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, backgroundColor: "rgba(255,253,249,0.75)", overflow: "hidden", borderRadius: 16 }}>
         <Scan delay={1300} />
         <Scan delay={2100} />
         <Scan delay={2900} />
-        <View style={{ width: 9, height: 9, backgroundColor: "rgba(16,36,31,0.3)" }} />
+        <View style={{ width: 9, height: 9, backgroundColor: "rgba(16,36,31,0.3)", borderRadius: 3 }} />
         <Pin />
         <View style={{ position: "absolute", left: 12, right: 12, bottom: 10, flexDirection: "row", justifyContent: "space-between" }}>
           <Text style={{ fontFamily: font.mono, fontSize: 10.5, color: color.ink3 }}>-26.0000, 28.0000</Text>
@@ -111,7 +112,7 @@ export default function NotFound() {
         </Text>
         <T>The link may be old, or the screen has moved. Nothing is broken on your phone.</T>
         {path ? (
-          <View style={{ alignSelf: "flex-start", flexDirection: "row", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper, paddingHorizontal: 10, paddingVertical: 6, marginTop: 4 }}>
+          <View style={{ alignSelf: "flex-start", flexDirection: "row", borderWidth: 1, ...frostedPaper, paddingHorizontal: 10, paddingVertical: 6, marginTop: 4, borderRadius: 12 }}>
             <Text numberOfLines={1} style={{ fontFamily: font.mono, fontSize: 11.5, color: color.ink2, maxWidth: 230 }}>
               {path}
             </Text>

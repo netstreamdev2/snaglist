@@ -9,6 +9,7 @@ import { Card, Icon, ScreenHeader, T } from "@/components/ui";
 import { useAuth } from "@/lib/session";
 import { color, font } from "@/lib/theme";
 import { currentMonth, km, loadMyTrips, shareMonth, useTripsLive, type Trip, METHOD_LABEL } from "@/lib/trips";
+import { glassBackdrop, frostedPaper } from "@/components/glass";
 
 const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Johannesburg" });
 const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Johannesburg" });
@@ -62,7 +63,7 @@ export default function Trips() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
+    <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 6 }}>
       <ScreenHeader eyebrow="Kilometres" title="My trips" onBack={() => goBack()} />
       <SectionList
         sections={sections}
@@ -82,7 +83,7 @@ export default function Trips() {
         }
         ListHeaderComponent={
           <View style={{ gap: 12, marginBottom: 8 }}>
-            <Animated.View entering={FadeInDown.duration(320)} style={{ backgroundColor: color.forest950, padding: 16, gap: 10 }}>
+            <Animated.View entering={FadeInDown.duration(320)} style={{ backgroundColor: color.forest950, padding: 16, gap: 10, borderRadius: 16 }}>
               <Text style={{ fontFamily: font.mono, fontSize: 9.5, letterSpacing: 1, color: color.onDark3 }}>THIS MONTH</Text>
               <Text style={{ fontFamily: font.monoMedium, fontSize: 40, color: color.paper }}>
                 {km(monthKm(all, now))}
@@ -128,13 +129,13 @@ export default function Trips() {
         )}
         renderItem={({ item: t, index }) => (
           <Animated.View entering={FadeInDown.delay(Math.min(index, 8) * 40).duration(280)}>
-            <Pressable onPress={() => router.push({ pathname: "/trip", params: { mode: "edit", id: t.id } })} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", backgroundColor: color.paper, borderWidth: 1, borderColor: color.sand300 }, pressed && { backgroundColor: color.sand50 }]}>
+            <Pressable onPress={() => router.push({ pathname: "/trip", params: { mode: "edit", id: t.id } })} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", ...frostedPaper, borderWidth: 1, borderRadius: 16, overflow: "hidden" }, pressed && { backgroundColor: color.sand50 }]}>
               <View style={{ flex: 1, paddingHorizontal: 12, paddingVertical: 10, gap: 3 }}>
-                <Text numberOfLines={1} style={{ fontFamily: font.uiSemibold, fontSize: 14.5, color: color.ink }}>
+                <Text style={{ fontFamily: font.uiSemibold, fontSize: 14.5, color: color.ink }}>
                   {t.purpose}
                   {t.client ? <Text style={{ fontFamily: font.ui, color: color.ink3 }}> · {t.client}</Text> : null}
                 </Text>
-                <Text numberOfLines={1} style={{ fontFamily: font.mono, fontSize: 11, color: color.ink3 }}>
+                <Text style={{ fontFamily: font.mono, fontSize: 11, color: color.ink3 }}>
                   {time.format(new Date(t.startedAt))} · {t.startKm !== null ? `${km(t.startKm)} → ${t.endKm !== null ? km(t.endKm) : "…"}` : METHOD_LABEL[t.method]}{t.startKm !== null && t.method !== "odometer" ? ` · ${METHOD_LABEL[t.method]}` : ""}
                 </Text>
               </View>

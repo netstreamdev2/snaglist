@@ -60,6 +60,8 @@ type Row = {
   asset_id: string | null;
   asset_rec: { name: string; make_model: string | null; serial: string | null; health: "ok" | "watch" | "fault" } | null;
   ticket_assignees: { user_id: string; is_lead: boolean }[] | null;
+  private: boolean;
+  ticket_viewers: { user_id: string }[] | null;
 };
 
 /** A Postgres interval as PostgREST prints it ("2 days 01:02:03.4", "00:41:10"), in minutes. */
@@ -71,19 +73,22 @@ export function intervalMinutes(v: string | null | undefined) {
   return days * 1440 + clock;
 }
 
-export type LiveData = { tickets: Ticket[]; people: Record<string, Person>; now: string; nowMs: number };
+/** `hiddenPrivate`: for admins, how many private tickets they aren't on (they never see which). */
+export type LiveData = { tickets: Ticket[]; people: Record<string, Person>; now: string; nowMs: number; hiddenPrivate?: { open: number; total: number } };
 
-export async function loadLiveData(orgId: string, me: string): Promise<LiveData> {
+export async function loadLiveData(orgId: string, me: string, isAdmin = false): Promise<LiveData> {
   const supabase = await createClient();
-  const [t, m] = await Promise.all([
+  const [t, m, hidden] = await Promise.all([
     supabase
       .from("tickets")
-      .select("id, number, title, details, desk, priority, category, status, client, site, assignee, created_by, created_at, sla_due_at, sla_paused_at, closed_at, sla_met, waiting_on, waiting_ref, waiting_since, sla_paused_total, resolution, closed_by, reopened_at, reopen_count, client_id, site_id, contact_id, contact:client_contacts(name, role, phone, email), site_rec:client_sites(address, suburb, access_notes), asset_id, asset_rec:site_assets(name, make_model, serial, health), ticket_assignees(user_id, is_lead)")
+      .select("id, number, title, details, desk, priority, category, status, client, site, assignee, created_by, created_at, sla_due_at, sla_paused_at, closed_at, sla_met, waiting_on, waiting_ref, waiting_since, sla_paused_total, resolution, closed_by, reopened_at, reopen_count, client_id, site_id, contact_id, contact:client_contacts(name, role, phone, email), site_rec:client_sites(address, suburb, access_notes), asset_id, asset_rec:site_assets(name, make_model, serial, health), ticket_assignees(user_id, is_lead), private, ticket_viewers(user_id)")
       .eq("org_id", orgId)
       .order("sla_due_at")
       .limit(1000),
     supabase.from("memberships").select("user_id, title").eq("org_id", orgId),
+    isAdmin ? supabase.rpc("hidden_private_tickets", { _org: orgId }) : Promise.resolve({ data: null }),
   ]);
+  const h = (Array.isArray(hidden.data) ? hidden.data[0] : null) as { hidden_open?: number; hidden_total?: number } | null;
   const ids = (m.data ?? []).map((x) => x.user_id as string);
   const { data: profiles } = ids.length ? await supabase.from("profiles").select("id, full_name, avatar_path").in("id", ids) : { data: [] };
 
@@ -147,8 +152,10 @@ export async function loadLiveData(orgId: string, me: string): Promise<LiveData>
       assetId: r.asset_id ?? undefined,
       assetInfo: r.asset_rec ? { name: r.asset_rec.name, makeModel: r.asset_rec.make_model ?? undefined, serial: r.asset_rec.serial ?? undefined, health: r.asset_rec.health } : undefined,
       asset: r.asset_rec?.name,
+      private: r.private || undefined,
+      viewers: r.private ? (r.ticket_viewers ?? []).map((v) => v.user_id) : undefined,
       siteInfo: r.site_rec ? { address: [r.site_rec.address, r.site_rec.suburb].filter(Boolean).join(", ") || undefined, access: r.site_rec.access_notes || undefined } : undefined,
     };
   });
-  return { tickets, people, now: localTime(nowMs), nowMs };
+  return { tickets, people, now: localTime(nowMs), nowMs, hiddenPrivate: h ? { open: Number(h.hidden_open ?? 0), total: Number(h.hidden_total ?? 0) } : undefined };
 }

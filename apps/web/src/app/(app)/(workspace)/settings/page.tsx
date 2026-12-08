@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { SettingsView, type SettingsData } from "@/components/settings/settings-view";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
+import { modulesFrom } from "@/lib/modules";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -46,6 +47,7 @@ async function Settings() {
       categories: (cats.data ?? []).map((c) => c.name as string),
       channels: (chans.data ?? []).map((c) => ({ id: c.id as string, name: c.name as string, topic: (c.topic as string | null) ?? null })),
       mileageRate: ((ws.data?.settings as { mileageRate?: number | null })?.mileageRate ?? null) as number | null,
+      modules: modulesFrom(ws.data?.settings),
     },
     isAdmin: viewer.role === "admin" && !viewer.support,
     support: Boolean(viewer.support),

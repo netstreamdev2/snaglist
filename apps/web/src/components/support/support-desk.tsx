@@ -8,6 +8,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { PriorityMark, SlaChip, StatusChip } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import type { Ticket, TicketStatus } from "@/lib/mock-data";
+import { PrivateTag } from "@/components/tickets/private-picker";
 
 /* ─────────────────────────────────────────────────────────────
    The support desk: calls logged by operations, most urgent first.
@@ -152,6 +153,7 @@ function CallRow({ t, index, link, thread }: { t: Ticket; index: number; link?: 
         <div className="min-w-0">
           <p className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="code-tag text-[12px] font-semibold text-ink">{t.code}</span>
+            {t.private && <PrivateTag className="h-5 text-[10.5px]" />}
             <PriorityMark priority={t.priority} level={t.level} />
             <span className="truncate text-[15px] font-semibold text-ink">{t.title}</span>
           </p>

@@ -5,8 +5,8 @@ import { cn } from "@/lib/cn";
 import { useLive } from "@/components/live/live-data";
 import { deskMeta } from "@/lib/mock-data";
 import { byDay, DESKS } from "@/lib/ticket-stats";
-import { IconColumns, IconTable } from "@/components/icons";
-import { Card, Segmented, TipBox } from "./card";
+import { IconColumns, IconReports, IconTable } from "@/components/icons";
+import { GlassCard, GlassIcon, GlassSegmented, GlassTip, HUE } from "./glass";
 
 const PLOT = 210; // px
 const GAP = 2; // px surface gap between stacked segments
@@ -26,7 +26,7 @@ export function FlowChart({ index = 0 }: { index?: number }) {
   const last = flow.length - 1;
 
   const toggle = (
-    <Segmented
+    <GlassSegmented
       label="View as"
       value={view}
       onChange={setView}
@@ -38,12 +38,23 @@ export function FlowChart({ index = 0 }: { index?: number }) {
   );
 
   return (
-    <Card id="flow" title="Ticket flow" subtitle="Tickets opened each day, by desk · last 14 days" action={toggle} index={index}>
+    <GlassCard
+      id="flow"
+      title="Ticket flow"
+      subtitle="Opened each day, by desk · last 14 days"
+      action={toggle}
+      index={index}
+      icon={
+        <GlassIcon hue={HUE.harbour} size={36}>
+          <IconReports size={18} />
+        </GlassIcon>
+      }
+    >
       {/* Legend: always present for 2+ series */}
       <ul className="mb-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px]">
         {DESKS.map((d, i) => (
           <li key={d} className="inline-flex items-center gap-2 text-ink-2">
-            <span className="size-2.5" style={{ background: deskMeta[d].color }} aria-hidden="true" />
+            <span className="size-2.5 rounded-full" style={{ background: deskMeta[d].color }} aria-hidden="true" />
             {deskMeta[d].label}
             <span className="font-semibold text-ink">{totals[i]}</span>
           </li>
@@ -56,7 +67,7 @@ export function FlowChart({ index = 0 }: { index?: number }) {
           {TICKS.map((t) => (
             <div key={t} className="absolute right-0 left-0 flex translate-y-1/2 items-center" style={{ bottom: 30 + (t / MAX) * PLOT }}>
               <span className="code-tag w-7 -translate-y-px text-right text-[10px] text-ink-3">{t}</span>
-              <span className={cn("ml-2 h-px flex-1", t === 0 ? "bg-sand-400" : "bg-sand-300/60")} />
+              <span className={cn("ml-2 h-px flex-1", t === 0 ? "bg-[rgb(16_36_31/0.18)]" : "border-t border-dashed border-[rgb(16_36_31/0.08)] bg-transparent")} />
             </div>
           ))}
 
@@ -75,14 +86,14 @@ export function FlowChart({ index = 0 }: { index?: number }) {
                   onPointerEnter={() => setActive(i)}
                   onFocus={() => setActive(i)}
                   onBlur={() => setActive(null)}
-                  className={cn("group relative flex flex-1 flex-col items-center justify-end outline-none", day.weekend && "bg-sand-100/70")}
+                  className={cn("group relative flex flex-1 flex-col items-center justify-end rounded-t-lg outline-none", day.weekend && "bg-[rgb(16_36_31/0.03)]")}
                 >
                   {i === last && (
                     <span className="code-tag mb-1.5 text-[11px] font-semibold text-ink" aria-hidden="true">
                       {total}
                     </span>
                   )}
-                  <div className={cn("flex w-[min(24px,58%)] flex-col-reverse transition-opacity duration-200", dim && "opacity-40")}>
+                  <div className={cn("flex w-[min(22px,56%)] flex-col-reverse overflow-hidden rounded-t-[7px] rounded-b-[3px] transition-opacity duration-200", dim && "opacity-40")}>
                     {segments.map((d, k) => {
                       const gap = k > 0 ? GAP : 0;
                       const h = Math.max(1, (day[d] / MAX) * PLOT - gap);
@@ -95,13 +106,13 @@ export function FlowChart({ index = 0 }: { index?: number }) {
                       );
                     })}
                   </div>
-                  <span className="pointer-events-none absolute inset-x-0 -bottom-[2px] h-[2px] bg-forest-700 opacity-0 transition group-focus-visible:opacity-100" />
+                  <span className="pointer-events-none absolute inset-x-1 -bottom-[3px] h-[3px] rounded-full bg-forest-700 opacity-0 transition group-focus-visible:opacity-100" />
                 </div>
               );
             })}
 
             {active !== null && (
-              <TipBox
+              <GlassTip
                 className="top-0"
                 style={
                   // Sit beside the hovered column, on whichever side has room
@@ -121,13 +132,13 @@ export function FlowChart({ index = 0 }: { index?: number }) {
                 <ul className="space-y-1">
                   {[...DESKS].reverse().map((d) => (
                     <li key={d} className="flex items-center gap-2">
-                      <span className="h-[2px] w-3" style={{ background: deskMeta[d].color }} />
+                      <span className="h-[3px] w-3 rounded-full" style={{ background: deskMeta[d].color }} />
                       <span className="w-5 font-semibold text-paper tabular-nums">{flow[active][d]}</span>
                       <span className="text-on-dark-2">{deskMeta[d].label}</span>
                     </li>
                   ))}
                 </ul>
-              </TipBox>
+              </GlassTip>
             )}
           </div>
 
@@ -149,10 +160,10 @@ export function FlowChart({ index = 0 }: { index?: number }) {
           </div>
         </div>
       ) : (
-        <div className="max-h-[260px] overflow-auto border border-sand-300">
+        <div className="glass-inset max-h-[260px] overflow-auto rounded-2xl">
           <table className="w-full text-left text-[13px]">
             <caption className="sr-only">Tickets opened per day by desk, last 14 days</caption>
-            <thead className="sticky top-0 bg-sand-100 text-xs text-ink-2">
+            <thead className="sticky top-0 bg-paper/95 text-xs text-ink-2 backdrop-blur">
               <tr>
                 <th scope="col" className="px-3 py-2 font-semibold">
                   Day
@@ -169,7 +180,7 @@ export function FlowChart({ index = 0 }: { index?: number }) {
             </thead>
             <tbody className="tabular-nums">
               {[...flow].reverse().map((day) => (
-                <tr key={day.date} className="border-t border-sand-300/50">
+                <tr key={day.date} className="border-t border-[rgb(16_36_31/0.06)]">
                   <th scope="row" className="px-3 py-2 font-medium text-ink">
                     {day.day} {day.date}
                   </th>
@@ -185,6 +196,6 @@ export function FlowChart({ index = 0 }: { index?: number }) {
           </table>
         </div>
       )}
-    </Card>
+    </GlassCard>
   );
 }

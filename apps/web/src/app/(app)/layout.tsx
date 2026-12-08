@@ -1,4 +1,6 @@
 import { EntryCurtain } from "@/components/shell/entry-curtain";
+import { KitRoster } from "@/components/shell/kit-roster";
+import { LookScope } from "@/components/shell/look-scope";
 import { MobileShell } from "@/components/shell/mobile-shell";
 import { Sidebar } from "@/components/shell/sidebar";
 import { LiveRefresh } from "@/components/shell/live-refresh";
@@ -25,7 +27,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const support = orgId ? liveGrant(grants[orgId]) : null;
   const asking = orgId && !support ? openRequest(requests[orgId]) : null;
   return (
-    <div className="grain min-h-dvh">
+    <LookScope>
+      {/* Everyone's own kit colour, before anything draws a person */}
+      <KitRoster kits={viewer.kits} />
       <a
         href="#main"
         className="sr-only z-50 bg-forest-700 px-4 py-2 text-paper focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -50,6 +54,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {children}
         </main>
       </div>
-    </div>
+    </LookScope>
   );
 }

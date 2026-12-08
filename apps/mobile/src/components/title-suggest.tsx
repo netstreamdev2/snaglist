@@ -6,6 +6,7 @@ import { color, font } from "@/lib/theme";
 import { DESKS, PRIORITY, type Priority } from "@/lib/tickets";
 import { openDuplicate, suggestTickets, type PastTicket, type TicketSuggestion } from "@/lib/ticket-suggest";
 import { Icon } from "./ui";
+import { frostedPaper } from "@/components/glass";
 
 /*
  * Under New ticket's title: earlier tickets that say the same thing, with
@@ -26,7 +27,7 @@ export function TitleSuggestions({ past, title, clientId, clientName, picked, on
   return (
     <View style={{ gap: 8 }}>
       {show && (
-        <Animated.View entering={FadeIn.duration(180)} style={{ borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }}>
+        <Animated.View entering={FadeIn.duration(180)} style={{ borderWidth: 1, ...frostedPaper, borderRadius: 16, overflow: "hidden" }}>
           <Text style={{ fontFamily: font.mono, fontSize: 9.5, letterSpacing: 1, color: color.ink3, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 }}>{title.trim() ? "LOGGED BEFORE · TAP TO USE" : `USUAL FOR ${(clientName ?? "").toUpperCase()}`}</Text>
           {list.map((s, i) => {
             const look = PRIORITY[s.priority as Priority];
@@ -37,11 +38,11 @@ export function TitleSuggestions({ past, title, clientId, clientName, picked, on
                     void Haptics.selectionAsync();
                     onPick(s);
                   }}
-                  style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: color.sand200, borderLeftWidth: 3, borderLeftColor: DESKS[s.desk].kit.bg, backgroundColor: pressed ? color.forest50 : color.paper })}
+                  style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: color.sand200, borderLeftWidth: 3, borderLeftColor: DESKS[s.desk].kit.bg, backgroundColor: pressed ? color.forest50 : color.paper, borderRadius: 12 })}
                 >
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text numberOfLines={1} style={{ fontFamily: font.uiSemibold, fontSize: 15, color: color.ink }}>{s.title}</Text>
-                    <Text numberOfLines={1} style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
+                    <Text style={{ fontFamily: font.uiSemibold, fontSize: 15, color: color.ink }}>{s.title}</Text>
+                    <Text style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
                       {DESKS[s.desk].label}
                       {s.category ? ` · ${s.category}` : ""} · <Text style={{ fontFamily: font.uiSemibold, color: look?.tone ?? color.ink2 }}>{look?.label ?? s.priority}</Text>
                       {s.openHere ? <Text style={{ color: "#8a5a16" }}> · open now</Text> : s.sameClient ? " · theirs before" : ""}
@@ -59,7 +60,7 @@ export function TitleSuggestions({ past, title, clientId, clientName, picked, on
       )}
 
       {dup && (
-        <Animated.View entering={FadeInDown.duration(220)} style={{ flexDirection: "row", gap: 10, alignItems: "flex-start", padding: 12, borderWidth: 1, borderColor: "#e8c48a", backgroundColor: "#fdf6e9" }}>
+        <Animated.View entering={FadeInDown.duration(220)} style={{ flexDirection: "row", gap: 10, alignItems: "flex-start", padding: 12, borderWidth: 1, borderColor: "#e8c48a", backgroundColor: "#fdf6e9", borderRadius: 12 }}>
           <Icon name="Alert" size={18} color="#8a5a16" />
           <View style={{ flex: 1, gap: 6 }}>
             <Text style={{ fontFamily: font.ui, fontSize: 13.5, lineHeight: 19, color: "#6b4a12" }}>

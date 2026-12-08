@@ -2,9 +2,10 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
-import type { Role } from "@/lib/roles";
+import { asRole, type Role } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { parseSupportCookie, SUPPORT_COOKIE } from "@/lib/support-session";
+import { DEFAULT_MODULES, modulesFrom, type Modules } from "@/lib/modules";
 
 /** The signed-in person, their workspace, role and job title. Serializable, so it can go to Client Components. */
 export type Viewer = {
@@ -26,6 +27,10 @@ export type Viewer = {
    * Actions refuse changes, and the database grants no writes anyway.
    */
   support: { orgId: string; slug: string; includeChat: boolean; expiresIso: string; grantedBy: string; reason: string } | null;
+  /** Which areas this workspace uses (Settings → Features); all on without a workspace. */
+  modules: Modules;
+  /** Each member's own kit colour in this workspace (user id → index into KITS), unique while there are kits to go round. */
+  kits: Record<string, number>;
   /** A support session whose access has just closed (the workspace's slug), so the platform page can say so. */
   supportEnded: string | null;
 };
@@ -85,7 +90,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   const name = profile?.full_name?.trim() || nameFromEmail(email) || "there";
 
   let workspace = membership?.organizations ?? null;
-  let role: Role = membership?.role === "admin" ? "admin" : "user";
+  let role: Role = asRole(membership?.role);
   let title = membership?.title ?? null;
   let support: Viewer["support"] = null;
   let supportEnded: string | null = null;
@@ -119,11 +124,19 @@ export const getViewer = cache(async (): Promise<Viewer> => {
     }
   }
 
-  // Whether their title is a management one (it widens what's shown, never what's allowed).
+  // Whether their title is a management one (it widens what's shown, never what's allowed), and the workspace's feature switches.
   let management = false;
-  if (title && workspace && !support) {
-    const { data: jt } = await supabase.from("job_titles").select("is_management").eq("org_id", workspace.id).eq("name", title).maybeSingle<{ is_management: boolean }>();
-    management = Boolean(jt?.is_management);
+  let modules: Modules = DEFAULT_MODULES;
+  let kits: Record<string, number> = {};
+  if (workspace) {
+    const [jt, ws, km] = await Promise.all([
+      title && !support ? supabase.from("job_titles").select("is_management").eq("org_id", workspace.id).eq("name", title).maybeSingle<{ is_management: boolean }>() : Promise.resolve({ data: null }),
+      supabase.from("workspace_settings").select("settings").eq("org_id", workspace.id).maybeSingle<{ settings: unknown }>(),
+      supabase.from("memberships").select("user_id, kit").eq("org_id", workspace.id),
+    ]);
+    kits = Object.fromEntries((km.data ?? []).filter((r) => typeof r.kit === "number").map((r) => [r.user_id as string, r.kit as number]));
+    management = Boolean(jt.data?.is_management);
+    modules = modulesFrom(ws.data?.settings);
   }
 
   return {
@@ -138,5 +151,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
     workspace,
     support,
     supportEnded,
+    modules,
+    kits,
   };
 });

@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Pipeline" };
 export const instant = false;
 
 export default async function Page() {
-  const viewer = await requireArea("management");
+  const viewer = await requireArea("operations");
   const orgId = viewer.workspace!.id;
   const [deals, records] = await Promise.all([loadDeals(orgId), loadClients(orgId, { admin: true })]);
   return <PipelineBoard deals={deals} records={records} readOnly={Boolean(viewer.support)} />;

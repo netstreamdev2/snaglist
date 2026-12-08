@@ -121,9 +121,9 @@ export function SlaClock({ t }: { t: Ticket }) {
     const met = t.slaResult?.met ?? true;
     const took = t.closedAtMs && t.createdAtMs ? (t.closedAtMs - t.createdAtMs) / 60000 - (t.pausedTotalMin ?? 0) : undefined;
     return (
-      <div className={cn("border", met ? "border-forest-200 bg-forest-50" : "border-[#efc2bb] bg-[#fbe9e6]")}>
+      <div className={cn("overflow-hidden rounded-[20px]", met ? "bg-forest-50/90 shadow-[inset_0_0_0_1px_rgb(26_79_67/0.18)]" : "bg-[#fbe9e6]/90 shadow-[inset_0_0_0_1px_rgb(179_38_30/0.22)]")}>
         <div className="flex items-center gap-3 p-3.5">
-          <span className={cn("pop-in grid size-10 shrink-0 place-items-center text-paper", met ? "bg-forest-700" : "bg-breach")}>{met ? <IconCheck size={19} strokeWidth={2.2} /> : <IconAlert size={19} />}</span>
+          <span className={cn("pop-in grid size-10 shrink-0 place-items-center rounded-xl text-paper", met ? "bg-forest-700" : "bg-breach")}>{met ? <IconCheck size={19} strokeWidth={2.2} /> : <IconAlert size={19} />}</span>
           <div className="min-w-0 flex-1">
             <p className={cn("font-mono text-[10.5px] tracking-[0.12em] uppercase", met ? "text-forest-700" : "text-breach")}>SLA {met ? "met" : "missed"}</p>
             <p className="mt-0.5 text-[15px] font-semibold text-ink">{t.slaResult ? (met ? `${formatDuration(t.slaResult.marginMin)} to spare` : `${formatDuration(t.slaResult.marginMin)} over`) : "Closed"}</p>
@@ -161,7 +161,7 @@ export function SlaClock({ t }: { t: Ticket }) {
   const dueNow = t.dueAtMs + pausedLive;
 
   return (
-    <div className="border border-sand-300 bg-paper" aria-live="off">
+    <div className="glass-inset overflow-hidden rounded-[20px]" aria-live="off">
       <div className="flex items-end justify-between gap-4 p-4 pb-3">
         <div className="min-w-0">
           <p className={cn("flex items-center gap-1.5 font-mono text-[10.5px] tracking-[0.12em] uppercase", look.text)}>
@@ -182,10 +182,10 @@ export function SlaClock({ t }: { t: Ticket }) {
 
       {/* The window: the last quarter is the risk zone; breached runs off the end. */}
       <div className="px-4 pb-4">
-        <div className="relative h-2.5 bg-sand-200">
-          <span aria-hidden="true" className="absolute inset-y-0 right-0 w-1/4 bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(180_83_9/0.18)_4px_6px)]" />
-          <div className={cn("grow-right relative h-full transition-[width] duration-700 ease-out motion-reduce:transition-none", look.bar, paused && "bg-[repeating-linear-gradient(135deg,var(--color-desk-dev)_0_6px,rgb(91_109_181/0.55)_6px_10px)]")} style={{ width: `${used * 100}%` }} />
-          {!breached && <span aria-hidden="true" className="absolute -top-1 -bottom-1 w-[2px] bg-ink transition-[left] duration-700 ease-out motion-reduce:transition-none" style={{ left: `calc(${used * 100}% - 1px)` }} />}
+        <div className="relative h-2.5 rounded-full bg-[rgb(16_36_31/0.08)]">
+          <span aria-hidden="true" className="absolute inset-y-0 right-0 w-1/4 rounded-r-full bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(180_83_9/0.18)_4px_6px)]" />
+          <div className={cn("grow-right relative h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none", look.bar, paused && "bg-[repeating-linear-gradient(135deg,var(--color-desk-dev)_0_6px,rgb(91_109_181/0.55)_6px_10px)]")} style={{ width: `${used * 100}%` }} />
+          {!breached && <span aria-hidden="true" className="absolute -top-1 -bottom-1 w-[3px] rounded-full bg-ink transition-[left] duration-700 ease-out motion-reduce:transition-none" style={{ left: `calc(${used * 100}% - 1px)` }} />}
         </div>
         <div className="mt-1.5 flex justify-between font-mono text-[10px] text-ink-3">
           <span>Logged</span>
@@ -207,7 +207,7 @@ export function SlaClock({ t }: { t: Ticket }) {
 
 function Facts({ items }: { items: [string, string][] }) {
   return (
-    <dl className="grid grid-cols-3 divide-x divide-sand-300/70 border-t border-sand-300/70">
+    <dl className="grid grid-cols-3 divide-x divide-[rgb(16_36_31/0.07)] border-t border-[rgb(16_36_31/0.07)]">
       {items.map(([k, v]) => (
         <div key={k} className="px-3.5 py-2.5">
           <dt className="print-label text-ink-3">{k}</dt>
@@ -220,8 +220,8 @@ function Facts({ items }: { items: [string, string][] }) {
 
 /* ── Moving it on ──────────────────────────────────────────── */
 
-const field = "h-10 w-full border border-sand-300 bg-paper px-3 text-[13.5px] text-ink outline-none transition placeholder:text-ink-3 focus:border-forest-700";
-const area = "w-full resize-none border border-sand-300 bg-paper px-3 py-2.5 text-[13.5px] leading-relaxed text-ink outline-none transition placeholder:text-ink-3 focus:border-forest-700";
+const field = "h-10 w-full rounded-xl bg-paper/90 px-3 text-[13.5px] text-ink shadow-[inset_0_0_0_1px_rgb(16_36_31/0.12)] outline-none transition placeholder:text-ink-3 focus:shadow-[inset_0_0_0_2px_var(--color-forest-700)]";
+const area = "w-full resize-none rounded-xl bg-paper/90 px-3 py-2.5 text-[13.5px] leading-relaxed text-ink shadow-[inset_0_0_0_1px_rgb(16_36_31/0.12)] outline-none transition placeholder:text-ink-3 focus:shadow-[inset_0_0_0_2px_var(--color-forest-700)]";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -237,7 +237,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 function ErrorLine({ text }: { text: string | null }) {
   if (!text) return null;
-  return <p className="panel-in border-l-2 border-breach bg-[#fbe9e6] px-3 py-2 text-[13px] font-medium text-breach">{text}</p>;
+  return <p className="panel-in rounded-xl bg-[#fbe9e6] px-3 py-2 text-[13px] font-medium text-breach">{text}</p>;
 }
 
 /**
@@ -296,11 +296,11 @@ export function WorkPanel({ t, sinceMs, id }: { t: Ticket; sinceMs?: number; id?
 
   if (closed) {
     return (
-      <section id={id} className="scroll-mt-4">
-        <h3 className="print-label mb-2 text-ink-3">Resolution</h3>
-        <div className="border border-sand-300 bg-paper">
+      <section id={id} className="glass-inset scroll-mt-3 overflow-hidden rounded-[20px]">
+        <h3 className="px-4 pt-4 text-[11.5px] font-semibold tracking-wide text-ink-3 uppercase">Resolution</h3>
+        <div>
           <div className="flex items-start gap-3 p-4">
-            <span className="grid size-9 shrink-0 place-items-center bg-forest-700 text-paper">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-forest-700 text-paper">
               <StatusDone size={18} />
             </span>
             <div className="min-w-0 flex-1">
@@ -312,14 +312,14 @@ export function WorkPanel({ t, sinceMs, id }: { t: Ticket; sinceMs?: number; id?
             </div>
           </div>
           {canMove && !reopening && (
-            <div className="border-t border-sand-300/70 p-3">
-              <button type="button" onClick={() => setReopening(true)} className="h-10 w-full border border-sand-300 text-[13px] font-semibold text-ink transition hover:border-forest-700 hover:text-forest-800">
+            <div className="border-t border-[rgb(16_36_31/0.07)] p-3">
+              <button type="button" onClick={() => setReopening(true)} className="h-10 w-full rounded-xl bg-[rgb(16_36_31/0.05)] hover:bg-[rgb(16_36_31/0.09)] text-[13px] font-semibold text-ink transition hover:text-forest-800">
                 Reopen ticket
               </button>
             </div>
           )}
           {reopening && (
-            <div className="panel-in grid gap-3 border-t border-sand-300/70 bg-sand-50 p-4">
+            <div className="panel-in grid gap-3 border-t border-[rgb(16_36_31/0.07)] bg-[rgb(16_36_31/0.03)] p-4">
               <Field label="Why is it being reopened?" hint="Required">
                 <textarea autoFocus rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="The client called back: the link dropped again at 09:10." className={area} />
               </Field>
@@ -329,7 +329,7 @@ export function WorkPanel({ t, sinceMs, id }: { t: Ticket; sinceMs?: number; id?
                   {flow
                     .filter((s) => s !== "done" && s !== "third_party" && s !== "waiting_client")
                     .map((s) => (
-                      <button key={s} type="button" aria-pressed={reopenTo === s} onClick={() => setReopenTo(s)} className={cn("h-9 border px-3 text-[12.5px] font-medium transition", reopenTo === s ? "border-forest-700 bg-forest-700 text-paper" : "border-sand-300 bg-paper text-ink hover:border-forest-700")}>
+                      <button key={s} type="button" aria-pressed={reopenTo === s} onClick={() => setReopenTo(s)} className={cn("h-9 rounded-lg px-3 text-[12.5px] font-medium transition", reopenTo === s ? "bg-forest-700 text-paper" : "bg-paper/90 text-ink shadow-[inset_0_0_0_1px_rgb(16_36_31/0.12)] hover:shadow-[inset_0_0_0_1.5px_var(--color-forest-700)]")}>
                         {STATUS_INFO[s].label}
                       </button>
                     ))}
@@ -338,10 +338,10 @@ export function WorkPanel({ t, sinceMs, id }: { t: Ticket; sinceMs?: number; id?
               <p className="text-[12px] text-ink-3">The SLA picks up where it stopped: the time it spent closed doesn&rsquo;t count.</p>
               <ErrorLine text={error} />
               <div className="flex gap-2">
-                <button type="button" disabled={pending || !note.trim()} onClick={() => submit(reopenTo)} className="h-10 flex-1 bg-forest-700 text-[13px] font-semibold text-paper transition hover:bg-forest-800 disabled:opacity-50">
+                <button type="button" disabled={pending || !note.trim()} onClick={() => submit(reopenTo)} className="h-10 flex-1 rounded-xl bg-forest-700 text-[13px] font-semibold text-paper transition hover:bg-forest-800 disabled:opacity-50">
                   {pending ? "Reopening…" : "Reopen ticket"}
                 </button>
-                <button type="button" onClick={() => setReopening(false)} className="h-10 border border-sand-300 px-4 text-[13px] text-ink-2 transition hover:border-forest-700">
+                <button type="button" onClick={() => setReopening(false)} className="h-10 rounded-xl bg-[rgb(16_36_31/0.05)] hover:bg-[rgb(16_36_31/0.09)] px-4 text-[13px] font-medium text-ink-2 transition">
                   Cancel
                 </button>
               </div>
@@ -354,15 +354,15 @@ export function WorkPanel({ t, sinceMs, id }: { t: Ticket; sinceMs?: number; id?
 
   const inStatus = sinceMs ? (nowMs - sinceMs) / 60000 : undefined;
   return (
-    <section id={id} className="scroll-mt-4">
-      <div className="mb-2 flex items-baseline justify-between">
-        <h3 className="print-label text-ink-3">Move it on</h3>
+    <section id={id} className="glass-inset scroll-mt-3 rounded-[20px] p-4">
+      <div className="mb-2.5 flex items-baseline justify-between">
+        <h3 className="text-[11.5px] font-semibold tracking-wide text-ink-3 uppercase">Move it on</h3>
         {!canMove && <span className="text-[11.5px] text-ink-3">Only whoever logged it, the people on it, or an admin</span>}
       </div>
 
       {t.waiting && (
-        <div className={cn("mb-2 flex gap-3 border p-3.5", t.waiting.kind === "third_party" ? "border-[#cdd2ec] bg-[#f1f2fa]" : "border-sand-300 bg-sand-50")}>
-          <span className={cn("grid size-9 shrink-0 place-items-center text-paper", t.waiting.kind === "third_party" ? "bg-desk-dev" : "bg-sand-600")}>{t.waiting.kind === "third_party" ? <StatusThirdParty size={18} /> : <StatusWaiting size={18} />}</span>
+        <div className={cn("mb-2.5 flex gap-3 rounded-2xl p-3.5", t.waiting.kind === "third_party" ? "bg-[#f1f2fa] shadow-[inset_0_0_0_1px_#cdd2ec]" : "bg-[rgb(16_36_31/0.04)]")}>
+          <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl text-paper", t.waiting.kind === "third_party" ? "bg-desk-dev" : "bg-sand-600")}>{t.waiting.kind === "third_party" ? <StatusThirdParty size={18} /> : <StatusWaiting size={18} />}</span>
           <div className="min-w-0 flex-1 text-[13.5px]">
             <p>
               <span className="font-semibold text-ink">Waiting on {t.waiting.on ?? (t.waiting.kind === "client" ? "the client" : "a third party")}</span>
@@ -391,9 +391,9 @@ export function WorkPanel({ t, sinceMs, id }: { t: Ticket; sinceMs?: number; id?
               disabled={!canMove || pending || (isNow && !editable)}
               onClick={() => choose(s)}
               className={cn(
-                "rise group relative flex min-h-[64px] flex-col items-start gap-1 border p-2.5 text-left transition",
-                isNow ? "border-forest-700 bg-forest-50" : selected ? "border-forest-700 bg-paper shadow-[inset_0_0_0_1px_var(--color-forest-700)]" : "border-sand-300 bg-paper",
-                canMove && !isNow && "hover:border-forest-700",
+                "rise group relative flex min-h-[64px] flex-col items-start gap-1 rounded-xl p-2.5 text-left transition-[box-shadow,background-color,translate] duration-300",
+                isNow ? "bg-forest-50 shadow-[inset_0_0_0_1.5px_var(--color-forest-700)]" : selected ? "bg-paper shadow-[inset_0_0_0_2px_var(--color-forest-700),0_10px_22px_-14px_var(--color-forest-700)]" : "bg-paper/80 shadow-[inset_0_0_0_1px_rgb(16_36_31/0.08)]",
+                canMove && !isNow && "hover:-translate-y-0.5 hover:shadow-[inset_0_0_0_1.5px_var(--color-forest-700)]",
                 !canMove && !isNow && "opacity-60",
                 "disabled:cursor-default",
               )}
@@ -404,7 +404,7 @@ export function WorkPanel({ t, sinceMs, id }: { t: Ticket; sinceMs?: number; id?
                 <span className="truncate text-[12.5px] font-semibold text-ink">{info.label}</span>
               </span>
               <span className="text-[11px] leading-tight text-ink-3">{isNow ? (inStatus !== undefined ? `Now · ${formatDuration(inStatus)}` : "Now") : info.hint}</span>
-              {isNow && <span aria-hidden="true" className="absolute top-0 right-0 size-2 bg-forest-700" />}
+              {isNow && <span aria-hidden="true" className="absolute top-2.5 right-2.5 size-2 rounded-full bg-forest-700 shadow-[0_0_0_3px_rgb(26_79_67/0.18)]" />}
               {editable && <span className="text-[10.5px] font-medium text-forest-700 underline-offset-2 group-hover:underline">Edit details</span>}
             </button>
           );
@@ -412,7 +412,7 @@ export function WorkPanel({ t, sinceMs, id }: { t: Ticket; sinceMs?: number; id?
       </div>
 
       {pick && (
-        <div key={pick} className="panel-in mt-2 grid gap-3 border border-forest-700 bg-paper p-4">
+        <div key={pick} className="panel-in mt-2.5 grid gap-3 rounded-2xl bg-paper/95 p-4 shadow-[inset_0_0_0_1.5px_var(--color-forest-700),0_16px_32px_-22px_var(--color-forest-700)]">
           {(pick === "waiting_client" || pick === "third_party") && (
             <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
               <Field label={pick === "third_party" ? "Waiting on who?" : "Waiting on"} hint={pick === "third_party" ? "Required" : undefined}>
@@ -453,11 +453,11 @@ export function WorkPanel({ t, sinceMs, id }: { t: Ticket; sinceMs?: number; id?
               type="button"
               disabled={pending || (pick === "third_party" && !on.trim()) || (pick === "done" && !resolution.trim())}
               onClick={() => submit(pick)}
-              className="h-10 flex-1 bg-forest-700 text-[13px] font-semibold text-paper transition hover:bg-forest-800 disabled:opacity-50"
+              className="h-10 flex-1 rounded-xl bg-forest-700 text-[13px] font-semibold text-paper transition hover:bg-forest-800 disabled:opacity-50"
             >
               {pending ? "Saving…" : pick === "done" ? "Close ticket" : pick === current ? "Save details" : `Move to ${STATUS_INFO[pick].label}`}
             </button>
-            <button type="button" onClick={() => setPick(null)} className="h-10 border border-sand-300 px-4 text-[13px] text-ink-2 transition hover:border-forest-700">
+            <button type="button" onClick={() => setPick(null)} className="h-10 rounded-xl bg-[rgb(16_36_31/0.05)] hover:bg-[rgb(16_36_31/0.09)] px-4 text-[13px] font-medium text-ink-2 transition">
               Cancel
             </button>
           </div>
@@ -487,9 +487,9 @@ export function UpdateComposer({ t, id, onPosted }: { t: Ticket; id?: string; on
     });
   };
   return (
-    <section id={id} className="scroll-mt-4">
-      <h3 className="print-label mb-2 text-ink-3">Post an update</h3>
-      <div className="border border-sand-300 bg-paper focus-within:border-forest-700">
+    <section id={id} className="glass-inset scroll-mt-3 rounded-[20px] p-4">
+      <h3 className="mb-2.5 text-[11.5px] font-semibold tracking-wide text-ink-3 uppercase">Post an update</h3>
+      <div className="rounded-2xl bg-paper/90 shadow-[inset_0_0_0_1px_rgb(16_36_31/0.1)] transition-shadow focus-within:shadow-[inset_0_0_0_2px_var(--color-forest-700)]">
         <div className="flex gap-3 p-3">
           <Avatar id={viewer.id} size={28} />
           <textarea
@@ -508,9 +508,9 @@ export function UpdateComposer({ t, id, onPosted }: { t: Ticket; id?: string; on
             className="min-h-[52px] flex-1 resize-y bg-transparent text-[13.5px] leading-relaxed text-ink outline-none placeholder:text-ink-3"
           />
         </div>
-        <div className="flex items-center justify-between gap-2 border-t border-sand-300/70 px-3 py-2">
+        <div className="flex items-center justify-between gap-2 border-t border-[rgb(16_36_31/0.07)] px-3 py-2">
           <span className="font-mono text-[10.5px] text-ink-3">Ctrl + Enter posts · the team is told</span>
-          <button type="button" disabled={pending || !body.trim()} onClick={post} className="flex h-8 items-center gap-1.5 bg-forest-700 px-3 text-[12.5px] font-semibold text-paper transition hover:bg-forest-800 disabled:opacity-50">
+          <button type="button" disabled={pending || !body.trim()} onClick={post} className="flex h-8 items-center gap-1.5 rounded-lg bg-forest-700 px-3 text-[12.5px] font-semibold text-paper transition hover:bg-forest-800 disabled:opacity-50">
             <IconSend size={14} />
             {pending ? "Posting…" : "Post"}
           </button>
@@ -566,36 +566,36 @@ export function TeamEditor({ t, id, onDone }: { t: Ticket; id?: string; onDone: 
   };
 
   return (
-    <section id={id} className="panel-in scroll-mt-4 border border-forest-700 bg-paper">
-      <div className="flex items-center gap-2 border-b border-sand-300/70 px-3">
+    <section id={id} className="panel-in scroll-mt-3 overflow-hidden rounded-2xl bg-paper/95 shadow-[inset_0_0_0_1.5px_var(--color-forest-700)]">
+      <div className="flex items-center gap-2 border-b border-[rgb(16_36_31/0.07)] px-3">
         <IconSearch size={15} className="text-ink-3" />
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find someone" className="h-11 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-ink-3" />
         <span className="font-mono text-[10.5px] text-ink-3">{team.length} on it</span>
       </div>
-      <ul className="max-h-[300px] divide-y divide-sand-300/60 overflow-y-auto">
+      <ul className="max-h-[300px] divide-y divide-[rgb(16_36_31/0.06)] overflow-y-auto">
         {shown.map((p) => {
           const on = team.includes(p.id);
           const n = load.get(p.id) ?? 0;
           return (
             <li key={p.id} className={cn("flex items-center gap-3 px-3 py-2", on && "bg-forest-50")}>
               <button type="button" role="checkbox" aria-checked={on} onClick={() => toggle(p.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                <span className={cn("grid size-[18px] shrink-0 place-items-center border", on ? "border-forest-700 bg-forest-700 text-paper" : "border-sand-400 bg-paper")}>{on && <IconCheck size={12} strokeWidth={2.4} />}</span>
+                <span className={cn("grid size-[18px] shrink-0 place-items-center rounded-md border", on ? "border-forest-700 bg-forest-700 text-paper" : "border-sand-400 bg-paper")}>{on && <IconCheck size={12} strokeWidth={2.4} />}</span>
                 <Avatar id={p.id} size={28} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="truncate text-[13.5px] font-semibold text-ink">{p.name}</span>
-                    {p.id === suggested && <span className="code-tag border border-forest-700 px-1 text-[9.5px] text-forest-700">SUGGESTED</span>}
+                    {p.id === suggested && <span className="rounded-md bg-forest-700 px-1.5 py-px text-[10px] font-semibold text-paper">Suggested</span>}
                   </span>
                   <span className="block truncate text-[11.5px] text-ink-3">{p.role || "No title"}</span>
                 </span>
               </button>
               <span className="flex shrink-0 items-center gap-[3px]" title={`${n} open ticket${n === 1 ? "" : "s"}`}>
                 {Array.from({ length: 5 }, (_, i) => (
-                  <span key={i} className={cn("size-[7px]", i < n ? (n >= 5 ? "bg-breach" : n >= 3 ? "bg-risk" : "bg-forest-600") : "bg-sand-200")} />
+                  <span key={i} className={cn("size-[7px] rounded-full", i < n ? (n >= 5 ? "bg-breach" : n >= 3 ? "bg-risk" : "bg-forest-600") : "bg-sand-200")} />
                 ))}
               </span>
               {on && (
-                <button type="button" onClick={() => setLead(p.id)} aria-pressed={lead === p.id} className={cn("h-7 shrink-0 border px-2 font-mono text-[10px] tracking-wide uppercase transition", lead === p.id ? "border-forest-700 bg-forest-700 text-paper" : "border-sand-300 text-ink-2 hover:border-forest-700")}>
+                <button type="button" onClick={() => setLead(p.id)} aria-pressed={lead === p.id} className={cn("h-7 shrink-0 rounded-md px-2 text-[11px] font-semibold transition", lead === p.id ? "bg-forest-900 text-paper" : "bg-[rgb(16_36_31/0.05)] text-ink-2 hover:bg-[rgb(16_36_31/0.09)]")}>
                   {lead === p.id ? "Lead" : "Make lead"}
                 </button>
               )}
@@ -603,13 +603,13 @@ export function TeamEditor({ t, id, onDone }: { t: Ticket; id?: string; onDone: 
           );
         })}
       </ul>
-      <div className="grid gap-2 border-t border-sand-300/70 p-3">
+      <div className="grid gap-2 border-t border-[rgb(16_36_31/0.07)] p-3">
         <ErrorLine text={error} />
         <div className="flex gap-2">
-          <button type="button" disabled={pending} onClick={save} className="h-10 flex-1 bg-forest-700 text-[13px] font-semibold text-paper transition hover:bg-forest-800 disabled:opacity-50">
+          <button type="button" disabled={pending} onClick={save} className="h-10 flex-1 rounded-xl bg-forest-700 text-[13px] font-semibold text-paper transition hover:bg-forest-800 disabled:opacity-50">
             {pending ? "Saving…" : team.length ? `Save team of ${team.length}` : "Leave unassigned"}
           </button>
-          <button type="button" onClick={onDone} className="h-10 border border-sand-300 px-4 text-[13px] text-ink-2 transition hover:border-forest-700">
+          <button type="button" onClick={onDone} className="h-10 rounded-xl bg-[rgb(16_36_31/0.05)] hover:bg-[rgb(16_36_31/0.09)] px-4 text-[13px] font-medium text-ink-2 transition">
             Cancel
           </button>
         </div>
@@ -628,9 +628,9 @@ export function PriorityEditor({ t }: { t: Ticket }) {
   if (!viewer.isAdmin || !t.level || isClosed(t.status)) return null;
   const shown = level ?? t.level;
   return (
-    <section>
-      <h3 className="print-label mb-2 text-ink-3">Priority · admins</h3>
-      <div className="border border-sand-300 bg-paper p-4">
+    <section className="glass-inset rounded-[20px] p-4">
+      <h3 className="mb-2.5 text-[11.5px] font-semibold tracking-wide text-ink-3 uppercase">Priority · admins</h3>
+      <div>
         <PriorityPicker value={shown} onChange={setLevel} />
         {level && level !== t.level && (
           <div className="panel-in mt-3 grid gap-2">
@@ -648,12 +648,12 @@ export function PriorityEditor({ t }: { t: Ticket }) {
                     router.refresh();
                   })
                 }
-                className="h-10 flex-1 text-[13px] font-semibold text-paper transition disabled:opacity-50"
+                className="h-10 flex-1 rounded-xl text-[13px] font-semibold text-paper transition disabled:opacity-50"
                 style={{ background: PRIORITY_LOOK[level].tone }}
               >
                 {pending ? "Saving…" : `Make it ${PRIORITY_LOOK[level].label}`}
               </button>
-              <button type="button" onClick={() => setLevel(null)} className="h-10 border border-sand-300 px-4 text-[13px] text-ink-2 transition hover:border-forest-700">
+              <button type="button" onClick={() => setLevel(null)} className="h-10 rounded-xl bg-[rgb(16_36_31/0.05)] hover:bg-[rgb(16_36_31/0.09)] px-4 text-[13px] font-medium text-ink-2 transition">
                 Keep {PRIORITY_LOOK[t.level].label}
               </button>
             </div>

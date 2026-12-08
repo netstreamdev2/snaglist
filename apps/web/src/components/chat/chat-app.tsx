@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
-import { IconArrowDown, IconArrowRight, IconAt, IconCamera, IconCheck, IconClose, IconHash, IconPlus, IconSearch, IconSend, IconTerminal } from "@/components/icons";
+import { IconArrowDown, IconArrowRight, IconAt, IconCamera, IconCheck, IconClose, IconHash, IconLock, IconPlus, IconSearch, IconSend, IconTerminal, IconTicket } from "@/components/icons";
 import { useLive, usePeople } from "@/components/live/live-data";
 import { Avatar } from "@/components/ui/avatar";
 import { COMMANDS, clockOf, dayLabel, EMOJIS, firstName, LIMITS, mentionFor, messageFromRow, nameIndex, parseCommand, pickTickets, QUICK_REACTIONS, sizeLabel, TOKEN, type ChatChannel, type ChatFile, type ChatMessage, type ChatPerson, type ChatReaction, type ChatTranscript } from "@/lib/chat-core";
@@ -15,13 +15,17 @@ import { createClient } from "@/lib/supabase/client";
 import { TicketPeek, TicketPeekContext } from "./ticket-peek";
 import { TicketPicker, TicketRow, ticketLike } from "./ticket-picker";
 import { Attachments, Lightbox, refuse, requestTranscript, TranscriptsContext, uploadChatFile, useRecorder, type Recording, type TranscriptsApi, type Viewable } from "./media";
+import { AddToTicket, ticketable } from "./add-to-ticket";
 
 /* ─────────────────────────────────────────────────────────────
    Chat on the console, on real data, the same conversations as the
    phone and live both ways (Supabase Realtime): channels for the whole
    workspace and direct messages between two people. @mentions, @SNG
    ticket chips, / commands, replies, reactions, edits and deletes of
-   your own messages, photos, short videos and voice notes.
+   your own messages, photos, short videos and voice notes. In glass
+   since 2026-12-05: the rail in deep forest glass, the conversation on
+   frosted paper, rounded bubbles in your kit. Photos and voice notes
+   can be added to a ticket from any message (AddToTicket).
    ───────────────────────────────────────────────────────────── */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,16 +51,16 @@ function TicketChip({ t }: { t: Ticket }) {
       </span>
     );
   return (
-    <Link href={`/tickets?ticket=${t.code}`} className="group/ref relative mx-0.5 inline-flex max-w-full items-center gap-1.5 border border-sand-300 bg-paper px-1.5 py-px align-baseline text-[12.5px] transition-colors hover:border-forest-700">
+    <Link href={`/tickets?ticket=${t.code}`} className="group/ref relative mx-0.5 inline-flex max-w-full items-center gap-1.5 rounded-md bg-paper/90 px-1.5 py-px align-baseline text-[12.5px] shadow-[inset_0_0_0_1px_rgb(16_36_31/0.12)] transition-shadow hover:shadow-[inset_0_0_0_1.5px_var(--color-forest-700)]">
       <span className="size-1.5 shrink-0" style={{ background: deskMeta[t.desk].color }} aria-hidden="true" />
       <span className="font-mono text-[11px] font-semibold text-ink">{t.code}</span>
       <span className="max-w-[24ch] truncate text-ink-2">{t.title}</span>
-      <span className="pointer-events-none invisible absolute bottom-full left-0 z-30 mb-2 w-72 translate-y-1 bg-paper p-3 text-left opacity-0 shadow-[0_0_0_1px_rgb(16_36_31/0.1),0_18px_36px_-12px_rgb(10_33_28/0.35)] transition-all duration-200 group-hover/ref:visible group-hover/ref:translate-y-0 group-hover/ref:opacity-100">
+      <span className="pointer-events-none invisible absolute bottom-full left-0 z-30 mb-2 w-72 translate-y-1 rounded-2xl bg-paper p-3 text-left opacity-0 shadow-[0_0_0_1px_rgb(16_36_31/0.1),0_18px_36px_-12px_rgb(10_33_28/0.35)] transition-all duration-200 group-hover/ref:visible group-hover/ref:translate-y-0 group-hover/ref:opacity-100">
         <span className="block font-mono text-[11px] font-semibold text-ink-3">{t.code}</span>
         <span className="mt-1 block text-[13.5px] leading-snug font-semibold whitespace-normal text-ink">{t.title}</span>
         {t.client && <span className="mt-1 block text-xs text-ink-3">{t.client}</span>}
         <span className="mt-2 flex flex-wrap gap-1.5">
-          <span className="print-label border border-sand-300 bg-sand-50 px-1.5 py-0.5 text-ink-2">{statusMeta[t.status]?.label ?? t.status}</span>
+          <span className="print-label rounded-md bg-[rgb(16_36_31/0.05)] px-1.5 py-0.5 text-ink-2">{statusMeta[t.status]?.label ?? t.status}</span>
         </span>
       </span>
     </Link>
@@ -71,13 +75,13 @@ function RichText({ text, me, index, tickets }: { text: string; me: string; inde
         const body = part.slice(1);
         if (/^[A-Za-z]+-\d+$/.test(body)) {
           const t = tickets.get(body.toUpperCase());
-          return t ? <TicketChip key={i} t={t} /> : <span key={i} className="border border-dashed border-sand-400 px-1 font-mono text-[11.5px] font-semibold text-ink">{body.toUpperCase()}</span>;
+          return t ? <TicketChip key={i} t={t} /> : <span key={i} title="You can't open this ticket: it may be private." className="inline-flex items-center gap-1 rounded-md border border-dashed border-sand-400 px-1 align-baseline font-mono text-[11.5px] font-semibold text-ink"><IconLock size={11} className="text-ink-3" aria-hidden="true" />{body.toUpperCase()}</span>;
         }
-        if (body.toLowerCase() === "here") return <span key={i} className="bg-[#f1f2fa] px-0.5 font-semibold text-desk-dev">@here</span>;
+        if (body.toLowerCase() === "here") return <span key={i} className="rounded-[5px] bg-[#f1f2fa] px-1 font-semibold text-desk-dev">@here</span>;
         const p = index.get(body.toLowerCase());
         if (!p) return part;
         return (
-          <span key={i} className={cn("px-0.5 font-semibold", p.id === me ? "bg-[#fbf0e4] text-[#8a3f06]" : "bg-forest-50 text-forest-800")} title={p.name}>
+          <span key={i} className={cn("rounded-[5px] px-1 font-semibold", p.id === me ? "bg-[#fbf0e4] text-[#8a3f06]" : "bg-forest-50 text-forest-800")} title={p.name}>
             @{firstName(p.name)}
           </span>
         );
@@ -87,7 +91,7 @@ function RichText({ text, me, index, tickets }: { text: string; me: string; inde
 }
 
 function Dot({ on }: { on: boolean }) {
-  return <span aria-hidden="true" className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 ring-2 ring-forest-950", on ? "bg-ok" : "bg-forest-700")} />;
+  return <span aria-hidden="true" className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-forest-950", on ? "bg-ok" : "bg-forest-600")} />;
 }
 
 function Typing({ names }: { names: string[] }) {
@@ -96,7 +100,7 @@ function Typing({ names }: { names: string[] }) {
     <div className="flex h-6 items-center gap-2 px-6 text-[12.5px] text-ink-3" aria-live="polite">
       <span className="inline-flex items-end gap-[3px]" aria-hidden="true">
         {[0, 1, 2].map((i) => (
-          <span key={i} className="typing-dot size-1.5 bg-ink-3" style={{ ["--i" as string]: i }} />
+          <span key={i} className="typing-dot size-1.5 rounded-full bg-ink-3" style={{ ["--i" as string]: i }} />
         ))}
       </span>
       {names.length === 1 ? `${names[0]} is typing…` : `${names.slice(0, 2).join(" and ")} are typing…`}
@@ -106,9 +110,9 @@ function Typing({ names }: { names: string[] }) {
 
 function EmojiGrid({ onPick, className }: { onPick: (e: string) => void; className?: string }) {
   return (
-    <div className={cn("[animation:rise_.24s_cubic-bezier(0.22,0.8,0.24,1)_both] grid w-[296px] grid-cols-8 gap-0.5 border border-sand-300 bg-paper p-2 shadow-[0_18px_40px_-18px_rgba(10,33,28,0.45)]", className)} role="listbox" aria-label="Emoji">
+    <div className={cn("[animation:rise_.24s_cubic-bezier(0.22,0.8,0.24,1)_both] grid w-[304px] grid-cols-8 gap-0.5 rounded-2xl bg-paper/95 p-2 shadow-[0_0_0_1px_rgb(16_36_31/0.08),0_22px_44px_-18px_rgba(10,33,28,0.5)] backdrop-blur-md", className)} role="listbox" aria-label="Emoji">
       {EMOJIS.map((e) => (
-        <button key={e} type="button" role="option" aria-selected={false} onClick={() => onPick(e)} className="grid size-8 place-items-center text-[18px] transition-transform hover:scale-125 hover:bg-sand-100">
+        <button key={e} type="button" role="option" aria-selected={false} onClick={() => onPick(e)} className="grid size-8 place-items-center rounded-lg text-[18px] transition-transform hover:scale-125 hover:bg-[rgb(16_36_31/0.05)]">
           {e}
         </button>
       ))}
@@ -135,6 +139,7 @@ function MessageRow({
   onReact,
   onJump,
   onOpen,
+  onAddToTicket,
 }: {
   m: ChatMessage;
   grouped: boolean;
@@ -152,6 +157,8 @@ function MessageRow({
   onReact: (emoji: string, on: boolean) => void;
   onJump: (id: string) => void;
   onOpen: (items: Viewable[], index: number) => void;
+  /** Put this message's photos and voice notes (or one of them) on a ticket. */
+  onAddToTicket?: (files: ChatFile[]) => void;
 }) {
   const [more, setMore] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -163,8 +170,8 @@ function MessageRow({
   if (m.kind === "command") {
     return (
       <div id={`m-${m.id}`} className={cn("flex px-6 py-1.5", mine ? "justify-end" : "justify-start", fresh && "msg-in")}>
-        <div className={cn("flex max-w-[min(640px,85%)] items-center gap-2.5 border border-sand-300 bg-sand-50 py-1.5 pr-3 pl-1.5 text-[13px] text-ink-3", mine && "flex-row-reverse pr-1.5 pl-3")}>
-          <span className="grid size-6 shrink-0 place-items-center bg-sand-100 text-forest-700" aria-hidden="true">
+        <div className={cn("flex max-w-[min(640px,85%)] items-center gap-2.5 rounded-2xl bg-paper/70 py-1.5 pr-3 pl-1.5 text-[13px] text-ink-3 shadow-[inset_0_0_0_1px_rgb(16_36_31/0.07)]", mine && "flex-row-reverse pr-1.5 pl-3")}>
+          <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-forest-50 text-forest-700" aria-hidden="true">
             <IconTerminal size={14} />
           </span>
           <span className="min-w-0">
@@ -177,7 +184,7 @@ function MessageRow({
   }
 
   return (
-    <div id={`m-${m.id}`} className={cn("group/msg relative flex gap-3 px-6 transition-colors hover:bg-sand-50/60", mine && "flex-row-reverse", grouped ? "pt-1" : "pt-3", fresh && "msg-in")} onMouseLeave={() => (setMore(false), setConfirm(false))}>
+    <div id={`m-${m.id}`} className={cn("group/msg relative flex gap-3 px-6 transition-colors hover:bg-[rgb(16_36_31/0.025)]", mine && "flex-row-reverse", grouped ? "pt-1" : "pt-3", fresh && "msg-in")} onMouseLeave={() => (setMore(false), setConfirm(false))}>
       {!mine && <div className="w-9 shrink-0">{!grouped && m.author && <Avatar id={m.author} size={36} />}</div>}
       <div className={cn("flex min-w-0 max-w-[min(640px,78%)] flex-col pb-1", mine ? "items-end" : "items-start")}>
         {!grouped && (
@@ -187,14 +194,14 @@ function MessageRow({
             <span className="font-mono text-[10.5px] text-ink-3">{clockOf(m.createdAt)}</span>
           </p>
         )}
-        {/* The bubble: yours in your kit, everyone else's on sand, sharp with a square tail */}
-        <div className={cn("relative max-w-full", deleted ? "border border-dashed border-sand-400 bg-transparent" : mine ? "" : "border border-sand-300 bg-sand-50")} style={!deleted && mine ? { background: kit.bg, color: kit.fg } : undefined}>
-          {!grouped && !deleted && (
-            <span aria-hidden="true" className={cn("absolute top-0 size-2", mine ? "-right-2" : "-left-2")} style={{ background: mine ? kit.bg : "var(--color-sand-300)", clipPath: mine ? "polygon(0 0,100% 0,0 100%)" : "polygon(0 0,100% 0,100% 100%)" }} />
-          )}
+        {/* The bubble: yours in your kit, everyone else's on frosted paper; rounded, a tighter corner where it starts */}
+        <div
+          className={cn("relative max-w-full rounded-[20px]", !grouped && (mine ? "rounded-tr-md" : "rounded-tl-md"), deleted ? "border border-dashed border-sand-400 bg-transparent" : mine ? "shadow-[0_10px_22px_-16px_rgb(16_36_31/0.55)]" : "bg-paper/90 shadow-[inset_0_0_0_1px_rgb(16_36_31/0.07),0_8px_18px_-14px_rgb(16_36_31/0.4)]")}
+          style={!deleted && mine ? { background: `linear-gradient(160deg, color-mix(in oklab, ${kit.bg} 88%, white), ${kit.bg})`, color: kit.fg } : undefined}
+        >
           <div className={cn(m.files.some((x) => x.kind !== "audio") && !m.body ? "p-1" : "px-3.5 py-2")}>
             {m.replyTo && (
-              <button type="button" onClick={() => m.replyTo && onJump(m.replyTo)} className={cn("mb-1.5 flex max-w-[480px] items-center gap-2 border-l-[3px] px-2.5 py-1 text-left text-[12.5px]", mine ? "bg-black/15 hover:bg-black/20" : "bg-sand-100 text-ink-3 hover:bg-sand-200")} style={{ borderColor: replied?.author ? (mine ? kit.fg : kitFor(replied.author).bg) : "var(--color-sand-400)" }}>
+              <button type="button" onClick={() => m.replyTo && onJump(m.replyTo)} className={cn("mb-1.5 flex max-w-[480px] items-center gap-2 rounded-xl border-l-[3px] px-2.5 py-1 text-left text-[12.5px]", mine ? "bg-black/15 hover:bg-black/20" : "bg-[rgb(16_36_31/0.05)] text-ink-3 hover:bg-[rgb(16_36_31/0.08)]")} style={{ borderColor: replied?.author ? (mine ? kit.fg : kitFor(replied.author).bg) : "var(--color-sand-400)" }}>
                 <span className={cn("shrink-0 font-semibold", !mine && "text-ink-2")}>{replied?.author ? (replied.author === me ? "You" : firstName(people.get(replied.author)?.name ?? "")) : ""}</span>
                 <span className="truncate opacity-85">{replied ? (replied.deletedAt ? "Message deleted" : replied.body || (replied.files[0]?.kind === "audio" ? "Voice note" : replied.files.length ? "Attachment" : "")) : "Earlier message"}</span>
               </button>
@@ -203,7 +210,7 @@ function MessageRow({
               <p className="text-[14px] text-ink-3 italic">Message deleted</p>
             ) : (
               <>
-                {m.files.length > 0 && <Attachments files={m.files} urls={urls} onOpen={onOpen} mine={mine} />}
+                {m.files.length > 0 && <Attachments files={m.files} urls={urls} onOpen={onOpen} mine={mine} onAddToTicket={onAddToTicket ? (f) => onAddToTicket([f]) : undefined} />}
                 {m.body && (
                   <p className={cn("text-[14.5px] leading-relaxed break-words whitespace-pre-wrap", !mine && "text-ink", m.files.length > 0 && "px-2.5 pt-1.5 pb-1")}>
                     <RichText text={m.body} me={me} index={index} tickets={tickets} />
@@ -225,7 +232,7 @@ function MessageRow({
                   disabled={readOnly}
                   onClick={() => onReact(r.emoji, !on)}
                   title={r.users.map((u) => people.get(u)?.name ?? "Someone").join(", ")}
-                  className={cn("pop-in flex h-7 items-center gap-1.5 border px-2 text-[13px] transition-colors", on ? "border-forest-700 bg-forest-50 text-forest-800" : "border-sand-300 bg-paper text-ink-2 hover:border-sand-400")}
+                  className={cn("pop-in flex h-7 items-center gap-1.5 rounded-lg px-2 text-[13px] transition-[box-shadow,background-color]", on ? "bg-forest-50 text-forest-800 shadow-[inset_0_0_0_1.5px_var(--color-forest-700)]" : "bg-paper/85 text-ink-2 shadow-[inset_0_0_0_1px_rgb(16_36_31/0.1)] hover:shadow-[inset_0_0_0_1px_rgb(16_36_31/0.2)]")}
                 >
                   <span>{r.emoji}</span>
                   <span className="font-mono text-[11px]">{r.users.length}</span>
@@ -238,34 +245,40 @@ function MessageRow({
 
       {/* Hover actions */}
       {!readOnly && !deleted && (
-        <div className={cn("absolute -top-4 z-10 hidden items-stretch border border-sand-300 bg-paper shadow-[0_8px_20px_-12px_rgba(10,33,28,0.45)] group-hover/msg:flex focus-within:flex", mine ? "left-6" : "right-6")}>
+        <div className={cn("absolute -top-4 z-10 hidden items-stretch overflow-visible rounded-xl bg-paper/95 p-0.5 shadow-[0_0_0_1px_rgb(16_36_31/0.08),0_12px_26px_-12px_rgba(10,33,28,0.5)] backdrop-blur-md group-hover/msg:flex focus-within:flex", mine ? "left-6" : "right-6")}>
           {QUICK_REACTIONS.slice(0, 4).map((e) => (
-            <button key={e} type="button" onClick={() => onReact(e, !reactions.find((r) => r.emoji === e)?.users.includes(me))} aria-label={`React ${e}`} className="grid size-8 place-items-center text-[16px] transition-transform hover:scale-125 hover:bg-sand-100">
+            <button key={e} type="button" onClick={() => onReact(e, !reactions.find((r) => r.emoji === e)?.users.includes(me))} aria-label={`React ${e}`} className="grid size-8 place-items-center rounded-lg text-[16px] transition-transform hover:scale-125 hover:bg-[rgb(16_36_31/0.05)]">
               {e}
             </button>
           ))}
           <div className="relative">
-            <button type="button" onClick={() => setMore((v) => !v)} aria-label="More reactions" className="grid size-8 place-items-center text-ink-3 hover:bg-sand-100 hover:text-ink">
+            <button type="button" onClick={() => setMore((v) => !v)} aria-label="More reactions" className="grid size-8 place-items-center rounded-lg text-ink-3 hover:bg-[rgb(16_36_31/0.05)] hover:text-ink">
               <IconPlus size={15} />
             </button>
             {more && <EmojiGrid className="absolute top-9 right-0 z-30" onPick={(e) => (onReact(e, !reactions.find((r) => r.emoji === e)?.users.includes(me)), setMore(false))} />}
           </div>
-          <span className="w-px bg-sand-200" />
-          <button type="button" onClick={onReply} className="px-2.5 text-[12px] font-semibold text-ink-2 hover:bg-sand-100">
+          <span className="my-1.5 w-px bg-[rgb(16_36_31/0.1)]" />
+          {onAddToTicket && ticketable(m.files).length > 0 && (
+            <button type="button" onClick={() => onAddToTicket(m.files)} title="Put these on a ticket" className="flex items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-semibold text-forest-700 hover:bg-forest-50">
+              <IconTicket size={14} />
+              Add to ticket
+            </button>
+          )}
+          <button type="button" onClick={onReply} className="rounded-lg px-2.5 text-[12px] font-semibold text-ink-2 hover:bg-[rgb(16_36_31/0.05)]">
             Reply
           </button>
           {mine && m.body && (
-            <button type="button" onClick={onEdit} className="px-2.5 text-[12px] font-semibold text-ink-2 hover:bg-sand-100">
+            <button type="button" onClick={onEdit} className="rounded-lg px-2.5 text-[12px] font-semibold text-ink-2 hover:bg-[rgb(16_36_31/0.05)]">
               Edit
             </button>
           )}
           {mine &&
             (confirm ? (
-              <button type="button" onClick={() => void deleteMessageNow(m.id)} className="bg-breach px-2.5 text-[12px] font-semibold text-paper">
+              <button type="button" onClick={() => void deleteMessageNow(m.id)} className="rounded-lg bg-breach px-2.5 text-[12px] font-semibold text-paper">
                 Delete?
               </button>
             ) : (
-              <button type="button" onClick={() => setConfirm(true)} className="px-2.5 text-[12px] font-semibold text-breach hover:bg-[#fbe9e6]">
+              <button type="button" onClick={() => setConfirm(true)} className="rounded-lg px-2.5 text-[12px] font-semibold text-breach hover:bg-[#fbe9e6]">
                 Delete
               </button>
             ))}
@@ -469,6 +482,15 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
   const [ticketPicker, setTicketPicker] = useState(false);
   const [peek, setPeek] = useState<Ticket | null>(null);
   const closePeek = () => setPeek(null);
+  // Photos and voice notes on their way to a ticket: which, and the tickets mentioned around them.
+  const [adding, setAdding] = useState<{ files: ChatFile[]; suggested: string[] } | null>(null);
+  const mentionedNear = (id: string) => {
+    const i = list.findIndex((x) => x.id === id);
+    const order = [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6, -8, 8, -10, 10].map((d) => list[i + d]).filter((x): x is ChatMessage => Boolean(x));
+    const codes: string[] = [];
+    for (const x of order) for (const hit of x.body.matchAll(/@([A-Za-z]+-\d+)/g)) if (!codes.includes(hit[1]!.toUpperCase())) codes.push(hit[1]!.toUpperCase());
+    return codes.filter((c) => tickets.has(c)).slice(0, 3);
+  };
   const closeTicketPicker = () => setTicketPicker(false);
   const [drag, setDrag] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -763,40 +785,40 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
   return (
     <TranscriptsContext.Provider value={transcriptsApi}>
     <TicketPeekContext.Provider value={setPeek}>
-    <div className="-mx-4 -mt-5 -mb-28 flex h-[calc(100dvh-7.5rem)] overflow-hidden border-t border-sand-300 bg-paper sm:-mx-6 lg:-mx-8 lg:-mt-8 lg:-mb-12 lg:h-[calc(100dvh-72px)] lg:border-t-0">
+    <div className="-mb-24 flex h-[calc(100dvh-8.5rem)] gap-3 lg:-mb-8 lg:h-[calc(100dvh-128px)]">
       {/* ── Rail ── */}
-      <aside className={cn("w-full shrink-0 flex-col bg-forest-950 text-paper md:flex md:w-[288px]", showRail ? "flex" : "hidden")} aria-label="Conversations">
+      <aside className={cn("glass-dark w-full shrink-0 flex-col overflow-hidden rounded-[26px] text-paper md:flex md:w-[292px]", showRail ? "flex" : "hidden")} aria-label="Conversations">
         <div className="flex items-center gap-3 px-5 pt-5 pb-3">
           <div className="min-w-0 flex-1">
             <p className="print-label text-sand-400">Chat</p>
             <p className="truncate font-display text-[21px] leading-tight">{orgName}</p>
           </div>
           {!readOnly && (
-            <button type="button" onClick={() => setNewDm(true)} aria-label="New direct message" title="New direct message" className="grid size-9 place-items-center bg-sand-400 text-forest-950 transition-colors hover:bg-sand-300">
+            <button type="button" onClick={() => setNewDm(true)} aria-label="New direct message" title="New direct message" className="grid size-9 place-items-center rounded-full bg-sand-300 text-forest-950 transition-[background-color,transform] duration-300 hover:rotate-90 hover:bg-sand-200">
               <IconPlus size={17} />
             </button>
           )}
         </div>
-        <label className="mx-4 mb-2 flex h-9 items-center gap-2 border border-forest-800 bg-forest-900 px-2.5 focus-within:border-sand-400">
-          <IconSearch size={15} className="text-forest-500" />
-          <input value={railQuery} onChange={(e) => setRailQuery(e.target.value)} placeholder="Find a conversation" className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-paper outline-none placeholder:text-forest-500" />
+        <label className="mx-4 mb-2 flex h-10 items-center gap-2 rounded-xl bg-paper/10 px-3 shadow-[inset_0_0_0_1px_rgb(255_253_249/0.08)] transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_rgb(255_253_249/0.4)]">
+          <IconSearch size={15} className="text-on-dark/50" />
+          <input value={railQuery} onChange={(e) => setRailQuery(e.target.value)} placeholder="Find a conversation" className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-paper outline-none placeholder:text-on-dark/45" />
         </label>
-        <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
-          <p className="print-label px-3 pt-3 pb-1.5 text-forest-500">Channels</p>
+        <nav className="stage-scroll-dark min-h-0 flex-1 px-2.5 pb-4">
+          <p className="px-3 pt-3 pb-1.5 text-[11px] font-semibold tracking-[0.14em] text-on-dark/45 uppercase">Channels</p>
           {rooms.map((c) => (
-            <button key={c.id} type="button" onClick={() => open(c.id)} aria-current={c.id === active ? "page" : undefined} className={cn("flex h-9 w-full items-center gap-2 px-3 text-left text-[14px] transition-colors", c.id === active ? "bg-forest-800 text-paper" : c.unread ? "font-semibold text-paper hover:bg-forest-900" : "text-sand-300 hover:bg-forest-900")}>
-              <IconHash size={15} className={c.id === active ? "text-sand-400" : "text-forest-500"} />
+            <button key={c.id} type="button" onClick={() => open(c.id)} aria-current={c.id === active ? "page" : undefined} className={cn("mb-0.5 flex h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-[14px] transition-colors", c.id === active ? "bg-paper/15 text-paper shadow-[inset_0_0_0_1px_rgb(255_253_249/0.12)]" : c.unread ? "font-semibold text-paper hover:bg-paper/10" : "text-sand-200/80 hover:bg-paper/10 hover:text-paper")}>
+              <IconHash size={15} className={c.id === active ? "text-sand-300" : "text-on-dark/40"} />
               <span className="min-w-0 flex-1 truncate">{c.name}</span>
-              {c.unread > 0 && c.id !== active && <span className="pop-in grid h-5 min-w-5 place-items-center bg-sand-400 px-1 font-mono text-[10.5px] text-forest-950">{c.unread > 99 ? "99+" : c.unread}</span>}
+              {c.unread > 0 && c.id !== active && <span className="pop-in grid h-5 min-w-5 place-items-center rounded-md bg-sand-300 px-1 font-mono text-[10.5px] font-semibold text-forest-950">{c.unread > 99 ? "99+" : c.unread}</span>}
             </button>
           ))}
           {!readOnly && (
             <>
-              <p className="print-label flex items-center px-3 pt-5 pb-1.5 text-forest-500">
+              <p className="flex items-center px-3 pt-5 pb-1.5 text-[11px] font-semibold tracking-[0.14em] text-on-dark/45 uppercase">
                 <span className="flex-1">Direct messages</span>
               </p>
               {dms.map((c) => (
-                <button key={c.id} type="button" onClick={() => open(c.id)} aria-current={c.id === active ? "page" : undefined} className={cn("flex h-11 w-full items-center gap-2.5 px-3 text-left text-[14px] transition-colors", c.id === active ? "bg-forest-800 text-paper" : c.unread ? "font-semibold text-paper hover:bg-forest-900" : "text-sand-300 hover:bg-forest-900")}>
+                <button key={c.id} type="button" onClick={() => open(c.id)} aria-current={c.id === active ? "page" : undefined} className={cn("mb-0.5 flex h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[14px] transition-colors", c.id === active ? "bg-paper/15 text-paper shadow-[inset_0_0_0_1px_rgb(255_253_249/0.12)]" : c.unread ? "font-semibold text-paper hover:bg-paper/10" : "text-sand-200/80 hover:bg-paper/10 hover:text-paper")}>
                   {c.other && (
                     <span className="relative">
                       <Avatar id={c.other} size={26} />
@@ -804,11 +826,11 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
                     </span>
                   )}
                   <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                  {c.unread > 0 && c.id !== active && <span className="pop-in grid h-5 min-w-5 place-items-center bg-sand-400 px-1 font-mono text-[10.5px] text-forest-950">{c.unread}</span>}
+                  {c.unread > 0 && c.id !== active && <span className="pop-in grid h-5 min-w-5 place-items-center rounded-md bg-sand-300 px-1 font-mono text-[10.5px] font-semibold text-forest-950">{c.unread}</span>}
                 </button>
               ))}
-              <button type="button" onClick={() => setNewDm(true)} className="mt-1 flex h-10 w-full items-center gap-2.5 px-3 text-left text-[13.5px] text-forest-500 hover:bg-forest-900 hover:text-sand-300">
-                <span className="grid size-[26px] place-items-center border border-dashed border-forest-700">
+              <button type="button" onClick={() => setNewDm(true)} className="mt-1 flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[13.5px] text-on-dark/50 hover:bg-paper/10 hover:text-paper">
+                <span className="grid size-[26px] place-items-center rounded-[30%] border border-dashed border-on-dark/30">
                   <IconPlus size={13} />
                 </span>
                 Message someone
@@ -817,20 +839,20 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
           )}
         </nav>
         {byId.get(me) && (
-          <div className="flex items-center gap-2.5 border-t border-forest-800 px-4 py-3">
+          <div className="flex items-center gap-2.5 border-t border-paper/10 px-4 py-3">
             <span className="relative">
               <Avatar id={me} size={30} />
               <Dot on />
             </span>
             <span className="min-w-0 flex-1 truncate text-[13px] text-sand-300">{byId.get(me)!.name}</span>
-            <span className="print-label text-forest-500">{online.size} online</span>
+            <span className="text-[11px] font-semibold tracking-wide text-on-dark/45 uppercase">{online.size} online</span>
           </div>
         )}
       </aside>
 
       {/* ── Conversation ── */}
       <section
-        className={cn("relative min-w-0 flex-1 flex-col bg-paper md:flex", showRail ? "hidden" : "flex")}
+        className={cn("glass relative min-w-0 flex-1 flex-col overflow-hidden rounded-[26px] md:flex", showRail ? "hidden" : "flex")}
         onDragOver={(e: DragEvent) => {
           if (readOnly || !e.dataTransfer.types.includes("Files")) return;
           e.preventDefault();
@@ -845,8 +867,8 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
       >
         {channel ? (
           <>
-            <header className="flex h-[68px] shrink-0 items-center gap-3 border-b border-sand-300 px-4 sm:px-6">
-              <button type="button" onClick={() => setShowRail(true)} aria-label="All conversations" className="grid size-9 place-items-center border border-sand-300 md:hidden">
+            <header className="flex h-[68px] shrink-0 items-center gap-3 border-b border-[rgb(16_36_31/0.07)] px-4 sm:px-6">
+              <button type="button" onClick={() => setShowRail(true)} aria-label="All conversations" className="grid size-9 place-items-center rounded-full bg-[rgb(16_36_31/0.05)] hover:bg-[rgb(16_36_31/0.09)] md:hidden">
                 <IconArrowRight size={16} className="rotate-180" />
               </button>
               {channel.kind === "dm" && channel.other ? (
@@ -855,7 +877,7 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
                   <Dot on={online.has(channel.other)} />
                 </span>
               ) : (
-                <span className="grid size-[38px] place-items-center bg-forest-700 text-paper">
+                <span className="grid size-[38px] place-items-center rounded-[12px] bg-forest-700 text-paper shadow-[0_8px_18px_-10px_var(--color-forest-700)]">
                   <IconHash size={18} />
                 </span>
               )}
@@ -866,7 +888,7 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
               {channel.kind === "channel" && (
                 <div className="hidden items-center sm:flex" title={`${people.length} people`}>
                   {people.slice(0, 5).map((p, i) => (
-                    <span key={p.id} className="ring-2 ring-paper" style={{ marginLeft: i ? -8 : 0 }}>
+                    <span key={p.id} className="rounded-[30%] ring-2 ring-paper/90" style={{ marginLeft: i ? -8 : 0 }}>
                       <Avatar id={p.id} size={28} />
                     </span>
                   ))}
@@ -882,27 +904,27 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
                 atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
                 if (atBottom.current) setBelow(0);
               }}
-              className="min-h-0 flex-1 overflow-y-auto pb-2"
+              className="stage-scroll min-h-0 flex-1 pb-2"
             >
               {more[active!] ? (
                 <div className="flex justify-center py-4">
-                  <button type="button" onClick={() => void loadEarlier()} className="border border-sand-300 px-4 py-1.5 text-[12.5px] font-semibold text-ink-2 hover:bg-sand-50">
+                  <button type="button" onClick={() => void loadEarlier()} className="rounded-xl bg-[rgb(16_36_31/0.05)] hover:bg-[rgb(16_36_31/0.09)] px-4 py-1.5 text-[12.5px] font-semibold text-ink-2">
                     Load earlier messages
                   </button>
                 </div>
               ) : (
                 <div className="px-6 pt-10 pb-4">
-                  <span className="grid size-14 place-items-center bg-forest-700 text-paper">{channel.kind === "dm" ? <IconAt size={24} /> : <IconHash size={24} />}</span>
+                  <span className="grid size-14 place-items-center rounded-[18px] bg-forest-700 text-paper shadow-[0_14px_30px_-14px_var(--color-forest-700)]">{channel.kind === "dm" ? <IconAt size={24} /> : <IconHash size={24} />}</span>
                   <h2 className="mt-4 font-display text-[28px] leading-tight text-ink">{channel.kind === "dm" ? `You and ${channel.name}` : `Welcome to #${channel.name}`}</h2>
                   <p className="mt-1 max-w-lg text-[14px] text-ink-3">{channel.kind === "dm" ? "Only the two of you can read this conversation." : `${channel.topic ?? "A channel for everyone"}. Everyone at ${orgName} can read it.`}</p>
                 </div>
               )}
               {days.map((day) => (
                 <section key={day.label + day.items[0]!.id} aria-label={day.label}>
-                  <div className="sticky top-0 z-[5] flex items-center gap-3 bg-paper/90 px-6 py-2 backdrop-blur-[2px]">
-                    <span className="h-px flex-1 bg-sand-200" />
-                    <span className="border border-sand-300 bg-paper px-2.5 py-0.5 font-mono text-[10.5px] tracking-wide text-ink-3 uppercase">{day.label}</span>
-                    <span className="h-px flex-1 bg-sand-200" />
+                  <div className="sticky top-0 z-[5] flex items-center gap-3 px-6 py-2">
+                    <span className="h-px flex-1 bg-[rgb(16_36_31/0.08)]" />
+                    <span className="rounded-lg bg-paper/90 px-2.5 py-0.5 font-mono text-[10.5px] tracking-wide text-ink-3 uppercase shadow-[0_0_0_1px_rgb(16_36_31/0.08),0_6px_14px_-10px_rgb(16_36_31/0.4)]">{day.label}</span>
+                    <span className="h-px flex-1 bg-[rgb(16_36_31/0.08)]" />
                   </div>
                   {day.items.map((m, i) => {
                     const prev = day.items[i - 1];
@@ -926,6 +948,7 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
                           onReact={(e, on) => void react(m.id, e, on)}
                           onJump={(id) => void jump(id)}
                           onOpen={(items, index) => setLightbox({ items, index })}
+                          onAddToTicket={readOnly ? undefined : (files) => setAdding({ files, suggested: mentionedNear(m.id) })}
                         />
                     );
                   })}
@@ -934,7 +957,7 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
             </div>
 
             {below > 0 && (
-              <button type="button" onClick={() => (scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }), setBelow(0))} className="toast-in absolute right-6 bottom-36 z-10 flex items-center gap-2 bg-forest-800 px-3.5 py-2 text-[13px] font-semibold text-paper shadow-lg">
+              <button type="button" onClick={() => (scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }), setBelow(0))} className="toast-in absolute right-6 bottom-36 z-10 flex items-center gap-2 rounded-xl bg-forest-800 px-3.5 py-2 text-[13px] font-semibold text-paper shadow-[0_14px_30px_-12px_rgb(10_33_28/0.7)]">
                 <IconArrowDown size={15} /> {below} new
               </button>
             )}
@@ -944,14 +967,14 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
             {/* ── Composer ── */}
             <div className="shrink-0 px-4 pb-4 sm:px-6">
               {notice && (
-                <p role="alert" className="toast-in mb-2 border-l-[3px] border-breach bg-[#fbe9e6] px-3 py-2 text-[13px] text-breach">
+                <p role="alert" className="toast-in mb-2 rounded-xl bg-[#fbe9e6] px-3 py-2 text-[13px] text-breach">
                   {notice}
                 </p>
               )}
-              <div className={cn("relative border bg-paper transition-colors", readOnly ? "border-sand-300" : "border-sand-400 focus-within:border-forest-700")}>
+              <div className={cn("relative rounded-[22px] bg-paper/90 transition-shadow duration-300", readOnly ? "shadow-[inset_0_0_0_1px_rgb(16_36_31/0.1)]" : "shadow-[inset_0_0_0_1px_rgb(16_36_31/0.12),0_14px_30px_-22px_rgb(16_36_31/0.5)] focus-within:shadow-[inset_0_0_0_2px_var(--color-forest-700),0_18px_36px_-22px_var(--color-forest-700)]")}>
                 {(replyTo || editing) && (
-                  <div className="flex items-center gap-3 border-b border-sand-200 bg-sand-50 px-3 py-2 text-[12.5px]">
-                    <span className="h-7 w-[3px]" style={{ background: replyTo?.author ? kitFor(replyTo.author).bg : "var(--color-forest-700)" }} />
+                  <div className="flex items-center gap-3 rounded-t-[22px] border-b border-[rgb(16_36_31/0.07)] bg-[rgb(16_36_31/0.03)] px-3 py-2 text-[12.5px]">
+                    <span className="h-7 w-[3px] rounded-full" style={{ background: replyTo?.author ? kitFor(replyTo.author).bg : "var(--color-forest-700)" }} />
                     <span className="min-w-0 flex-1 truncate text-ink-2">
                       {editing ? (
                         <b className="text-forest-800">Editing your message</b>
@@ -961,21 +984,21 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
                         </>
                       )}
                     </span>
-                    <button type="button" onClick={() => (setReplyTo(null), editing && (setEditing(null), setDraft("")))} aria-label="Cancel" className="grid size-6 place-items-center text-ink-3 hover:text-ink">
+                    <button type="button" onClick={() => (setReplyTo(null), editing && (setEditing(null), setDraft("")))} aria-label="Cancel" className="grid size-6 place-items-center rounded-md text-ink-3 hover:bg-[rgb(16_36_31/0.06)] hover:text-ink">
                       <IconClose size={14} />
                     </button>
                   </div>
                 )}
 
                 {pending.length > 0 && (
-                  <div className="flex gap-2 overflow-x-auto border-b border-sand-200 p-2">
+                  <div className="flex gap-2 overflow-x-auto border-b border-[rgb(16_36_31/0.07)] p-2">
                     {pending.map((p) => (
-                      <div key={p.id} className="pop-in relative size-20 shrink-0 overflow-hidden border border-sand-300 bg-sand-100">
+                      <div key={p.id} className="pop-in relative size-20 shrink-0 overflow-hidden rounded-xl bg-sand-100 shadow-[0_0_0_1px_rgb(16_36_31/0.1)]">
                         {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
                         {p.preview ? <img src={p.preview} alt="" className="size-full object-cover" /> : <span className="grid size-full place-items-center p-1 text-center text-[10.5px] text-ink-3">{p.file.type.startsWith("video") ? "Video" : "File"} · {sizeLabel(p.file.size)}</span>}
                         {p.state === "uploading" && <span className="absolute inset-x-0 bottom-0 h-1 animate-pulse bg-forest-700" />}
                         {p.state === "failed" && <span className="absolute inset-0 grid place-items-center bg-breach/85 p-1 text-center text-[10px] text-paper">{p.error ?? "Failed"}</span>}
-                        <button type="button" onClick={() => setPending((ps) => ps.filter((x) => x.id !== p.id))} aria-label="Remove" className="absolute top-1 right-1 grid size-5 place-items-center bg-forest-950/80 text-paper">
+                        <button type="button" onClick={() => setPending((ps) => ps.filter((x) => x.id !== p.id))} aria-label="Remove" className="absolute top-1 right-1 grid size-5 place-items-center rounded-md bg-forest-950/80 text-paper">
                           <IconClose size={11} />
                         </button>
                       </div>
@@ -985,29 +1008,29 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
 
                 {recorder.state === "recording" ? (
                   <div className="flex h-14 items-center gap-3 px-3">
-                    <span className="size-2.5 animate-pulse bg-breach motion-reduce:animate-none" aria-hidden="true" />
+                    <span className="size-2.5 animate-pulse rounded-full bg-breach motion-reduce:animate-none" aria-hidden="true" />
                     <span className="font-mono text-[13px] text-ink">
                       {Math.floor(recorder.ms / 60000)}:{String(Math.floor((recorder.ms % 60000) / 1000)).padStart(2, "0")}
                     </span>
                     <span className="flex h-8 flex-1 items-center gap-[3px]" aria-hidden="true">
                       {Array.from({ length: 28 }, (_, i) => (
-                        <span key={i} className="w-[3px] flex-1 bg-forest-700 transition-[height] duration-100" style={{ height: `${Math.max(12, Math.min(100, recorder.level * 100 * (0.6 + Math.abs(Math.sin(i * 1.7 + recorder.ms / 180)) * 0.6)))}%` }} />
+                        <span key={i} className="w-[3px] flex-1 rounded-full bg-forest-700 transition-[height] duration-100" style={{ height: `${Math.max(12, Math.min(100, recorder.level * 100 * (0.6 + Math.abs(Math.sin(i * 1.7 + recorder.ms / 180)) * 0.6)))}%` }} />
                       ))}
                     </span>
                     <span className="hidden text-[12px] text-ink-3 sm:inline">up to 3:00</span>
-                    <button type="button" onClick={recorder.cancel} className="h-9 border border-sand-300 px-3 text-[13px] font-semibold text-ink-2 hover:bg-sand-50">
+                    <button type="button" onClick={recorder.cancel} className="h-9 rounded-xl bg-[rgb(16_36_31/0.05)] hover:bg-[rgb(16_36_31/0.09)] px-3 text-[13px] font-semibold text-ink-2">
                       Cancel
                     </button>
-                    <button type="button" onClick={recorder.stop} className="flex h-9 items-center gap-1.5 bg-forest-700 px-3.5 text-[13px] font-semibold text-paper">
+                    <button type="button" onClick={recorder.stop} className="flex h-9 items-center gap-1.5 rounded-xl bg-forest-700 px-3.5 text-[13px] font-semibold text-paper">
                       <IconSend size={15} /> Send
                     </button>
                   </div>
                 ) : (
                   <div className="flex items-end gap-1 p-1.5">
-                    <button type="button" disabled={readOnly} onClick={() => fileInput.current?.click()} aria-label="Attach photos or a video" title="Photos or a video (up to 25 MB)" className="grid size-10 shrink-0 place-items-center text-ink-3 transition-colors hover:bg-sand-100 hover:text-forest-700 disabled:opacity-40">
+                    <button type="button" disabled={readOnly} onClick={() => fileInput.current?.click()} aria-label="Attach photos or a video" title="Photos or a video (up to 25 MB)" className="grid size-10 shrink-0 place-items-center rounded-xl text-ink-3 transition-colors hover:bg-[rgb(16_36_31/0.05)] hover:text-forest-700 disabled:opacity-40">
                       <IconCamera size={19} />
                     </button>
-                    <button type="button" disabled={readOnly} onClick={() => setTicketPicker((v) => !v)} aria-label="Mention a ticket" aria-expanded={ticketPicker} title="Mention a ticket (or type #)" className={cn("grid size-10 shrink-0 place-items-center transition-colors hover:bg-sand-100 hover:text-forest-700 disabled:opacity-40", ticketPicker ? "bg-forest-50 text-forest-700" : "text-ink-3")}>
+                    <button type="button" disabled={readOnly} onClick={() => setTicketPicker((v) => !v)} aria-label="Mention a ticket" aria-expanded={ticketPicker} title="Mention a ticket (or type #)" className={cn("grid size-10 shrink-0 place-items-center rounded-xl transition-colors hover:bg-[rgb(16_36_31/0.05)] hover:text-forest-700 disabled:opacity-40", ticketPicker ? "bg-forest-50 text-forest-700" : "text-ink-3")}>
                       <IconHash size={19} />
                     </button>
                     <input ref={fileInput} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => (addFiles([...(e.target.files ?? [])]), (e.target.value = ""))} />
@@ -1031,7 +1054,7 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
                       className="max-h-[200px] min-h-10 flex-1 resize-none bg-transparent px-1.5 py-2.5 text-[14.5px] leading-snug text-ink outline-none placeholder:text-ink-3"
                     />
                     <div className="relative">
-                      <button type="button" disabled={readOnly} onClick={() => setEmoji((v) => !v)} aria-label="Emoji" className="grid size-10 place-items-center text-[18px] grayscale transition hover:bg-sand-100 hover:grayscale-0 disabled:opacity-40">
+                      <button type="button" disabled={readOnly} onClick={() => setEmoji((v) => !v)} aria-label="Emoji" className="grid size-10 place-items-center rounded-xl text-[18px] grayscale transition hover:bg-[rgb(16_36_31/0.05)] hover:grayscale-0 disabled:opacity-40">
                         🙂
                       </button>
                       {emoji && (
@@ -1049,11 +1072,11 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
                       )}
                     </div>
                     {draft.trim() || pending.length || editing ? (
-                      <button type="button" onClick={() => void send()} disabled={readOnly || sending} aria-label={editing ? "Save" : "Send"} className="grid size-10 shrink-0 place-items-center bg-forest-700 text-paper transition-colors hover:bg-forest-800 disabled:opacity-50">
+                      <button type="button" onClick={() => void send()} disabled={readOnly || sending} aria-label={editing ? "Save" : "Send"} className="grid size-10 shrink-0 place-items-center rounded-xl bg-forest-700 text-paper shadow-[0_8px_18px_-10px_var(--color-forest-700)] transition-[background-color,transform] hover:-translate-y-px hover:bg-forest-800 disabled:opacity-50">
                         {editing ? <IconCheck size={18} /> : <IconSend size={18} />}
                       </button>
                     ) : (
-                      <button type="button" disabled={readOnly || sending} onClick={() => void recorder.start()} aria-label="Record a voice note" title="Voice note (up to 3 minutes)" className="grid size-10 shrink-0 place-items-center bg-forest-700 text-paper transition-colors hover:bg-forest-800 disabled:opacity-50">
+                      <button type="button" disabled={readOnly || sending} onClick={() => void recorder.start()} aria-label="Record a voice note" title="Voice note (up to 3 minutes)" className="grid size-10 shrink-0 place-items-center rounded-xl bg-forest-700 text-paper shadow-[0_8px_18px_-10px_var(--color-forest-700)] transition-[background-color,transform] hover:-translate-y-px hover:bg-forest-800 disabled:opacity-50">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" aria-hidden="true">
                           <path d="M9 3.5h6v9.5H9zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3M8.5 20.5h7" />
                         </svg>
@@ -1066,10 +1089,10 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
 
                 {/* @, # and / suggestions */}
                 {suggestions.length > 0 && !ticketPicker && (
-                  <ul role="listbox" className="[animation:rise_.24s_cubic-bezier(0.22,0.8,0.24,1)_both] absolute right-0 bottom-full left-0 z-30 mb-1 max-h-72 overflow-y-auto border border-sand-300 bg-paper py-1 shadow-[0_-14px_34px_-18px_rgba(10,33,28,0.45)]">
+                  <ul role="listbox" className="stage-scroll [animation:rise_.24s_cubic-bezier(0.22,0.8,0.24,1)_both] absolute right-0 bottom-full left-0 z-30 mb-2 max-h-72 rounded-2xl bg-paper/95 p-1 shadow-[0_0_0_1px_rgb(16_36_31/0.08),0_-18px_40px_-20px_rgba(10,33,28,0.5)] backdrop-blur-md">
                     {suggestions.map((s, i) => (
                       <li key={s.key}>
-                        <button type="button" role="option" aria-selected={i === pick} onMouseDown={(e) => e.preventDefault()} onClick={() => applySuggestion(s)} className={cn("flex w-full items-center gap-3 px-3 py-2 text-left text-[13.5px]", i === pick ? "bg-forest-50" : "hover:bg-sand-50")}>
+                        <button type="button" role="option" aria-selected={i === pick} onMouseDown={(e) => e.preventDefault()} onClick={() => applySuggestion(s)} className={cn("flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13.5px]", i === pick ? "bg-forest-700/10" : "hover:bg-[rgb(16_36_31/0.04)]")}>
                           <span className="min-w-0 flex-1">{s.label}</span>
                           {s.hint && <span className="truncate text-[12px] text-ink-3">{s.hint}</span>}
                         </button>
@@ -1085,7 +1108,7 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
             </div>
 
             {drag && (
-              <div className="pointer-events-none absolute inset-0 z-40 grid place-items-center border-2 border-dashed border-forest-700 bg-forest-50/90">
+              <div className="pointer-events-none absolute inset-2 z-40 grid place-items-center rounded-[22px] border-2 border-dashed border-forest-700 bg-forest-50/90">
                 <p className="font-display text-[26px] text-forest-800">Drop to attach</p>
               </div>
             )}
@@ -1097,12 +1120,31 @@ export function ChatApp({ me, orgId, orgName, readOnly = false }: { me: string; 
 
       {/* New direct message */}
       {newDm && (
-        <div role="dialog" aria-modal="true" aria-label="New direct message" className="fixed inset-0 z-[70] grid place-items-start justify-center bg-forest-950/50 px-4 pt-[12vh] backdrop-blur-[2px]" onClick={() => setNewDm(false)}>
+        <div role="dialog" aria-modal="true" aria-label="New direct message" className="fixed inset-0 z-[70] grid place-items-start justify-center bg-[rgb(7_24_20/0.42)] px-4 pt-[12vh] backdrop-blur-[8px] [animation:stage-veil-in_.3s_var(--ease-soft)_both]" onClick={() => setNewDm(false)}>
           <DmPicker people={people.filter((p) => p.id !== me)} online={online} onPick={(id) => void startDm(id)} onClose={() => setNewDm(false)} />
         </div>
       )}
 
       {lightbox && <Lightbox key={lightbox.items[lightbox.index]?.src} items={lightbox.items} start={lightbox.index} onClose={() => setLightbox(null)} />}
+      {adding && (
+        <AddToTicket
+          sb={sb}
+          orgId={orgId}
+          me={me}
+          files={adding.files}
+          urls={urls}
+          tickets={liveTickets}
+          suggested={adding.suggested}
+          onClose={() => setAdding(null)}
+          onAdded={(t, what) => {
+            // Everyone in the conversation sees where they went.
+            if (!active) return;
+            void sendMessage(sb, { orgId, channelId: active, body: `added ${what} to @${t.code}`, kind: "command" }).then((res) => {
+              if (!("error" in res)) append(res.message);
+            });
+          }}
+        />
+      )}
       {peek && <TicketPeek ticket={tickets.get(peek.code) ?? peek} me={me} people={byId} onClose={closePeek} />}
     </div>
     </TicketPeekContext.Provider>
@@ -1114,30 +1156,30 @@ function DmPicker({ people, online, onPick, onClose }: { people: ChatPerson[]; o
   const [q, setQ] = useState("");
   const rows = people.filter((p) => !q || `${p.name} ${p.title ?? ""}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => Number(online.has(b.id)) - Number(online.has(a.id)) || a.name.localeCompare(b.name));
   return (
-    <div onClick={(e) => e.stopPropagation()} className="[animation:rise_.24s_cubic-bezier(0.22,0.8,0.24,1)_both] w-full max-w-md border-t-[3px] border-forest-700 bg-sand-50 shadow-2xl">
+    <div onClick={(e) => e.stopPropagation()} className="glass w-full max-w-md overflow-hidden rounded-[26px] [animation:pop-in_.4s_var(--ease-soft)_both]">
       <div className="flex items-center px-5 pt-4 pb-3">
         <h2 className="flex-1 font-display text-[22px] text-ink">
           Message <em className="text-forest-700">someone</em>
         </h2>
-        <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center border border-sand-300 bg-paper">
+        <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-full text-ink-3 hover:bg-[rgb(16_36_31/0.06)] hover:text-ink">
           <IconClose size={15} />
         </button>
       </div>
-      <label className="mx-4 flex h-11 items-center border border-forest-700 bg-paper">
+      <label className="mx-4 flex h-11 items-center rounded-2xl bg-paper/85 shadow-[inset_0_0_0_1px_rgb(16_36_31/0.12)] transition-shadow focus-within:shadow-[inset_0_0_0_2px_var(--color-forest-700)]">
         <IconSearch size={16} className="mx-3 text-forest-700" />
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or title" className="h-full flex-1 bg-transparent text-[14.5px] outline-none" />
       </label>
-      <ul className="max-h-[50vh] overflow-y-auto p-4 pt-3">
+      <ul className="stage-scroll max-h-[50vh] p-4 pt-3">
         {rows.map((p) => (
           <li key={p.id}>
-            <button type="button" onClick={() => onPick(p.id)} className="mb-1.5 flex w-full items-center gap-3 border border-sand-300 bg-paper px-3 py-2.5 text-left hover:border-forest-700 hover:bg-forest-50">
+            <button type="button" onClick={() => onPick(p.id)} className="glass-inset lift mb-1.5 flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left">
               <span className="relative">
                 <Avatar id={p.id} size={34} />
-                <span aria-hidden="true" className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 ring-2 ring-paper", online.has(p.id) ? "bg-ok" : "bg-sand-300")} />
+                <span aria-hidden="true" className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-paper", online.has(p.id) ? "bg-ok" : "bg-sand-300")} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14.5px] font-semibold text-ink">{p.name}</span>
-                <span className="block truncate text-[12px] text-ink-3">{p.title ?? "No title"}</span>
+                <span className="block text-[14.5px] leading-snug font-semibold text-ink">{p.name}</span>
+                <span className="block text-[12px] text-ink-3">{p.title ?? "No title"}</span>
               </span>
               <IconArrowRight size={15} className="text-ink-3" />
             </button>

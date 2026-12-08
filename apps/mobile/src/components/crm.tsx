@@ -24,6 +24,7 @@ import { fmt, type Person } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
 import { duration, PRIORITIES, PRIORITY } from "@/lib/tickets";
+import { frostedPaper, glassBackdrop } from "@/components/glass";
 
 /*
  * CRM phase 2 on the phone: a client's service terms, the relationship
@@ -63,7 +64,7 @@ export function ServiceCard({ client, workspace, now }: { client: Client; worksp
         </View>
       </View>
       {left !== null && left >= 0 && left <= 60 && (
-        <View style={{ borderLeftWidth: 2, borderLeftColor: color.risk, backgroundColor: color.amberBg, paddingHorizontal: 10, paddingVertical: 6 }}>
+        <View style={{ borderLeftWidth: 2, borderLeftColor: color.risk, backgroundColor: color.amberBg, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 }}>
           <Text style={{ fontFamily: font.ui, fontSize: 12.5, color: color.amberInk }}>{t.renewal === "auto" ? `Renews in ${left} days.` : `Ends in ${left} days: talk to them about renewing.`}</Text>
         </View>
       )}
@@ -74,7 +75,7 @@ export function ServiceCard({ client, workspace, now }: { client: Client; worksp
           const base = workspace[p] ?? PRIORITY[p].minutes;
           return (
             <View key={p} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <View style={{ width: 8, height: 8, backgroundColor: PRIORITY[p].tone }} />
+              <View style={{ width: 8, height: 8, backgroundColor: PRIORITY[p].tone, borderRadius: 2 }} />
               <Text style={{ flex: 1, fontFamily: font.ui, fontSize: 13, color: color.ink2 }}>{PRIORITY[p].label}</Text>
               <Text style={{ fontFamily: own ? font.monoMedium : font.mono, fontSize: 12, color: own ? color.forest800 : color.ink3 }}>{duration(own ?? base)}</Text>
             </View>
@@ -102,7 +103,7 @@ function LogSheet({ open, client, orgId, onClose, onDone }: { open: boolean; cli
   const [follow, setFollow] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const chip = (on: boolean, tone: string = color.forest700) => ({ paddingHorizontal: 12, height: 38, justifyContent: "center" as const, borderWidth: 1, borderColor: on ? tone : color.sand300, backgroundColor: on ? tone : color.paper });
+  const chip = (on: boolean, tone: string = color.forest700) => ({ paddingHorizontal: 12, height: 38, justifyContent: "center" as const, borderWidth: 1, borderColor: on ? tone : color.sand300, backgroundColor: on ? tone : color.paper, borderRadius: 12 });
   const save = async () => {
     setBusy(true);
     setError(null);
@@ -119,7 +120,7 @@ function LogSheet({ open, client, orgId, onClose, onDone }: { open: boolean; cli
       <Animated.View entering={FadeIn.duration(180)} style={{ flex: 1, backgroundColor: "rgba(10,33,28,0.45)" }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
         <KeyboardAvoidingView behavior="padding">
-          <Animated.View entering={SlideInDown.duration(280)} style={{ backgroundColor: color.sand200, padding: 16, paddingBottom: insets.bottom + 16, gap: 12, borderTopWidth: 3, borderTopColor: color.forest700 }}>
+          <Animated.View entering={SlideInDown.duration(280)} style={{ ...glassBackdrop, padding: 16, paddingBottom: insets.bottom + 16, gap: 12, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.95)", borderTopLeftRadius: 28, borderTopRightRadius: 28 }}>
             <T v="label">Log with {client.name}</T>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               {(Object.keys(ACTIVITY_KIND) as ActivityKind[]).map((k) => (
@@ -144,7 +145,7 @@ function LogSheet({ open, client, orgId, onClose, onDone }: { open: boolean; cli
               maxLength={200}
               placeholder="What was it about?"
               placeholderTextColor="#9aa39f"
-              style={{ minHeight: 50, borderWidth: 1, borderColor: color.forest700, backgroundColor: color.paper, paddingHorizontal: 12, fontFamily: font.ui, fontSize: 16, color: color.ink }}
+              style={{ minHeight: 50, borderWidth: 1, borderColor: color.forest700, backgroundColor: color.paper, paddingHorizontal: 12, fontFamily: font.ui, fontSize: 16, color: color.ink, borderRadius: 16 }}
             />
             {client.contacts.length > 0 && (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -165,7 +166,7 @@ function LogSheet({ open, client, orgId, onClose, onDone }: { open: boolean; cli
                   [7, "Next week"],
                 ] as [number | null, string][]).map(([d, label]) => (
                   <Pressable key={label} onPress={() => setFollow(d)} style={[chip(follow === d), { flex: 1, alignItems: "center", paddingHorizontal: 4 }]}>
-                    <Text numberOfLines={1} style={{ fontFamily: font.uiMedium, fontSize: 12.5, color: follow === d ? color.paper : color.ink2 }}>
+                    <Text style={{ fontFamily: font.uiMedium, fontSize: 12.5, color: follow === d ? color.paper : color.ink2 }}>
                       {label}
                     </Text>
                   </Pressable>
@@ -217,7 +218,7 @@ export function ActivityLog({ client, orgId, me, isAdmin, people, now }: { clien
           <Animated.View key={a.id} entering={FadeInDown.delay(Math.min(i, 8) * 30).duration(260)} layout={LinearTransition}>
             <Card style={{ padding: 12, gap: 6 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <View style={{ paddingHorizontal: 6, paddingVertical: 2, backgroundColor: ACTIVITY_KIND[a.kind].tone }}>
+                <View style={{ paddingHorizontal: 6, paddingVertical: 2, backgroundColor: ACTIVITY_KIND[a.kind].tone, borderRadius: 7 }}>
                   <Text style={{ fontFamily: font.monoMedium, fontSize: 9.5, letterSpacing: 0.6, color: color.paper, textTransform: "uppercase" }}>{ACTIVITY_KIND[a.kind].label}</Text>
                 </View>
                 <Text style={{ fontFamily: font.mono, fontSize: 10.5, color: color.ink3 }}>
@@ -234,9 +235,9 @@ export function ActivityLog({ client, orgId, me, isAdmin, people, now }: { clien
                     await setFollowUpDone(a.id, !a.followUpDoneAt);
                     reload();
                   }}
-                  style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8, paddingVertical: 6, borderWidth: 1, borderColor: a.followUpDoneAt ? color.sand300 : late ? color.breach : color.forest200, backgroundColor: a.followUpDoneAt ? color.paper : late ? "#fbe9e6" : color.forest50 }}
+                  style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8, paddingVertical: 6, borderWidth: 1, borderColor: a.followUpDoneAt ? color.sand300 : late ? color.breach : color.forest200, backgroundColor: a.followUpDoneAt ? color.paper : late ? "#fbe9e6" : color.forest50, borderRadius: 7 }}
                 >
-                  <View style={{ width: 16, height: 16, borderWidth: 1, borderColor: a.followUpDoneAt ? color.forest700 : color.ink3, backgroundColor: a.followUpDoneAt ? color.forest700 : color.paper, alignItems: "center", justifyContent: "center" }}>
+                  <View style={{ width: 16, height: 16, borderWidth: 1, borderColor: a.followUpDoneAt ? color.forest700 : color.ink3, backgroundColor: a.followUpDoneAt ? color.forest700 : color.paper, alignItems: "center", justifyContent: "center", borderRadius: 5 }}>
                     {a.followUpDoneAt ? <Icon name="Check" size={11} color={color.paper} strokeWidth={2.4} /> : null}
                   </View>
                   <Text style={{ fontFamily: font.uiMedium, fontSize: 12.5, color: a.followUpDoneAt ? color.ink3 : late ? color.breach : color.forest800, textDecorationLine: a.followUpDoneAt ? "line-through" : "none" }}>
@@ -272,12 +273,12 @@ export function AssetList({ assets }: { assets: SiteAsset[] }) {
       {assets.map((a) => (
         <View key={a.id}>
           <Pressable onPress={() => setOpenId(openId === a.id ? null : a.id)} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 7 }}>
-            <View style={{ width: 9, height: 9, backgroundColor: HEALTH[a.health].tone }} />
+            <View style={{ width: 9, height: 9, backgroundColor: HEALTH[a.health].tone, borderRadius: 3 }} />
             <View style={{ flex: 1 }}>
-              <Text numberOfLines={1} style={{ fontFamily: font.uiSemibold, fontSize: 13.5, color: color.ink }}>
+              <Text style={{ fontFamily: font.uiSemibold, fontSize: 13.5, color: color.ink }}>
                 {a.name}
               </Text>
-              <Text numberOfLines={1} style={{ fontFamily: font.mono, fontSize: 10.5, color: color.ink3 }}>
+              <Text style={{ fontFamily: font.mono, fontSize: 10.5, color: color.ink3 }}>
                 {[a.makeModel, a.serial ? `S/N ${a.serial}` : null].filter(Boolean).join(" · ") || "No model or serial"}
               </Text>
             </View>
@@ -288,14 +289,14 @@ export function AssetList({ assets }: { assets: SiteAsset[] }) {
               {a.notes ? <T v="small">{a.notes}</T> : null}
               <View style={{ flexDirection: "row", gap: 6 }}>
                 {(Object.keys(HEALTH) as AssetHealth[]).map((h) => (
-                  <Pressable key={h} disabled={busy} onPress={() => void set(a, { health: h })} style={{ flex: 1, height: 38, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: HEALTH[h].tone, backgroundColor: a.health === h ? HEALTH[h].tone : color.paper }}>
-                    <Text numberOfLines={1} style={{ fontFamily: font.uiSemibold, fontSize: 12, color: a.health === h ? color.paper : HEALTH[h].tone }}>
+                  <Pressable key={h} disabled={busy} onPress={() => void set(a, { health: h })} style={{ flex: 1, height: 38, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: HEALTH[h].tone, backgroundColor: a.health === h ? HEALTH[h].tone : color.paper, borderRadius: 12 }}>
+                    <Text style={{ fontFamily: font.uiSemibold, fontSize: 12, color: a.health === h ? color.paper : HEALTH[h].tone }}>
                       {HEALTH[h].label}
                     </Text>
                   </Pressable>
                 ))}
               </View>
-              <Pressable disabled={busy} onPress={() => void set(a, { servicedToday: true })} style={{ height: 38, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }}>
+              <Pressable disabled={busy} onPress={() => void set(a, { servicedToday: true })} style={{ height: 38, alignItems: "center", justifyContent: "center", borderWidth: 1, ...frostedPaper, borderRadius: 12 }}>
                 <Text style={{ fontFamily: font.uiSemibold, fontSize: 13, color: color.ink }}>{a.lastServiceOn ? `Serviced today (last ${a.lastServiceOn})` : "Serviced today"}</Text>
               </Pressable>
             </Animated.View>
@@ -342,13 +343,13 @@ export function FollowUpsCard({ orgId, me, now }: { orgId: string; me: string; n
                 await setFollowUpDone(f.id, true);
                 setList((l) => l.filter((x) => x.id !== f.id));
               }}
-              style={{ width: 24, height: 24, borderWidth: 1.5, borderColor: color.ink3, backgroundColor: color.paper }}
+              style={{ width: 24, height: 24, borderWidth: 1.5, borderColor: color.ink3, backgroundColor: color.paper, borderRadius: 8 }}
             />
             <Pressable style={{ flex: 1 }} onPress={() => router.push({ pathname: "/client/[id]", params: { id: f.clientId } })}>
-              <Text numberOfLines={1} style={{ fontFamily: font.uiSemibold, fontSize: 14, color: color.ink }}>
+              <Text style={{ fontFamily: font.uiSemibold, fontSize: 14, color: color.ink }}>
                 {f.summary}
               </Text>
-              <Text numberOfLines={1} style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
+              <Text style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
                 {f.clientName} · {ACTIVITY_KIND[f.kind].label.toLowerCase()}
               </Text>
             </Pressable>

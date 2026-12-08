@@ -37,16 +37,16 @@ export function TicketSignoff({ ticketId, version, people }: { ticketId: string;
   const by = s.collected_by ? people[s.collected_by]?.name : undefined;
 
   return (
-    <section className="rise border border-sand-300 bg-paper" aria-label="Client sign-off">
-      <header className="flex items-center gap-2 border-b border-sand-200 px-4 py-2.5">
+    <section className="rise glass-inset overflow-hidden rounded-[20px]" aria-label="Client sign-off">
+      <header className="flex items-center gap-2 border-b border-[rgb(16_36_31/0.07)] px-4 py-3">
         <IconSignature size={18} className={s.signature ? "text-forest-700" : "text-ink-3"} />
-        <h3 className="print-label flex-1 text-ink-3">{s.signature ? "Client sign-off" : "No client signature"}</h3>
+        <h3 className="flex-1 text-[11.5px] font-semibold tracking-wide text-ink-3 uppercase">{s.signature ? "Client sign-off" : "No client signature"}</h3>
         <span className="code-tag text-[11px] text-ink-3">{localTime(s.signed_at)}</span>
       </header>
       <div className="space-y-3 p-4">
         {s.signature ? (
           <>
-            <svg viewBox={`0 0 ${PAD.w} ${PAD.h}`} className="block w-full border border-sand-200 bg-[#fffdf8]" role="img" aria-label={`Signature of ${s.signed_name ?? "the client"}`}>
+            <svg viewBox={`0 0 ${PAD.w} ${PAD.h}`} className="block w-full rounded-xl bg-[#fffdf8] shadow-[inset_0_0_0_1px_rgb(16_36_31/0.08)]" role="img" aria-label={`Signature of ${s.signed_name ?? "the client"}`}>
               <line x1={40} y1={170} x2={PAD.w - 40} y2={170} stroke="var(--color-sand-300)" strokeWidth={1.5} />
               <path d={s.signature} pathLength={1} className="draw" style={{ "--dur": "1.4s" } as React.CSSProperties} stroke="var(--color-ink)" strokeWidth={3.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -64,7 +64,7 @@ export function TicketSignoff({ ticketId, version, people }: { ticketId: string;
         {s.rating ? (
           <p className="flex items-center gap-[3px]" aria-label={`Rated ${s.rating} out of 5`}>
             {[1, 2, 3, 4, 5].map((n) => (
-              <span key={n} className={n <= s.rating! ? "size-3.5 border-[1.5px] border-forest-700 bg-forest-700" : "size-3.5 border-[1.5px] border-sand-400"} />
+              <span key={n} className={n <= s.rating! ? "size-3.5 rounded-[4px] border-[1.5px] border-forest-700 bg-forest-700" : "size-3.5 rounded-[4px] border-[1.5px] border-sand-400"} />
             ))}
             <span className="ml-1.5 text-[13px] font-semibold text-forest-700">{s.rating}/5</span>
           </p>

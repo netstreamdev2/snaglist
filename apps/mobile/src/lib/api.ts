@@ -55,3 +55,23 @@ export async function postForm<T>(path: string, make: () => FormData, fallback: 
     return fallback;
   }
 }
+
+/** POST JSON and keep the status too (for answers where "not set up" and "failed" differ). Network failure: status 0. */
+export async function callApi<T>(path: string, body: Record<string, unknown>): Promise<{ status: number; body: T | null }> {
+  try {
+    for (const force of [false, true]) {
+      const t = await token(force);
+      if (!t) return { status: 401, body: null };
+      const res = await fetch(`${API_URL}${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` },
+        body: JSON.stringify(body),
+      });
+      if (res.status === 401 && !force) continue;
+      return { status: res.status, body: (await res.json().catch(() => null)) as T | null };
+    }
+    return { status: 401, body: null };
+  } catch {
+    return { status: 0, body: null };
+  }
+}

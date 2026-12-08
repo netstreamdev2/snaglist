@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Customers" };
 export const instant = false;
 
 export default async function Page() {
-  const viewer = await requireArea("management");
+  const viewer = await requireArea("operations");
   const orgId = viewer.workspace!.id;
   const [records, deals, lastContact] = await Promise.all([loadClients(orgId, { admin: true }), loadDeals(orgId), loadLastContact(orgId)]);
   return <CustomersDashboard records={records} deals={deals} lastContact={lastContact} />;

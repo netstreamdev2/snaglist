@@ -20,8 +20,8 @@ function LockMark() {
   const ring = useAnimatedStyle(() => ({ opacity: reduced ? 0 : 0.7 * (1 - p.get()), transform: [{ scale: 1 + p.get() * 0.55 }] }));
   return (
     <View style={{ width: 92, height: 92, alignItems: "center", justifyContent: "center" }}>
-      <Animated.View style={[{ position: "absolute", width: 92, height: 92, borderWidth: 1.5, borderColor: color.sand400 }, ring]} />
-      <View style={{ width: 92, height: 92, borderWidth: 1.5, borderColor: color.sand400, alignItems: "center", justifyContent: "center", backgroundColor: color.forest900 }}>
+      <Animated.View style={[{ position: "absolute", width: 92, height: 92, borderWidth: 1.5, borderColor: color.sand400, borderRadius: 16 }, ring]} />
+      <View style={{ width: 92, height: 92, borderWidth: 1.5, borderColor: color.sand400, alignItems: "center", justifyContent: "center", backgroundColor: color.forest900, borderRadius: 16 }}>
         <Icon name="Lock" size={38} color={color.paper} />
       </View>
     </View>

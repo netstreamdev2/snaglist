@@ -103,9 +103,9 @@ export function TicketFiles({ ticketId, version, canAdd }: { ticketId: string; v
   const who = (id: string | null) => (id ? (people[id]?.name.split(" ")[0] ?? "Someone") : "Someone");
 
   return (
-    <section>
-      <div className="mb-2 flex items-baseline justify-between">
-        <h3 className="print-label text-ink-3">
+    <section className="glass-inset rounded-[20px] p-4">
+      <div className="mb-2.5 flex items-baseline justify-between">
+        <h3 className="text-[11.5px] font-semibold tracking-wide text-ink-3 uppercase">
           Photos &amp; voice notes{list.length ? ` · ${list.length}` : ""}
         </h3>
         {busy && <span className="font-mono text-[11px] text-ink-3">{busy}</span>}
@@ -114,7 +114,7 @@ export function TicketFiles({ ticketId, version, canAdd }: { ticketId: string; v
       {photos.length > 0 && (
         <div className="mb-3 flex flex-wrap gap-1.5">
           {photos.map((p, i) => (
-            <button key={p.id} type="button" onClick={() => setViewer({ items: photos.map((x) => ({ src: x.url!, name: `ticket-photo-${i + 1}.jpg` })), start: i })} className="pop-in size-20 overflow-hidden border border-sand-300 transition hover:border-forest-700" style={{ "--d": `${i * 0.04}s` } as CSSProperties} aria-label={`Photo ${i + 1} by ${who(p.by)}`}>
+            <button key={p.id} type="button" onClick={() => setViewer({ items: photos.map((x) => ({ src: x.url!, name: `ticket-photo-${i + 1}.jpg` })), start: i })} className="pop-in size-20 overflow-hidden rounded-xl shadow-[0_0_0_1px_rgb(16_36_31/0.1)] transition-[transform,box-shadow] hover:scale-105 hover:shadow-[0_0_0_2px_var(--color-forest-700)]" style={{ "--d": `${i * 0.04}s` } as CSSProperties} aria-label={`Photo ${i + 1} by ${who(p.by)}`}>
               {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed link */}
               <img src={p.url!} alt="" className="size-full object-cover" />
             </button>
@@ -139,26 +139,26 @@ export function TicketFiles({ ticketId, version, canAdd }: { ticketId: string; v
 
       {canAdd && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={Boolean(busy)} onClick={() => picker.current?.click()} className="inline-flex h-9 items-center gap-2 border border-sand-300 bg-paper px-3 text-[12.5px] font-semibold text-ink hover:border-forest-700 disabled:opacity-50">
+          <button type="button" disabled={Boolean(busy)} onClick={() => picker.current?.click()} className="inline-flex h-9 items-center gap-2 rounded-xl bg-paper/90 px-3 text-[12.5px] font-semibold text-ink shadow-[inset_0_0_0_1px_rgb(16_36_31/0.1)] transition hover:shadow-[inset_0_0_0_1.5px_var(--color-forest-700)] disabled:opacity-50">
             <IconCamera size={15} className="text-forest-700" />
             Add photos
           </button>
           <input ref={picker} type="file" accept={PHOTO_TYPES.join(",")} multiple hidden onChange={(e) => (void addPhotos([...(e.target.files ?? [])]), (e.target.value = ""))} />
           {recorder.state === "recording" ? (
-            <span className="inline-flex h-9 items-center gap-2 border border-breach bg-[#fbe9e6] px-3">
-              <span className="size-2 bg-breach motion-safe:animate-pulse" />
+            <span className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#fbe9e6] px-3 shadow-[inset_0_0_0_1px_rgb(179_38_30/0.3)]">
+              <span className="size-2 rounded-full bg-breach motion-safe:animate-pulse" />
               <span className="font-mono text-[12px] text-breach">
                 {Math.floor(recorder.ms / 60000)}:{String(Math.floor((recorder.ms % 60000) / 1000)).padStart(2, "0")}
               </span>
               <button type="button" onClick={recorder.cancel} className="text-[12px] text-ink-2 hover:underline">
                 Cancel
               </button>
-              <button type="button" onClick={recorder.stop} className="h-7 bg-forest-700 px-2.5 text-[12px] font-semibold text-paper">
+              <button type="button" onClick={recorder.stop} className="h-7 rounded-lg bg-forest-700 px-2.5 text-[12px] font-semibold text-paper">
                 Done
               </button>
             </span>
           ) : (
-            <button type="button" disabled={Boolean(busy)} onClick={() => void recorder.start()} className={cn("inline-flex h-9 items-center gap-2 border border-sand-300 bg-paper px-3 text-[12.5px] font-semibold text-ink hover:border-forest-700 disabled:opacity-50")}>
+            <button type="button" disabled={Boolean(busy)} onClick={() => void recorder.start()} className={cn("inline-flex h-9 items-center gap-2 rounded-xl bg-paper/90 px-3 text-[12.5px] font-semibold text-ink shadow-[inset_0_0_0_1px_rgb(16_36_31/0.1)] transition hover:shadow-[inset_0_0_0_1.5px_var(--color-forest-700)] disabled:opacity-50")}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" aria-hidden="true" className="text-forest-700">
                 <path d="M9 3.5h6v9.5H9zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3M8.5 20.5h7" />
               </svg>
@@ -168,7 +168,7 @@ export function TicketFiles({ ticketId, version, canAdd }: { ticketId: string; v
           {recorder.state === "denied" && <span className="self-center text-[12px] text-breach">The microphone is blocked for this site.</span>}
         </div>
       )}
-      {error && <p className="mt-2 border-l-2 border-breach bg-[#fbe9e6] px-3 py-1.5 text-[12.5px] text-breach">{error}</p>}
+      {error && <p className="mt-2 rounded-xl bg-[#fbe9e6] px-3 py-1.5 text-[12.5px] text-breach">{error}</p>}
 
       <Lightbox key={viewer ? `${viewer.start}-${viewer.items.length}` : "closed"} items={viewer?.items ?? null} start={viewer?.start ?? 0} onClose={() => setViewer(null)} />
     </section>

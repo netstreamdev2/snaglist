@@ -93,23 +93,23 @@ export function NoticeBannerHost() {
           setNotice(null);
           if (notice.data.url) router.push(notice.data.url as Href);
         }}
-        style={{ flexDirection: "row", backgroundColor: color.forest950 }}
+        style={{ flexDirection: "row", backgroundColor: color.forest950, borderRadius: 18, overflow: "hidden" }}
         accessibilityRole="alert"
       >
         <View style={{ width: 54, backgroundColor: kit.bg, alignItems: "center", justifyContent: "center" }}>
           <Icon name={icon} size={22} color={kit.fg} />
         </View>
         <View style={{ flex: 1, paddingHorizontal: 12, paddingVertical: 11 }}>
-          <Text numberOfLines={1} style={{ fontFamily: font.uiBlack, fontSize: 14, letterSpacing: 0.3, textTransform: "uppercase", color: color.paper }}>
+          <Text style={{ fontFamily: font.uiBlack, fontSize: 14, letterSpacing: 0.3, textTransform: "uppercase", color: color.paper }}>
             {notice.title}
           </Text>
-          <Text numberOfLines={2} style={{ fontFamily: font.ui, fontSize: 13, lineHeight: 18, color: color.onDark2, marginTop: 2 }}>
+          <Text style={{ fontFamily: font.ui, fontSize: 13, lineHeight: 18, color: color.onDark2, marginTop: 2 }}>
             {notice.body}
           </Text>
         </View>
       </Pressable>
-      <View style={{ height: 3, backgroundColor: color.forest900 }}>
-        <Animated.View style={[{ height: 3, backgroundColor: kit.bg, transformOrigin: "left" }, drain]} />
+      <View style={{ height: 3, backgroundColor: color.forest900, borderRadius: 1.5 }}>
+        <Animated.View style={[{ height: 3, backgroundColor: kit.bg, transformOrigin: "left", borderRadius: 1.5 }, drain]} />
       </View>
     </Animated.View>
   );

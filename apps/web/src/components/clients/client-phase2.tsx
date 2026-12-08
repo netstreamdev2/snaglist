@@ -25,15 +25,20 @@ import {
 import { archiveAsset, archiveContract, logActivity, saveAsset, saveContract, setFollowUpDone } from "@/app/actions/clients";
 import { useLive } from "@/components/live/live-data";
 import { rand } from "@/lib/crm";
-import { IconCheck, IconPlus, IconSliders } from "@/components/icons";
+import { IconCheck, IconChevronDown, IconPhone, IconPin, IconPlus, IconSliders } from "@/components/icons";
 import { Avatar } from "@/components/ui/primitives";
+import { FilterSelect } from "@/components/ui/filter-select";
+import { GlassCard, GlassIcon, GlassSegmented, HUE } from "@/components/dashboard/glass";
+import { useGlassLook } from "@/components/shell/look-scope";
+import { Note, Section, SoftButton, ToneTag, goCls, goStyle } from "./glass-bits";
 import { PRIORITY_LOOK, PRIORITY_ORDER } from "@/components/tickets/priority-picker";
 import { Field, Sheet, areaCls, fieldCls } from "./client-forms";
 
 /*
  * CRM phase 2 on the client profile: the service they're on (and, for
  * admins, the contract behind it), the relationship log with follow-ups,
- * and the equipment at their sites. The database decides who may do what
+ * and the equipment at their sites. In glass with the Clients page
+ * (2026-12-07); the sheets stay sharp on pages that haven't moved yet. The database decides who may do what
  * (anyone logs and updates equipment; admins handle contracts and remove).
  */
 
@@ -42,7 +47,7 @@ const PRIO_DESC = [...PRIORITY_ORDER].reverse() as Level[]; // immediate → low
 
 function ErrorLine({ text }: { text: string | null }) {
   if (!text) return null;
-  return <p className="panel-in border-l-2 border-breach bg-[#fbe9e6] px-3 py-2 text-[13px] font-medium text-breach">{text}</p>;
+  return <p className="note-bad panel-in border-l-2 border-breach bg-[#fbe9e6] px-3 py-2 text-[13px] font-medium text-breach">{text}</p>;
 }
 
 /* ── The service (and the contract) ───────────────────────── */
@@ -53,81 +58,78 @@ export function ServiceCard({ client, isAdmin, workspaceSla, onContract }: { cli
   const left = t?.endsOn ? daysUntil(t.endsOn, nowMs) : null;
   const current = isAdmin ? client.contracts.find((c) => !c.archived && c.contract === t?.contract && c.startsOn === t?.startsOn) : undefined;
   const others = isAdmin ? client.contracts.filter((c) => c !== current && !c.archived) : [];
+  const ends = t?.endsOn ? `${t.endsOn}${left !== null ? (left < 0 ? " · ended" : ` · ${left} day${left === 1 ? "" : "s"}`) : ""}` : "Until cancelled";
+  const terms: { label: string; value: string; mono?: boolean; warn?: boolean }[] = t
+    ? [
+        { label: "Support hours", value: t.supportHours ?? "Office hours" },
+        { label: t.endsOn ? "Ends" : "Runs", value: ends, mono: true, warn: left !== null && left <= 30 },
+        { label: "Renewal", value: t.renewal === "auto" ? "Renews itself" : t.renewal === "manual" ? "Renew by hand" : "Doesn't renew" },
+        ...(current ? [{ label: "Value · admins", value: `${money(current.valueCents)} / ${current.billing === "monthly" ? "month" : current.billing === "annual" ? "year" : "once"}`, mono: true }] : []),
+      ]
+    : [];
   return (
-    <section className="paper-edge rise bg-paper [--i:1]" aria-labelledby="service-title">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5">
-        <h3 id="service-title" className="font-display text-[20px] font-[450] text-ink">
-          Service
-        </h3>
-        {isAdmin && (
-          <button type="button" onClick={() => onContract(current)} className="text-[12.5px] font-semibold text-forest-700 underline-offset-4 hover:underline">
+    <Section
+      id="service"
+      index={1}
+      title="Service"
+      meta={t ? t.contract : "No contract"}
+      action={
+        isAdmin && (
+          <SoftButton onClick={() => onContract(current)}>
+            {current ? <IconSliders size={14} /> : <IconPlus size={14} strokeWidth={2.2} />}
             {current ? "Edit contract" : "Add a contract"}
-          </button>
-        )}
-      </div>
+          </SoftButton>
+        )
+      }
+    >
       {t ? (
-        <div className="grid gap-4 p-5 pt-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <div className="space-y-2.5">
-            <p className="text-[15px] font-semibold text-ink">{t.contract}</p>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px]">
-              <div>
-                <dt className="print-label text-ink-3">Support hours</dt>
-                <dd className="text-ink">{t.supportHours ?? "Office hours"}</dd>
-              </div>
-              <div>
-                <dt className="print-label text-ink-3">{t.endsOn ? "Ends" : "Runs"}</dt>
-                <dd className={cn("font-mono text-[12.5px]", left !== null && left <= 30 ? "font-semibold text-risk" : "text-ink")}>
-                  {t.endsOn ? `${t.endsOn}${left !== null ? (left < 0 ? " · ended" : ` · ${left} day${left === 1 ? "" : "s"}`) : ""}` : "Until cancelled"}
-                </dd>
-              </div>
-              <div>
-                <dt className="print-label text-ink-3">Renewal</dt>
-                <dd className="text-ink">{t.renewal === "auto" ? "Renews itself" : t.renewal === "manual" ? "Renew by hand" : "Doesn't renew"}</dd>
-              </div>
-              {current && (
-                <div>
-                  <dt className="print-label text-ink-3">Value · admins</dt>
-                  <dd className="font-mono text-[12.5px] text-ink">
-                    {money(current.valueCents)} <span className="text-ink-3">/ {current.billing === "monthly" ? "month" : current.billing === "annual" ? "year" : "once"}</span>
-                  </dd>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+          <div className="grid content-start gap-2.5">
+            <dl className="grid grid-cols-2 gap-2">
+              {terms.map((x) => (
+                <div key={x.label} className="glass-inset rounded-2xl px-3.5 py-3">
+                  <dt className="text-[10.5px] font-semibold tracking-wide text-ink-3 uppercase">{x.label}</dt>
+                  <dd className={cn("mt-1 text-[13.5px] leading-snug", x.mono && "font-mono text-[12.5px]", x.warn ? "font-semibold text-risk" : "text-ink")}>{x.value}</dd>
                 </div>
-              )}
+              ))}
             </dl>
-            {left !== null && left >= 0 && left <= 60 && (
-              <p className="border-l-2 border-risk bg-[#fbf4e1] px-3 py-1.5 text-[12.5px] text-[#5c4510]">
-                {t.renewal === "auto" ? `Renews in ${left} days.` : `Ends in ${left} days: talk to them about renewing.`}
-              </p>
-            )}
+            {left !== null && left >= 0 && left <= 60 && <Note tone="risk">{t.renewal === "auto" ? `Renews in ${left} days.` : `Ends in ${left} days: talk to them about renewing.`}</Note>}
           </div>
           <div>
-            <p className="print-label mb-1.5 text-ink-3">SLA for their tickets</p>
-            <ul className="divide-y divide-sand-300/70 border-y border-sand-300/70">
+            <p className="mb-2 text-[10.5px] font-semibold tracking-wide text-ink-3 uppercase">SLA for their tickets</p>
+            <ul className="glass-inset grid rounded-2xl px-1.5 py-1">
               {PRIO_DESC.map((p) => {
                 const own = t.slaMinutes[p];
                 const base = workspaceSla[p];
+                const tone = PRIORITY_LOOK[p].tone;
                 return (
-                  <li key={p} className="flex items-center gap-2 py-1.5 text-[13px]">
-                    <span className="size-2" style={{ background: PRIORITY_LOOK[p].tone }} />
+                  <li key={p} className="flex items-center gap-2.5 rounded-xl px-2.5 py-[7px] text-[13px] transition-colors hover:bg-paper/80">
+                    <span className="size-2 rounded-full" style={{ background: tone, boxShadow: `0 0 0 3px color-mix(in oklab, ${tone} 16%, transparent)` }} aria-hidden="true" />
                     <span className="flex-1 text-ink-2">{PRIORITY_LOOK[p].label}</span>
-                    <span className={cn("font-mono text-[12.5px]", own ? "font-semibold text-forest-800" : "text-ink-3")}>{formatDuration(own ?? base ?? 0)}</span>
                     {own && base && own !== base && <span className="font-mono text-[10.5px] text-ink-3 line-through">{formatDuration(base)}</span>}
+                    <span className={cn("font-mono text-[12.5px]", own ? "font-semibold text-forest-800" : "text-ink-3")}>{formatDuration(own ?? base ?? 0)}</span>
                   </li>
                 );
               })}
             </ul>
-            <p className="mt-1.5 text-[11.5px] text-ink-3">Bold times come from their contract; the rest are the workspace&rsquo;s.</p>
+            <p className="mt-2 text-[11.5px] leading-snug text-ink-3">Bold times come from their contract; the rest are the workspace&rsquo;s.</p>
           </div>
         </div>
       ) : (
-        <p className="px-5 pt-2 pb-5 text-sm text-ink-3">No contract on file: their tickets use the workspace&rsquo;s SLA times. {isAdmin ? "Add one to set their support hours and SLA." : ""}</p>
+        <p className="text-[13.5px] text-ink-3">No contract on file: their tickets use the workspace&rsquo;s SLA times. {isAdmin ? "Add one to set their support hours and SLA." : ""}</p>
       )}
       {others.length > 0 && (
-        <details className="border-t border-sand-300/70 px-5 py-3 text-[13px]">
-          <summary className="cursor-pointer font-medium text-ink-2">Other contracts · {others.length}</summary>
-          <ul className="mt-2 space-y-1">
+        <details className="glass-inset group mt-4 rounded-2xl px-4 py-3 text-[13px]">
+          <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-ink-2 [&::-webkit-details-marker]:hidden">
+            <span>
+              Other contracts <span className="code-tag text-[11px] text-ink-3">· {others.length}</span>
+            </span>
+            <IconChevronDown size={14} className="text-ink-3 transition-transform duration-300 group-open:rotate-180" />
+          </summary>
+          <ul className="mt-2 grid gap-0.5">
             {others.map((c) => (
               <li key={c.id}>
-                <button type="button" onClick={() => onContract(c)} className="flex w-full items-center justify-between gap-3 py-1 text-left hover:text-forest-700">
+                <button type="button" onClick={() => onContract(c)} className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-paper/80 hover:text-forest-700">
                   <span>{c.contract}</span>
                   <span className="font-mono text-[11.5px] text-ink-3">
                     {c.startsOn} → {c.endsOn ?? "open"}
@@ -138,7 +140,7 @@ export function ServiceCard({ client, isAdmin, workspaceSla, onContract }: { cli
           </ul>
         </details>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -176,7 +178,7 @@ export function ContractSheet({ open, client, contract, onClose }: { open: boole
   const seg = (k: "renewal" | "billing", opts: [string, string][]) => (
     <div className="grid grid-cols-3 gap-1.5">
       {opts.map(([v, label]) => (
-        <button key={v} type="button" aria-pressed={form[k] === v} onClick={() => setForm((f) => ({ ...f, [k]: v }))} className={cn("h-10 border text-[12.5px] font-semibold transition", form[k] === v ? "border-forest-700 bg-forest-700 text-paper" : "border-sand-300 bg-paper text-ink hover:border-forest-700")}>
+        <button key={v} type="button" aria-pressed={form[k] === v} onClick={() => setForm((f) => ({ ...f, [k]: v }))} className={cn("choice h-10 border text-[12.5px] font-semibold transition", form[k] === v ? "border-forest-700 bg-forest-700 text-paper" : "border-sand-300 bg-paper text-ink hover:border-forest-700")}>
           {label}
         </button>
       ))}
@@ -192,11 +194,11 @@ export function ContractSheet({ open, client, contract, onClose }: { open: boole
         <div className="grid gap-2">
           <ErrorLine text={error} />
           <div className="flex gap-2">
-            <button type="button" disabled={pending} onClick={save} className="h-11 flex-1 bg-forest-700 text-[13.5px] font-semibold text-paper hover:bg-forest-800 disabled:opacity-50">
+            <button type="button" disabled={pending} onClick={save} className="go h-11 flex-1 bg-forest-700 text-[13.5px] font-semibold text-paper hover:bg-forest-800 disabled:opacity-50">
               {pending ? "Saving…" : contract ? "Save contract" : "Add contract"}
             </button>
             {contract && (
-              <button type="button" disabled={pending} onClick={archive} className="h-11 border border-sand-300 px-4 text-[13px] font-medium text-breach hover:border-breach">
+              <button type="button" disabled={pending} onClick={archive} className="alt h-11 border border-sand-300 px-4 text-[13px] font-medium text-breach hover:border-breach">
                 Archive
               </button>
             )}
@@ -366,105 +368,88 @@ export function RelationshipLog({ client, people, readOnly }: { client: ClientRe
     });
 
   const open = list.filter((a) => a.followUpAt && !a.followUpDoneAt);
+  const withOptions = [{ value: "", label: "Nobody in particular" }, ...client.contacts.map((k) => ({ value: k.id, label: k.name }))];
+  const ownerOptions = people.map((p) => ({ value: p.id, label: p.id === viewer.id ? `Me (${p.name})` : p.name }));
+  const ticketOptions = [{ value: "", label: "No ticket" }, ...theirTickets.map((t) => ({ value: t.id, label: `${t.code} · ${t.title}`, short: t.code }))];
   return (
-    <section className="paper-edge rise bg-paper p-5 [--i:3]" aria-labelledby="relationship-title">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="relationship-title" className="font-display text-[20px] font-[450] text-ink">
-          Relationship
-        </h3>
-        <span className="code-tag text-[11px] text-ink-3">
-          {list.length} logged{open.length ? ` · ${open.length} follow-up${open.length === 1 ? "" : "s"} open` : ""}
-        </span>
-      </div>
-
+    <Section id="relationship" index={3} title="Relationship" meta={`${list.length} logged${open.length ? ` · ${open.length} follow-up${open.length === 1 ? "" : "s"} open` : ""}`}>
       {!readOnly && (
-        <div className="mt-3 border border-sand-300 bg-sand-50/60 p-3 focus-within:border-forest-700">
-          <div role="tablist" aria-label="What it was" className="flex flex-wrap gap-1">
-            {(Object.keys(ACTIVITY_KIND) as ActivityKind[]).map((k) => (
-              <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={cn("h-8 border px-2.5 text-[12.5px] font-semibold transition", kind === k ? "text-paper" : "border-sand-300 bg-paper text-ink-2 hover:border-forest-700")} style={kind === k ? { background: ACTIVITY_KIND[k].tone, borderColor: ACTIVITY_KIND[k].tone } : undefined}>
-                {ACTIVITY_KIND[k].label}
-              </button>
-            ))}
+        <div className="glass-inset mb-5 grid gap-3 rounded-[20px] p-3.5 transition-shadow focus-within:shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_0_0_1.5px_rgb(26_79_67/0.5),0_16px_30px_-20px_var(--color-forest-700)]">
+          <div className="flex flex-wrap items-center gap-2">
+            <GlassSegmented label="What it was" value={kind} onChange={setKind} options={(Object.keys(ACTIVITY_KIND) as ActivityKind[]).map((k) => ({ value: k, label: ACTIVITY_KIND[k].label, dot: ACTIVITY_KIND[k].tone }))} />
             {(kind === "call" || kind === "email") && (
-              <span className="ml-auto flex">
-                {(["in", "out"] as const).map((d) => (
-                  <button key={d} type="button" aria-pressed={direction === d} onClick={() => setDirection(d)} className={cn("h-8 border px-2.5 font-mono text-[10.5px] tracking-wide uppercase", direction === d ? "border-forest-700 bg-forest-700 text-paper" : "border-sand-300 bg-paper text-ink-3", d === "out" && "-ml-px")}>
-                    {d === "in" ? "They reached us" : "We reached them"}
-                  </button>
-                ))}
-              </span>
+              <GlassSegmented
+                label="Who reached whom"
+                value={direction}
+                onChange={setDirection}
+                options={[
+                  { value: "in", label: "They reached us" },
+                  { value: "out", label: "We reached them" },
+                ]}
+                className="pop-in ml-auto"
+              />
             )}
           </div>
-          <div className="mt-2 flex gap-2">
+          <div className="flex gap-2">
             <input
               ref={box}
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && summary.trim().length >= 2 && submit()}
               maxLength={200}
+              aria-label="What happened"
               placeholder={kind === "call" ? "Asked about upgrading the Wi-Fi in the lobby" : kind === "meeting" ? "Quarterly review with the practice manager" : kind === "visit" ? "Walked the site with the facilities team" : kind === "email" ? "Sent the renewal quote" : "Prefers calls after 10:00"}
-              className={cn(fieldCls, "flex-1")}
+              className={cn(fieldCls, "h-11 flex-1")}
             />
-            <button type="button" disabled={pending || summary.trim().length < 2} onClick={submit} className="h-10 shrink-0 bg-forest-700 px-4 text-[13px] font-semibold text-paper hover:bg-forest-800 disabled:opacity-50">
+            <button type="button" disabled={pending || summary.trim().length < 2} onClick={submit} className={cn(goCls, "h-11 shrink-0 rounded-xl px-5 text-[13.5px]")} style={goStyle}>
               {pending ? "Saving…" : "Log it"}
+              <span className="shine" aria-hidden="true" />
             </button>
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-[12.5px]">
-            {client.contacts.length > 0 && (
-              <select value={contactId} onChange={(e) => setContactId(e.target.value)} aria-label="With" className="h-8 border border-sand-300 bg-paper px-2 text-[12.5px]">
-                <option value="">With nobody in particular</option>
-                {client.contacts.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    With {k.name}
-                  </option>
-                ))}
-              </select>
-            )}
-            <span className="text-ink-3">Follow up:</span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-[12.5px]">
+            {client.contacts.length > 0 && <FilterSelect label="With" value={contactId} fallback="" onChange={setContactId} options={withOptions} />}
+            <span className="ml-1 text-ink-3">Follow up</span>
             {[
               ["Tomorrow", 1],
               ["In 3 days", 3],
               ["Next week", 7],
             ].map(([label, d]) => {
               const v = inDays(d as number, nowMs);
+              const on = followUpAt === v;
               return (
-                <button key={label} type="button" aria-pressed={followUpAt === v} onClick={() => setFollowUpAt(followUpAt === v ? "" : v)} className={cn("h-8 border px-2 text-[12px] font-medium", followUpAt === v ? "border-forest-700 bg-forest-50 text-forest-800" : "border-sand-300 bg-paper text-ink-2 hover:border-forest-700")}>
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setFollowUpAt(on ? "" : v)}
+                  className={cn("h-9 rounded-xl px-3 text-[12.5px] font-medium transition-[background-color,box-shadow,color,translate] duration-300 hover:-translate-y-px", on ? "bg-forest-50 text-forest-800 shadow-[inset_0_0_0_1.5px_var(--color-forest-700)]" : "bg-paper/70 text-ink-2 shadow-[inset_0_0_0_1px_rgb(16_36_31/0.1)] hover:bg-paper")}
+                >
                   {label}
                 </button>
               );
             })}
-            <button type="button" onClick={() => setMore((m) => !m)} className="text-[12px] font-semibold text-forest-700 hover:underline">
-              {more ? "Less" : "More…"}
+            <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} className="ml-auto inline-flex h-9 items-center gap-1 rounded-xl px-2.5 text-[12.5px] font-semibold text-forest-700 transition hover:bg-forest-50">
+              {more ? "Less" : "More"}
+              <IconChevronDown size={14} className={cn("transition-transform duration-300", more && "rotate-180")} />
             </button>
           </div>
           {more && (
-            <div className="panel-in mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="panel-in grid gap-3 sm:grid-cols-2">
               <Field label="Details" className="sm:col-span-2">
                 <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} className={areaCls} />
               </Field>
               <Field label="Follow up on">
                 <input type="datetime-local" value={followUpAt} onChange={(e) => setFollowUpAt(e.target.value)} className={cn(fieldCls, "font-mono text-[12.5px]")} />
               </Field>
-              <Field label="Who follows up">
-                <select value={owner} onChange={(e) => setOwner(e.target.value)} className={fieldCls}>
-                  {people.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.id === viewer.id ? `Me (${p.name})` : p.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <div className="grid gap-1.5">
+                <span className="print-label text-ink-2">Who follows up</span>
+                <FilterSelect block label="Who follows up" value={owner} fallback={viewer.id} onChange={setOwner} options={ownerOptions} />
+              </div>
               {theirTickets.length > 0 && (
-                <Field label="About a ticket" className="sm:col-span-2">
-                  <select value={ticketId} onChange={(e) => setTicketId(e.target.value)} className={fieldCls}>
-                    <option value="">No ticket</option>
-                    {theirTickets.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.code} · {t.title}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
+                <div className="grid gap-1.5 sm:col-span-2">
+                  <span className="print-label text-ink-2">About a ticket</span>
+                  <FilterSelect block label="About a ticket" value={ticketId} fallback="" onChange={setTicketId} options={ticketOptions} />
+                </div>
               )}
             </div>
           )}
@@ -473,16 +458,17 @@ export function RelationshipLog({ client, people, readOnly }: { client: ClientRe
       )}
 
       {list.length ? (
-        <ol className="mt-4 space-y-3">
+        <ol className="grid gap-3.5">
           {list.map((a, i) => {
             const look = ACTIVITY_KIND[a.kind];
             const due = a.followUpAt && !a.followUpDoneAt ? new Date(a.followUpAt).getTime() : null;
             const late = due !== null && due < nowMs;
             const mine = a.followUpOwner === viewer.id || a.createdBy === viewer.id || viewer.isAdmin;
             const ticket = a.ticketId ? tickets.find((t) => t.id === a.ticketId) : undefined;
+            const done = Boolean(a.followUpDoneAt);
             return (
               <li key={a.id} className="rise flex gap-3" style={{ "--i": Math.min(i, 10) } as CSSProperties}>
-                <span className="mt-0.5 grid h-6 w-16 shrink-0 place-items-center font-mono text-[9.5px] tracking-wide text-paper uppercase" style={{ background: look.tone }}>
+                <span className="mt-0.5 grid h-[22px] w-[68px] shrink-0 place-items-center rounded-lg font-mono text-[9.5px] font-semibold tracking-wide text-paper uppercase" style={{ background: `linear-gradient(150deg, color-mix(in oklab, ${look.tone} 78%, white), ${look.tone})`, boxShadow: `inset 0 1px 0 rgb(255 255 255 / 0.25), 0 6px 14px -8px ${look.tone}` }}>
                   {look.label}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -490,28 +476,37 @@ export function RelationshipLog({ client, people, readOnly }: { client: ClientRe
                     <span className="font-semibold text-ink">{a.summary}</span>
                     {a.direction && <span className="text-ink-3"> · {a.direction === "in" ? "they reached us" : "we reached them"}</span>}
                   </p>
-                  {a.body && <p className="mt-0.5 text-[12.5px] whitespace-pre-line text-ink-2">{a.body}</p>}
-                  <p className="code-tag mt-1 flex flex-wrap items-center gap-x-2 text-[10.5px] text-ink-3">
+                  {a.body && <p className="mt-0.5 text-[12.5px] leading-relaxed whitespace-pre-line text-ink-2">{a.body}</p>}
+                  <p className="code-tag mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10.5px] text-ink-3">
                     {a.createdBy && <Avatar id={a.createdBy} size={16} />}
                     <span>{people.find((p) => p.id === a.createdBy)?.name.split(" ")[0] ?? "Someone"}</span>
                     <span>· {formatWhen(localTime(a.happenedAt), now)}</span>
                     {contactName(a.contactId) && <span>· with {contactName(a.contactId)}</span>}
                     {ticket && (
-                      <Link href={`/tickets?ticket=${ticket.code}`} className="text-forest-700 hover:underline">
+                      <Link href={`/tickets?ticket=${ticket.code}`} className="rounded-sm text-forest-700 hover:underline">
                         · {ticket.code}
                       </Link>
                     )}
                   </p>
                   {a.followUpAt && (
-                    <div className={cn("mt-1.5 inline-flex items-center gap-2 border px-2 py-1 text-[12px]", a.followUpDoneAt ? "border-sand-300 text-ink-3 line-through" : late ? "border-breach bg-[#fbe9e6] text-breach" : "border-forest-200 bg-forest-50 text-forest-800")}>
+                    <div
+                      className={cn("mt-2 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl py-1 pr-2.5 text-[12px] transition-colors", mine && !readOnly ? "pl-1" : "pl-2.5", done ? "bg-paper/50 text-ink-3" : late ? "bg-[#fbe9e6]/90 text-breach shadow-[inset_0_0_0_1px_rgb(179_38_30/0.22)]" : "bg-forest-50/90 text-forest-800 shadow-[inset_0_0_0_1px_rgb(26_79_67/0.16)]")}
+                    >
                       {mine && !readOnly ? (
-                        <button type="button" role="checkbox" aria-checked={Boolean(a.followUpDoneAt)} aria-label="Done" onClick={() => tick(a)} className={cn("grid size-4 place-items-center border", a.followUpDoneAt ? "border-forest-700 bg-forest-700 text-paper" : "border-current bg-paper")}>
-                          {a.followUpDoneAt && <IconCheck size={11} strokeWidth={2.4} />}
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={done}
+                          aria-label="Done"
+                          onClick={() => tick(a)}
+                          className={cn("grid size-[22px] place-items-center rounded-[7px] transition-[background-color,box-shadow,transform] duration-300 active:scale-90", done ? "bg-forest-700 text-paper" : "bg-paper shadow-[inset_0_0_0_1.5px_currentColor] hover:bg-forest-50")}
+                        >
+                          {done && <IconCheck size={13} strokeWidth={2.4} className="pop-in" />}
                         </button>
                       ) : null}
-                      Follow up {formatWhen(localTime(a.followUpAt), now)}
-                      {a.followUpOwner && <span className="text-ink-3 no-underline">· {people.find((p) => p.id === a.followUpOwner)?.name.split(" ")[0] ?? "someone"}</span>}
-                      {late && !a.followUpDoneAt && <span className="font-semibold">· overdue</span>}
+                      <span className={cn(done && "line-through")}>Follow up {formatWhen(localTime(a.followUpAt), now)}</span>
+                      {a.followUpOwner && <span className="text-ink-3">· {people.find((p) => p.id === a.followUpOwner)?.name.split(" ")[0] ?? "someone"}</span>}
+                      {late && !done && <span className="font-semibold">· overdue</span>}
                     </div>
                   )}
                 </div>
@@ -520,9 +515,9 @@ export function RelationshipLog({ client, people, readOnly }: { client: ClientRe
           })}
         </ol>
       ) : (
-        <p className="mt-3 text-sm text-ink-3">Nothing logged yet. Every call, meeting and visit with them goes here, so the next person knows the story.</p>
+        <p className="text-[13.5px] text-ink-3">Nothing logged yet. Every call, meeting and visit with them goes here, so the next person knows the story.</p>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -538,24 +533,35 @@ export function HealthTag({ health }: { health: AssetHealth }) {
   );
 }
 
-/** One site's equipment as rows: health, name, model and serial, warranty. */
+/** One site's equipment as rows: health, name, model and serial, warranty. Rounded on glass pages, sharp on the rest. */
 export function AssetRows({ assets, onEdit }: { assets: SiteAsset[]; onEdit?: (a: SiteAsset) => void }) {
   const { nowMs } = useLive();
-  if (!assets.length) return <p className="py-2 text-[12.5px] text-ink-3">No equipment recorded yet.</p>;
+  const glass = useGlassLook();
+  if (!assets.length) return <p className={cn("py-2 text-[12.5px] text-ink-3", glass && "px-3")}>No equipment recorded yet.</p>;
   return (
-    <ul className="divide-y divide-sand-300/70">
+    <ul className={glass ? "grid gap-0.5" : "divide-y divide-sand-300/70"}>
       {assets.map((a) => {
         const warranty = a.warrantyUntil ? daysUntil(a.warrantyUntil, nowMs) : null;
+        const tone = HEALTH[a.health].tone;
         return (
           <li key={a.id}>
-            <button type="button" onClick={() => onEdit?.(a)} disabled={!onEdit} className="flex w-full items-start gap-3 py-2.5 text-left disabled:cursor-default">
-              <span className="mt-1 size-2.5 shrink-0" style={{ background: HEALTH[a.health].tone }} aria-label={HEALTH[a.health].label} />
+            <button
+              type="button"
+              onClick={() => onEdit?.(a)}
+              disabled={!onEdit}
+              className={cn("group flex w-full items-start gap-3 py-2.5 text-left disabled:cursor-default", glass && "rounded-xl px-3 outline-none transition-colors enabled:hover:bg-paper/85 focus-visible:shadow-[0_0_0_2px_var(--color-forest-700)]")}
+            >
+              <span
+                className={cn("mt-1 size-2.5 shrink-0", glass && "rounded-full transition-transform duration-300 group-enabled:group-hover:scale-125")}
+                style={{ background: tone, boxShadow: glass ? `0 0 0 3px color-mix(in oklab, ${tone} 18%, transparent)` : undefined }}
+                aria-label={HEALTH[a.health].label}
+              />
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-baseline gap-x-2">
                   <span className="text-[13.5px] font-semibold text-ink">{a.name}</span>
                   <span className="font-mono text-[10px] tracking-wide text-ink-3 uppercase">{ASSET_KIND[a.kind]}</span>
                 </span>
-                <span className="block truncate font-mono text-[11px] text-ink-3">{[a.makeModel, a.serial ? `S/N ${a.serial}` : null].filter(Boolean).join(" · ") || "No model or serial"}</span>
+                <span className={cn("block font-mono text-[11px] text-ink-3", glass ? "break-words" : "truncate")}>{[a.makeModel, a.serial ? `S/N ${a.serial}` : null].filter(Boolean).join(" · ") || "No model or serial"}</span>
                 {a.notes && <span className="mt-0.5 block text-[12px] text-ink-2">{a.notes}</span>}
               </span>
               <span className="shrink-0 text-right font-mono text-[10.5px] leading-tight">
@@ -573,34 +579,32 @@ export function AssetRows({ assets, onEdit }: { assets: SiteAsset[]; onEdit?: (a
 export function EquipmentSection({ client, canAdd, onAsset }: { client: ClientRecord; canAdd: boolean; onAsset: (site: ClientSite, asset?: SiteAsset) => void }) {
   const all = client.sites.flatMap((s) => s.assets);
   const faults = all.filter((a) => a.health === "fault").length;
+  const watch = all.filter((a) => a.health === "watch").length;
   return (
-    <section className="paper-edge rise bg-paper p-5 [--i:4]" aria-labelledby="equipment-title">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="equipment-title" className="font-display text-[20px] font-[450] text-ink">
-          What we look after
-        </h3>
-        <span className="code-tag text-[11px] text-ink-3">
-          {all.length} item{all.length === 1 ? "" : "s"}
-          {faults ? ` · ${faults} faulty` : ""}
-        </span>
-      </div>
-      {client.sites.length === 0 && <p className="mt-3 text-sm text-ink-3">Add a site first; equipment lives at a site.</p>}
-      <div className="mt-2 space-y-4">
+    <Section id="equipment" index={4} title="What we look after" meta={`${all.length} item${all.length === 1 ? "" : "s"}${faults ? ` · ${faults} faulty` : ""}${watch ? ` · ${watch} on watch` : ""}`}>
+      {client.sites.length === 0 && <p className="text-[13.5px] text-ink-3">Add a site first; equipment lives at a site.</p>}
+      <div className="grid gap-4">
         {client.sites.map((s) => (
           <div key={s.id}>
-            <div className="flex items-baseline justify-between border-b border-sand-300 pb-1">
-              <p className="print-label text-ink-2">{s.name}</p>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 pl-1">
+              <p className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+                <IconPin size={14} className="text-forest-700" />
+                {s.name}
+                <span className="code-tag text-[10.5px] font-normal text-ink-3">{s.assets.length}</span>
+              </p>
               {canAdd && (
-                <button type="button" onClick={() => onAsset(s)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-forest-700 hover:underline">
-                  <IconPlus size={13} /> Add
-                </button>
+                <SoftButton onClick={() => onAsset(s)} size="sm">
+                  <IconPlus size={13} strokeWidth={2.2} /> Add
+                </SoftButton>
               )}
             </div>
-            <AssetRows assets={s.assets} onEdit={canAdd ? (a) => onAsset(s, a) : undefined} />
+            <div className="glass-inset rounded-2xl p-1">
+              <AssetRows assets={s.assets} onEdit={canAdd ? (a) => onAsset(s, a) : undefined} />
+            </div>
           </div>
         ))}
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -647,11 +651,11 @@ export function AssetSheet({ open, site, asset, isAdmin, onClose }: { open: bool
         <div className="grid gap-2">
           <ErrorLine text={error} />
           <div className="flex gap-2">
-            <button type="button" disabled={pending} onClick={save} className="h-11 flex-1 bg-forest-700 text-[13.5px] font-semibold text-paper hover:bg-forest-800 disabled:opacity-50">
+            <button type="button" disabled={pending} onClick={save} className="go h-11 flex-1 bg-forest-700 text-[13.5px] font-semibold text-paper hover:bg-forest-800 disabled:opacity-50">
               {pending ? "Saving…" : asset ? "Save" : "Add equipment"}
             </button>
             {asset && isAdmin && (
-              <button type="button" disabled={pending} onClick={remove} className="h-11 border border-sand-300 px-4 text-[13px] font-medium text-breach hover:border-breach">
+              <button type="button" disabled={pending} onClick={remove} className="alt h-11 border border-sand-300 px-4 text-[13px] font-medium text-breach hover:border-breach">
                 Remove
               </button>
             )}
@@ -663,7 +667,7 @@ export function AssetSheet({ open, site, asset, isAdmin, onClose }: { open: bool
         <span className="print-label text-ink-2">Health</span>
         <div className="grid grid-cols-3 gap-1.5">
           {(Object.keys(HEALTH) as AssetHealth[]).map((h) => (
-            <button key={h} type="button" aria-pressed={form.health === h} onClick={() => setForm((f) => ({ ...f, health: h }))} className={cn("h-10 border text-[12.5px] font-semibold transition", form.health === h ? "text-paper" : "border-sand-300 bg-paper text-ink hover:border-forest-700")} style={form.health === h ? { background: HEALTH[h].tone, borderColor: HEALTH[h].tone } : undefined}>
+            <button key={h} type="button" aria-pressed={form.health === h} onClick={() => setForm((f) => ({ ...f, health: h }))} className={cn("choice h-10 border text-[12.5px] font-semibold transition", form.health === h ? "text-paper" : "border-sand-300 bg-paper text-ink hover:border-forest-700")} style={form.health === h ? { background: HEALTH[h].tone, borderColor: HEALTH[h].tone } : undefined}>
               {HEALTH[h].label}
             </button>
           ))}
@@ -676,7 +680,7 @@ export function AssetSheet({ open, site, asset, isAdmin, onClose }: { open: bool
         <span className="print-label text-ink-2">Kind</span>
         <div className="grid grid-cols-5 gap-1">
           {(Object.keys(ASSET_KIND) as AssetKind[]).map((k) => (
-            <button key={k} type="button" aria-pressed={form.kind === k} onClick={() => setForm((f) => ({ ...f, kind: k }))} className={cn("h-9 border px-1 text-[11.5px] font-medium transition", form.kind === k ? "border-forest-700 bg-forest-700 text-paper" : "border-sand-300 bg-paper text-ink-2 hover:border-forest-700")}>
+            <button key={k} type="button" aria-pressed={form.kind === k} onClick={() => setForm((f) => ({ ...f, kind: k }))} className={cn("choice h-9 border px-1 text-[11.5px] font-medium transition", form.kind === k ? "border-forest-700 bg-forest-700 text-paper" : "border-sand-300 bg-paper text-ink-2 hover:border-forest-700")}>
               {ASSET_KIND[k]}
             </button>
           ))}
@@ -701,7 +705,7 @@ export function AssetSheet({ open, site, asset, isAdmin, onClose }: { open: bool
           <input type="date" value={form.lastServiceOn} onChange={set("lastServiceOn")} className={cn(fieldCls, "px-2 font-mono text-[12.5px]")} />
         </Field>
       </div>
-      <button type="button" onClick={() => setForm((f) => ({ ...f, lastServiceOn: today }))} className="inline-flex h-9 items-center gap-2 justify-self-start border border-sand-300 bg-paper px-3 text-[12.5px] font-medium text-ink hover:border-forest-700">
+      <button type="button" onClick={() => setForm((f) => ({ ...f, lastServiceOn: today }))} className="choice inline-flex h-9 items-center gap-2 justify-self-start border border-sand-300 bg-paper px-3 text-[12.5px] font-medium text-ink hover:border-forest-700">
         <IconSliders size={14} className="text-forest-700" />
         Serviced today
       </button>
@@ -769,24 +773,29 @@ export function MyFollowUps({ orgId }: { orgId: string }) {
   const { list, reload } = useMyFollowUps(orgId, viewer.id);
   const [pending, start] = useTransition();
   if (!list.length) return null;
+  const due = list.filter((f) => new Date(f.at).getTime() < nowMs).length;
   return (
-    <section className="paper-edge rise bg-paper p-5" aria-labelledby="follow-ups-title">
-      <div className="flex items-baseline justify-between">
-        <h2 id="follow-ups-title" className="font-display text-[20px] font-[450] text-ink">
-          Your follow-ups
-        </h2>
-        <span className="code-tag text-[11px] text-ink-3">{list.filter((f) => new Date(f.at).getTime() < nowMs).length} due</span>
-      </div>
-      <ul className="mt-3 divide-y divide-sand-300/70">
-        {list.map((f) => {
+    <GlassCard
+      id="follow-ups"
+      title="Your follow-ups"
+      subtitle={due ? `${due} overdue · ${list.length} in all` : `${list.length} coming up`}
+      icon={
+        <GlassIcon hue={HUE.ochre} size={36}>
+          <IconPhone size={18} />
+        </GlassIcon>
+      }
+      bodyClassName="px-3 pt-3 pb-4 sm:px-4"
+    >
+      <ul className="grid gap-0.5">
+        {list.map((f, i) => {
           const late = new Date(f.at).getTime() < nowMs;
           return (
-            <li key={f.id} className="flex items-center gap-3 py-2.5">
+            <li key={f.id} className="rise group/row flex items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-paper/70" style={{ "--i": Math.min(i, 8) } as CSSProperties}>
               <button
                 type="button"
                 role="checkbox"
                 aria-checked={false}
-                aria-label="Mark done"
+                aria-label={`Mark done: ${f.summary}`}
                 disabled={pending}
                 onClick={() =>
                   start(async () => {
@@ -794,19 +803,21 @@ export function MyFollowUps({ orgId }: { orgId: string }) {
                     reload();
                   })
                 }
-                className="grid size-5 shrink-0 place-items-center border border-sand-400 bg-paper hover:border-forest-700"
-              />
-              <Link href={`/clients?client=${f.clientId}`} className="group min-w-0 flex-1">
-                <span className="block truncate text-[13.5px] font-semibold text-ink group-hover:underline group-hover:underline-offset-4">{f.summary}</span>
-                <span className="block truncate text-[11.5px] text-ink-3">
+                className="group/tick grid size-[22px] shrink-0 place-items-center rounded-[7px] bg-paper text-transparent shadow-[inset_0_0_0_1.5px_rgb(16_36_31/0.22)] transition-[background-color,box-shadow,color,transform] duration-300 hover:text-forest-700 hover:shadow-[inset_0_0_0_1.5px_var(--color-forest-700)] active:scale-90 disabled:opacity-50"
+              >
+                <IconCheck size={13} strokeWidth={2.4} />
+              </button>
+              <Link href={`/clients?client=${f.clientId}`} className="min-w-0 flex-1 rounded-md outline-none focus-visible:shadow-[0_0_0_2px_var(--color-forest-700)]">
+                <span className="block text-[13.5px] leading-snug font-semibold text-ink group-hover/row:text-forest-800">{f.summary}</span>
+                <span className="block text-[11.5px] leading-snug text-ink-3">
                   {f.clientName} · {ACTIVITY_KIND[f.kind].label.toLowerCase()}
                 </span>
               </Link>
-              <span className={cn("shrink-0 font-mono text-[11px]", late ? "font-semibold text-breach" : "text-ink-3")}>{late ? "overdue" : formatWhen(localTime(f.at), now)}</span>
+              {late ? <ToneTag tone="#b3261e">overdue</ToneTag> : <span className="shrink-0 font-mono text-[11px] text-ink-3">{formatWhen(localTime(f.at), now)}</span>}
             </li>
           );
         })}
       </ul>
-    </section>
+    </GlassCard>
   );
 }

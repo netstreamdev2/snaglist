@@ -48,7 +48,7 @@ export function DeskBadge({ desk, size = 36 }: { desk: Desk; size?: number }) {
   const color = deskMeta[desk].color;
   return (
     <span
-      className="grid place-items-center"
+      className="desk-badge grid place-items-center"
       style={{
         width: size,
         height: size,
@@ -126,7 +126,7 @@ export function Tag({
   className?: string;
 }) {
   return (
-    <span className={cn("print-label inline-flex h-6 shrink-0 items-center gap-1.5 border px-1.5 whitespace-nowrap", tagTones[tone], className)}>
+    <span className={cn("tag print-label inline-flex h-6 shrink-0 items-center gap-1.5 border px-1.5 whitespace-nowrap", tagTones[tone], className)}>
       {icon}
       {children}
     </span>

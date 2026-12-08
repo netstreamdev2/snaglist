@@ -18,7 +18,7 @@ export type ActionResult = { ok: true; message: string } | { ok: false; error: s
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const isRole = (v: unknown): v is Role => v === "admin" || v === "user";
+const isRole = (v: unknown): v is Role => v === "admin" || v === "operations" || v === "user";
 
 function friendly(err: { code?: string; message?: string }): string {
   if (err.message?.includes("at least one admin")) return "A workspace needs at least one admin. Make someone else an admin first.";
@@ -48,7 +48,7 @@ export async function inviteMember(input: { orgId: string; email: string; role: 
   if ("error" in g) return { ok: false, error: g.error };
   const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
   if (!EMAIL.test(email) || email.length > 254) return { ok: false, error: "Enter a valid work email." };
-  if (!isRole(input.role)) return { ok: false, error: "Choose Admin or User." };
+  if (!isRole(input.role)) return { ok: false, error: "Choose Admin, Operations or User." };
   const title = cleanTitle(input.title);
   if (!title) return { ok: false, error: "Choose a title." };
 
@@ -72,7 +72,7 @@ export async function setMemberRole(input: { orgId: string; userId: string; role
   const g = await gate(input?.orgId);
   if ("error" in g) return { ok: false, error: g.error };
   if (typeof input.userId !== "string" || !UUID.test(input.userId)) return { ok: false, error: "Unknown person." };
-  if (!isRole(input.role)) return { ok: false, error: "Choose Admin or User." };
+  if (!isRole(input.role)) return { ok: false, error: "Choose Admin, Operations or User." };
   const supabase = await createClient();
   const { error, count } = await supabase.from("memberships").update({ role: input.role }, { count: "exact" }).eq("org_id", g.orgId).eq("user_id", input.userId);
   if (error) return { ok: false, error: friendly(error) };

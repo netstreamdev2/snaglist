@@ -13,9 +13,9 @@ async function ChatForViewer() {
   if (!viewer.workspace) redirect("/platform");
   if (viewer.support && !viewer.support.includeChat) {
     return (
-      <div className="paper-edge panel-in grid min-h-[420px] place-items-center bg-paper p-8 text-center">
+      <div className="glass panel-in grid min-h-[420px] place-items-center rounded-[26px] p-8 text-center">
         <div>
-          <span className="mx-auto grid size-14 place-items-center bg-forest-50 text-forest-700">
+          <span className="mx-auto grid size-14 place-items-center rounded-[18px] bg-forest-50 text-forest-700">
             <IconLock size={26} />
           </span>
           <h1 className="mt-5 font-display text-[28px] leading-tight text-ink">Chat isn&rsquo;t part of this support access</h1>
@@ -29,7 +29,14 @@ async function ChatForViewer() {
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="-mx-4 -mt-5 h-[calc(100dvh-7.5rem)] bg-forest-950 sm:-mx-6 lg:-mx-8 lg:-mt-8 lg:h-[calc(100dvh-72px)]" aria-busy="true" />}>
+    <Suspense
+      fallback={
+        <div className="-mb-24 flex h-[calc(100dvh-8.5rem)] gap-3 lg:-mb-8 lg:h-[calc(100dvh-128px)]" aria-busy="true">
+          <div className="glass-dark hidden w-[292px] shrink-0 rounded-[26px] md:block" />
+          <div className="glass flex-1 rounded-[26px]" />
+        </div>
+      }
+    >
       <ChatForViewer />
     </Suspense>
   );

@@ -8,6 +8,7 @@ import Animated, { cancelAnimation, Easing, FadeIn, useAnimatedStyle, useReduced
 import type { LocalFile } from "@/lib/data";
 import { color, font } from "@/lib/theme";
 import { Icon } from "./ui";
+import { frostedPaper } from "@/components/glass";
 
 const MAX_VOICE_MS = 3 * 60 * 1000;
 const mmss = (ms: number) => {
@@ -39,18 +40,18 @@ export function PhotoTray({ photos, onChange, onError }: { photos: LocalFile[]; 
   };
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-      <Pressable onPress={() => add("camera")} accessibilityLabel="Take a photo" style={({ pressed }) => [{ width: 86, height: 86, backgroundColor: color.forest700, alignItems: "center", justifyContent: "center", gap: 4 }, pressed && { opacity: 0.85 }]}>
+      <Pressable onPress={() => add("camera")} accessibilityLabel="Take a photo" style={({ pressed }) => [{ width: 86, height: 86, borderRadius: 20, backgroundColor: color.forest700, backgroundImage: "radial-gradient(circle at 30% 25%, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 60%)", alignItems: "center", justifyContent: "center", gap: 4 }, pressed && { opacity: 0.85 }]}>
         <Icon name="Camera" size={24} color={color.paper} />
         <Text style={{ fontFamily: font.monoMedium, fontSize: 9, letterSpacing: 0.8, color: color.paper }}>CAMERA</Text>
       </Pressable>
-      <Pressable onPress={() => add("gallery")} accessibilityLabel="Choose photos" style={({ pressed }) => [{ width: 86, height: 86, borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper, alignItems: "center", justifyContent: "center", gap: 4 }, pressed && { backgroundColor: color.sand100 }]}>
+      <Pressable onPress={() => add("gallery")} accessibilityLabel="Choose photos" style={({ pressed }) => [{ width: 86, height: 86, borderRadius: 20, borderWidth: 1, ...frostedPaper, alignItems: "center", justifyContent: "center", gap: 4 }, pressed && { backgroundColor: color.sand100 }]}>
         <Icon name="Plus" size={22} color={color.forest700} />
         <Text style={{ fontFamily: font.monoMedium, fontSize: 9, letterSpacing: 0.8, color: color.forest700 }}>GALLERY</Text>
       </Pressable>
       {photos.map((p, i) => (
         <Animated.View key={p.uri} entering={ZoomIn.duration(220)} style={{ width: 86, height: 86 }}>
-          <Image source={{ uri: p.uri }} style={{ width: 86, height: 86 }} contentFit="cover" />
-          <Pressable onPress={() => onChange(photos.filter((_, j) => j !== i))} accessibilityLabel="Remove photo" hitSlop={6} style={{ position: "absolute", top: 0, right: 0, width: 24, height: 24, backgroundColor: color.forest950, alignItems: "center", justifyContent: "center" }}>
+          <Image source={{ uri: p.uri }} style={{ width: 86, height: 86, borderRadius: 20 }} contentFit="cover" />
+          <Pressable onPress={() => onChange(photos.filter((_, j) => j !== i))} accessibilityLabel="Remove photo" hitSlop={6} style={{ position: "absolute", top: 4, right: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: "rgba(10,33,28,0.85)", alignItems: "center", justifyContent: "center" }}>
             <Icon name="Close" size={13} color={color.paper} />
           </Pressable>
         </Animated.View>
@@ -84,7 +85,7 @@ function Bar({ i, active }: { i: number; active: boolean }) {
     h.set(withDelay((i % 5) * 70, withRepeat(withSequence(withTiming(peak, { duration: 260 + (i % 3) * 60, easing: Easing.inOut(Easing.quad) }), withTiming(0.25, { duration: 260, easing: Easing.inOut(Easing.quad) })), -1, true)));
   }, [active, h, i]);
   const style = useAnimatedStyle(() => ({ height: 26 * h.get() }));
-  return <Animated.View style={[{ width: 3, backgroundColor: color.breach }, style]} />;
+  return <Animated.View style={[{ width: 3, borderRadius: 2, backgroundColor: color.breach }, style]} />;
 }
 
 /** Tap to record, tap to stop. Hands back the finished note. */
@@ -122,9 +123,9 @@ export function VoiceRecorder({ onDone, onError }: { onDone: (f: LocalFile) => v
       onPress={recording ? stop : start}
       accessibilityRole="button"
       accessibilityLabel={recording ? "Stop recording" : "Record a voice note"}
-      style={({ pressed }) => [{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, borderWidth: 1, borderColor: recording ? color.breach : color.sand300, backgroundColor: recording ? "#fbe9e6" : color.paper }, pressed && { opacity: 0.9 }]}
+      style={({ pressed }) => [{ minHeight: 56, borderRadius: 18, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, borderWidth: 1, borderColor: recording ? color.breach : color.sand300, backgroundColor: recording ? "#fbe9e6" : color.paper }, pressed && { opacity: 0.9 }]}
     >
-      <View style={{ width: 34, height: 34, backgroundColor: recording ? color.breach : color.forest700, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: recording ? color.breach : color.forest700, alignItems: "center", justifyContent: "center" }}>
         <Icon name={recording ? "Stop" : "Mic"} size={18} color={color.paper} />
       </View>
       {recording ? (
@@ -133,7 +134,7 @@ export function VoiceRecorder({ onDone, onError }: { onDone: (f: LocalFile) => v
           <Text style={{ flex: 1, textAlign: "right", fontFamily: font.monoMedium, fontSize: 15, color: color.breach }}>{mmss(state.durationMillis)}</Text>
         </>
       ) : (
-        <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.uiMedium, fontSize: 14.5, color: color.ink }}>
+        <Text style={{ flex: 1, fontFamily: font.uiMedium, fontSize: 14.5, color: color.ink }}>
           Record a voice note
         </Text>
       )}
@@ -155,19 +156,19 @@ export function VoiceNote({ uri, durationMs, onRemove, label }: { uri: string; d
     }
   }, [status.didJustFinish, player]);
   return (
-    <Animated.View entering={FadeIn.duration(220)} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 12, borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }}>
+    <Animated.View entering={FadeIn.duration(220)} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, ...frostedPaper }}>
       <Pressable
         onPress={() => (status.playing ? player.pause() : player.play())}
         accessibilityRole="button"
         accessibilityLabel={status.playing ? "Pause voice note" : "Play voice note"}
-        style={{ width: 36, height: 36, backgroundColor: color.forest700, alignItems: "center", justifyContent: "center" }}
+        style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: color.forest700, alignItems: "center", justifyContent: "center" }}
       >
         <Icon name={status.playing ? "Pause" : "Play"} size={17} color={color.paper} />
       </Pressable>
       <View style={{ flex: 1, gap: 6 }}>
-        {label ? <Text numberOfLines={1} style={{ fontFamily: font.uiMedium, fontSize: 12.5, color: color.ink2 }}>{label}</Text> : null}
-        <View style={{ height: 4, backgroundColor: color.sand200 }}>
-          <View style={{ height: 4, width: `${Math.round(progress * 100)}%`, backgroundColor: color.forest700 }} />
+        {label ? <Text style={{ fontFamily: font.uiMedium, fontSize: 12.5, color: color.ink2 }}>{label}</Text> : null}
+        <View style={{ height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: color.sand200 }}>
+          <View style={{ height: 4, borderRadius: 2, width: `${Math.round(progress * 100)}%`, backgroundColor: color.forest700 }} />
         </View>
       </View>
       <Text style={{ fontFamily: font.monoMedium, fontSize: 12, color: color.ink2 }}>{mmss(status.playing || at > 0 ? at : total)}</Text>

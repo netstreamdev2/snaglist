@@ -26,6 +26,7 @@ export function parseSupportCookie(value: string | undefined): { orgId: string; 
 const PAGE_NAMES: Record<string, string> = {
   "/dashboard": "Overview",
   "/tickets": "All tickets",
+  "/tasks": "Tasks",
   "/chat": "Chat",
   "/support": "Support desk",
   "/field": "Field jobs",

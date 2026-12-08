@@ -81,7 +81,7 @@ export function SignaturePad({ onChange, onActive, ink = color.ink }: { onChange
 
   return (
     <View style={{ gap: 6 }}>
-      <View onLayout={onLayout} onStartShouldSetResponder={() => true} onMoveShouldSetResponder={() => true} onResponderTerminationRequest={() => false} onResponderGrant={grant} onResponderMove={move} onResponderRelease={release} onResponderTerminate={release} style={{ width: "100%", aspectRatio: PAD.w / PAD.h, borderWidth: 1.5, borderColor: empty ? color.sand400 : color.forest700, backgroundColor: "#fffdf8" }}>
+      <View onLayout={onLayout} onStartShouldSetResponder={() => true} onMoveShouldSetResponder={() => true} onResponderTerminationRequest={() => false} onResponderGrant={grant} onResponderMove={move} onResponderRelease={release} onResponderTerminate={release} style={{ width: "100%", aspectRatio: PAD.w / PAD.h, borderWidth: 1.5, borderColor: empty ? color.sand400 : color.forest700, backgroundColor: "#fffdf8", borderRadius: 16 }}>
         <Svg width="100%" height="100%" viewBox={`0 0 ${PAD.w} ${PAD.h}`} pointerEvents="none">
           <Line x1={40} y1={170} x2={PAD.w - 40} y2={170} stroke={color.sand400} strokeWidth={1.5} />
           <Path d="M44 148 L60 164 M60 148 L44 164" stroke={color.sand500} strokeWidth={2.4} strokeLinecap="square" />

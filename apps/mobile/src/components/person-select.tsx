@@ -10,6 +10,7 @@ import { kitFor } from "@/lib/kits";
 import { color, font } from "@/lib/theme";
 import type { Desk } from "@/lib/tickets";
 import { Button, Icon } from "./ui";
+import { frostedPaper, glassBackdrop } from "@/components/glass";
 
 /** Whose job a desk usually is, by job title. */
 const FITS: Record<Desk, RegExp> = {
@@ -39,7 +40,7 @@ export function Square({ person, size = 40, ring }: { person: Person | null | un
   const [broken, setBroken] = useState<string | null>(null);
   if (!person) {
     return (
-      <View style={{ width: size, height: size, borderWidth: 1, borderStyle: "dashed", borderColor: color.sand500, backgroundColor: color.sand100, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: size, height: size, borderRadius: size * 0.3, borderWidth: 1, borderStyle: "dashed", borderColor: color.sand500, backgroundColor: color.sand100, alignItems: "center", justifyContent: "center" }}>
         <Icon name="People" size={size * 0.5} color={color.sand700} />
       </View>
     );
@@ -49,14 +50,14 @@ export function Square({ person, size = 40, ring }: { person: Person | null | un
     const frame = Math.max(2, Math.round(size * 0.075));
     const wedge = Math.round(size * 0.46);
     return (
-      <View accessibilityLabel={person.name} style={{ width: size, height: size, backgroundColor: kit.bg, padding: frame, overflow: "hidden", borderWidth: ring ? 2 : 0, borderColor: ring }}>
-        <Image source={photo} cachePolicy="disk" recyclingKey={photo.cacheKey} transition={160} contentFit="cover" onError={() => setBroken(photo.cacheKey)} style={{ flex: 1, backgroundColor: kit.away }} />
+      <View accessibilityLabel={person.name} style={{ width: size, height: size, borderRadius: size * 0.3, backgroundColor: kit.bg, padding: frame, overflow: "hidden", borderWidth: ring ? 2 : 0, borderColor: ring }}>
+        <Image source={photo} cachePolicy="disk" recyclingKey={photo.cacheKey} transition={160} contentFit="cover" onError={() => setBroken(photo.cacheKey)} style={{ flex: 1, borderRadius: Math.max(2, size * 0.3 - frame), backgroundColor: kit.away }} />
         <View style={{ position: "absolute", top: -wedge * 0.62, right: -wedge * 0.62, width: wedge, height: wedge, backgroundColor: kit.away, borderWidth: Math.max(1, frame * 0.6), borderColor: kit.bg, transform: [{ rotate: "-18deg" }, { skewX: "-18deg" }] }} />
       </View>
     );
   }
   return (
-    <View style={{ width: size, height: size, backgroundColor: kit.bg, alignItems: "center", justifyContent: "center", overflow: "hidden", borderWidth: ring ? 2 : 0, borderColor: ring }}>
+    <View style={{ width: size, height: size, borderRadius: size * 0.3, backgroundColor: kit.bg, alignItems: "center", justifyContent: "center", overflow: "hidden", borderWidth: ring ? 2 : 0, borderColor: ring }}>
       <View style={{ position: "absolute", top: -size * 0.35, right: -size * 0.45, width: size, height: size * 0.7, backgroundColor: kit.away, transform: [{ rotate: "-18deg" }] }} />
       <Text style={{ fontFamily: font.uiBlack, fontSize: size * 0.38, color: kit.fg }}>{initials(person.name)}</Text>
     </View>
@@ -75,7 +76,7 @@ export function TeamStack({ people, size = 30, max = 4 }: { people: Person[]; si
         </View>
       ))}
       {more > 0 && (
-        <View style={{ marginLeft: -size * 0.28, width: size, height: size, backgroundColor: color.forest950, borderWidth: 2, borderColor: color.paper, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ marginLeft: -size * 0.28, width: size, height: size, borderRadius: size * 0.3, backgroundColor: color.forest950, borderWidth: 2, borderColor: color.paper, alignItems: "center", justifyContent: "center" }}>
           <Text style={{ fontFamily: font.monoMedium, fontSize: size * 0.32, color: color.paper }}>+{more}</Text>
         </View>
       )}
@@ -89,7 +90,7 @@ function Load({ n }: { n: number }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
       {Array.from({ length: 5 }, (_, i) => (
-        <View key={i} style={{ width: 7, height: 7, backgroundColor: i < n ? tone : "transparent", borderWidth: 1, borderColor: i < n ? tone : color.sand400 }} />
+        <View key={i} style={{ width: 7, height: 7, backgroundColor: i < n ? tone : "transparent", borderWidth: 1, borderColor: i < n ? tone : color.sand400, borderRadius: 2 }} />
       ))}
       <Text style={{ fontFamily: font.monoMedium, fontSize: 9.5, color: tone, marginLeft: 5 }}>{n === 0 ? "FREE" : `${n} OPEN`}</Text>
     </View>
@@ -172,28 +173,28 @@ export function PersonSelect({
         onPress={openSheet}
         accessibilityRole="button"
         accessibilityLabel={`Who's on it: ${team.length ? team.map((p) => p.name).join(", ") : isAdmin ? "nobody yet" : "an admin assigns it"}. Change`}
-        style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingHorizontal: 10, borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }, pressed && { backgroundColor: color.sand50 }, disabled && { opacity: 0.6 }]}
+        style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingHorizontal: 10, borderWidth: 1, ...frostedPaper, borderRadius: 16 }, pressed && { backgroundColor: color.sand50 }, disabled && { opacity: 0.6 }]}
       >
         <Animated.View key={value.join(",") || "none"} entering={ZoomIn.duration(200)}>
           {team.length ? <TeamStack people={team} size={40} max={3} /> : <Square person={null} size={44} />}
         </Animated.View>
         <View style={{ flex: 1, gap: 3 }}>
-          <Text numberOfLines={1} style={{ fontFamily: font.uiSemibold, fontSize: 15.5, color: color.ink }}>
+          <Text style={{ fontFamily: font.uiSemibold, fontSize: 15.5, color: color.ink }}>
             {team.length === 0 ? (isAdmin ? "Nobody yet" : "An admin assigns it") : team.length === 1 ? (team[0]!.id === me ? `${team[0]!.name} (you)` : team[0]!.name) : team.map(first).join(", ")}
           </Text>
           {team.length > 1 ? (
-            <Text numberOfLines={1} style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
+            <Text style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
               {first(leadPerson)} leads · {team.length} people
             </Text>
           ) : team.length === 1 ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
+              <Text style={{ flexShrink: 1, fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
                 {team[0]!.title ?? "No title"}
               </Text>
               <Load n={load.get(team[0]!.id) ?? 0} />
             </View>
           ) : (
-            <Text numberOfLines={1} style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
+            <Text style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
               {isAdmin ? "Tap to choose one or more people" : "Or put yourself on it"}
             </Text>
           )}
@@ -213,18 +214,18 @@ export function PersonSelect({
             <Animated.View
               entering={SlideInDown.duration(300).easing(Easing.out(Easing.cubic))}
               exiting={SlideOutDown.duration(200)}
-              style={{ maxHeight: "86%", backgroundColor: color.sand200, paddingBottom: insets.bottom, borderTopWidth: 3, borderTopColor: color.forest700 }}
+              style={{ maxHeight: "86%", ...glassBackdrop, paddingBottom: insets.bottom, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.95)", borderTopLeftRadius: 28, borderTopRightRadius: 28 }}
             >
               <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 }}>
                 <Text style={{ flex: 1, fontFamily: font.display, fontSize: 22, color: color.ink }}>
                   Who&apos;s <Text style={{ fontFamily: font.displayItalic, color: color.forest700 }}>on it?</Text>
                 </Text>
-                <Pressable onPress={() => setOpen(false)} hitSlop={10} accessibilityLabel="Close" style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }}>
+                <Pressable onPress={() => setOpen(false)} hitSlop={10} accessibilityLabel="Close" style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center", borderWidth: 1, ...frostedPaper, borderRadius: 12 }}>
                   <Icon name="Close" size={16} color={color.ink} />
                 </Pressable>
               </View>
 
-              <View style={{ marginHorizontal: 16, flexDirection: "row", alignItems: "center", height: 48, borderWidth: 1, borderColor: color.forest700, backgroundColor: color.paper }}>
+              <View style={{ marginHorizontal: 16, flexDirection: "row", alignItems: "center", height: 48, borderWidth: 1, borderColor: color.forest700, backgroundColor: color.paper, borderRadius: 12, overflow: "hidden" }}>
                 <View style={{ width: 42, alignItems: "center" }}>
                   <Icon name="Search" size={18} color={color.forest700} />
                 </View>
@@ -264,10 +265,10 @@ export function PersonSelect({
                               style={{ alignItems: "center", width: 58, gap: 4 }}
                             >
                               <Square person={p} size={44} ring={isLead ? color.forest950 : undefined} />
-                              <Text numberOfLines={1} style={{ fontFamily: font.uiSemibold, fontSize: 11, color: color.ink }}>
+                              <Text style={{ fontFamily: font.uiSemibold, fontSize: 11, color: color.ink }}>
                                 {p.id === me ? "Me" : first(p)}
                               </Text>
-                              <View style={{ height: 15, paddingHorizontal: 4, justifyContent: "center", backgroundColor: isLead ? color.forest950 : "transparent" }}>
+                              <View style={{ height: 15, paddingHorizontal: 4, justifyContent: "center", backgroundColor: isLead ? color.forest950 : "transparent", borderRadius: 5 }}>
                                 <Text style={{ fontFamily: font.monoMedium, fontSize: 8, letterSpacing: 0.6, color: isLead ? color.paper : color.ink3 }}>{isLead ? "LEAD" : isAdmin ? "TAP: LEAD" : ""}</Text>
                               </View>
                             </Pressable>
@@ -293,29 +294,29 @@ export function PersonSelect({
                         onPress={() => toggle(p.id)}
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: on }}
-                        style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingHorizontal: 10, borderWidth: on ? 2 : 1, borderColor: on ? color.forest700 : isSuggested ? color.forest300 : color.sand300, backgroundColor: on ? color.forest50 : color.paper }, pressed && { backgroundColor: color.sand100 }]}
+                        style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingHorizontal: 10, borderWidth: on ? 2 : 1, borderColor: on ? color.forest700 : isSuggested ? color.forest300 : color.sand300, backgroundColor: on ? color.forest50 : color.paper, borderRadius: 16 }, pressed && { backgroundColor: color.sand100 }]}
                       >
                         <Square person={p} size={40} />
                         <View style={{ flex: 1, gap: 3 }}>
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                            <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.uiSemibold, fontSize: 15, color: color.ink }}>
+                            <Text style={{ flexShrink: 1, fontFamily: font.uiSemibold, fontSize: 15, color: color.ink }}>
                               {p.id === me ? `${p.name} (you)` : p.name}
                             </Text>
                             {isSuggested && (
-                              <View style={{ paddingHorizontal: 5, height: 17, justifyContent: "center", backgroundColor: color.forest700 }}>
+                              <View style={{ paddingHorizontal: 5, height: 17, justifyContent: "center", backgroundColor: color.forest700, borderRadius: 5 }}>
                                 <Text style={{ fontFamily: font.monoMedium, fontSize: 8, letterSpacing: 0.6, color: color.paper }}>SUGGESTED</Text>
                               </View>
                             )}
                           </View>
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                            <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
+                            <Text style={{ flexShrink: 1, fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
                               {p.title ?? "No title"}
                             </Text>
                             <Load n={load.get(p.id) ?? 0} />
                           </View>
                         </View>
                         {/* A sharp tick box */}
-                        <View style={{ width: 26, height: 26, borderWidth: 2, borderColor: on ? color.forest700 : color.sand400, backgroundColor: on ? color.forest700 : color.paper, alignItems: "center", justifyContent: "center" }}>
+                        <View style={{ width: 26, height: 26, borderWidth: 2, borderColor: on ? color.forest700 : color.sand400, backgroundColor: on ? color.forest700 : color.paper, alignItems: "center", justifyContent: "center", borderRadius: 8 }}>
                           {on && (
                             <Animated.View entering={ZoomIn.duration(160)}>
                               <Icon name="Check" size={15} color={color.paper} strokeWidth={2.6} />

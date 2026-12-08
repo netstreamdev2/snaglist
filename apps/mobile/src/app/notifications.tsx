@@ -10,6 +10,7 @@ import { askPermission, notify, permission, type Permission } from "@/lib/notifi
 import { registerPush } from "@/lib/push";
 import { useAuth } from "@/lib/session";
 import { color } from "@/lib/theme";
+import { glassBackdrop } from "@/components/glass";
 
 /** Notifications: whether this phone may show them, and which ones you want (saved to your account). */
 export default function NotificationsScreen() {
@@ -23,7 +24,7 @@ export default function NotificationsScreen() {
   }, []);
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
+    <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 6 }}>
       <ScreenHeader eyebrow="Me" title="Notifications" onBack={() => goBack()} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 32 }}>
         <Animated.View entering={FadeInDown.duration(320)}>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { formatWhen } from "@/lib/datetime";
 import { kitFor } from "@/lib/kits";
@@ -11,23 +11,29 @@ import { isClosed, type Ticket } from "@/lib/mock-data";
 import { createClient } from "@/lib/supabase/client";
 import { useFlip } from "@/lib/use-flip";
 import { useUrlSelection } from "@/lib/use-url-selection";
-import { CLIENT_STATUS, monogramOf, primaryContact, type ClientContact, type ClientRecord, type ClientSite, type ClientStatus } from "@/lib/client-types";
+import { CLIENT_STATUS, primaryContact, type ClientContact, type ClientRecord, type ClientSite, type ClientStatus } from "@/lib/client-types";
 import { useLive } from "@/components/live/live-data";
-import { IconArrowRight, IconMail, IconPhone, IconPin, IconPlus, IconSearch, IconSliders } from "@/components/icons";
+import { IconAlert, IconArrowRight, IconBuilding, IconCheck, IconClose, IconMail, IconPhone, IconPin, IconPlus, IconSearch, IconSliders, IconTicket } from "@/components/icons";
 import { Odometer } from "@/components/ui/odometer";
 import { Avatar, StatusChip, slaState } from "@/components/ui/primitives";
+import { GlassIcon, GlassSegmented, HUE, SheenRoot, deskHue } from "@/components/dashboard/glass";
 import { SiteMap, type MapPoint } from "@/components/places/site-map";
 import { ClientSheet, ContactSheet, SiteSheet } from "./client-forms";
 import { AssetSheet, ContractSheet, EquipmentSection, MyFollowUps, RelationshipLog, ServiceCard } from "./client-phase2";
+import { KitMark, Note, RowEdit, Section, SoftButton, ToneTag, goCls, goStyle } from "./glass-bits";
 import type { ClientContract, SiteAsset } from "@/lib/client-types";
 import type { Level, Person } from "@/lib/mock-data";
 
 /* ─────────────────────────────────────────────────────────────
-   Clients (CRM phase 1): everyone we look after, on real records.
-   A searchable list on the left; the chosen client's profile on the
-   right: status and account manager, the people we talk to there,
-   their sites on the map, every ticket, and what happened lately.
-   Anyone adds a client, contact or site; admins edit and archive.
+   Clients (CRM phase 1), in glass since 2026-12-07: everyone we
+   look after, on real records. Figures across the top; a frosted
+   search and status control over the list of client cards on the
+   left (each in its own kit, with its SLA ring); the chosen
+   client's profile on the right: a header lit in their kit, the
+   people we talk to, their sites on the map, the service they're
+   on, the relationship log, equipment, tickets and what happened
+   lately. Admins add, edit and archive clients; anyone adds sites
+   and contacts (the database decides again).
    ───────────────────────────────────────────────────────────── */
 
 type Health = "ok" | "watch" | "fault";
@@ -35,54 +41,85 @@ let liveSeq = 0;
 type Summary = { client: ClientRecord; tickets: Ticket[]; open: number; breached: number; slaMet: number | null; lastMs: number | null };
 
 const STATUS_TABS: ("all" | ClientStatus)[] = ["all", "active", "prospect", "on_hold", "former"];
-
-function Kpi({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  return (
-    <div className="px-4 py-3.5">
-      <p className="print-label text-ink-3">{label}</p>
-      <p className={cn("mt-1.5 text-[24px] leading-none font-semibold tracking-[-0.03em] text-ink", tone)}>
-        <Odometer value={value} />
-      </p>
-    </div>
-  );
-}
-
-function ClientMark({ client, size = 42 }: { client: ClientRecord; size?: number }) {
-  const kit = kitFor(client.id);
-  return (
-    <span aria-hidden="true" className="grid shrink-0 place-items-center font-display font-semibold shadow-[inset_0_-2px_0_rgb(0_0_0/0.18)]" style={{ width: size, height: size, fontSize: Math.round(size * 0.36), background: kit.bg, color: kit.fg }}>
-      {monogramOf(client.name)}
-    </span>
-  );
-}
-
-function StatusTag({ status }: { status: ClientStatus }) {
-  const s = CLIENT_STATUS[status];
-  return (
-    <span className="print-label inline-flex h-6 shrink-0 items-center gap-1.5 border px-1.5" style={{ borderColor: s.tone, color: s.tone }}>
-      <span className="size-1.5" style={{ background: s.tone }} />
-      {s.label}
-    </span>
-  );
-}
+const HEALTH_TONE: Record<Health, string> = { ok: "#1f7a4d", watch: "#b45309", fault: "#b3261e" };
+const TICKETS_SHOWN = 6;
 
 const healthOf = (open: Ticket[]): Health => {
   const states = open.filter((t) => t.slaMinutesLeft !== undefined && t.slaTotal && t.status !== "third_party").map((t) => slaState(t.slaMinutesLeft!, t.slaTotal!));
   return states.includes("breach") ? "fault" : states.includes("risk") ? "watch" : "ok";
 };
 
-function ClientRow({ s, selected, onPick }: { s: Summary; selected: boolean; onPick: () => void }) {
-  const contact = primaryContact(s.client);
+const metTone = (pct: number) => (pct >= 90 ? "#1f7a4d" : pct >= 70 ? "#b45309" : "#b3261e");
+
+/* ── Small pieces ──────────────────────────────────────────── */
+
+/** A headline figure on glass. */
+function Tile({ label, value, detail, hue, icon, index }: { label: string; value: string; detail: string; hue: string; icon: ReactNode; index: number }) {
   return (
-    <button type="button" onClick={onPick} aria-pressed={selected} className={cn("card-lift group relative flex w-full items-center gap-3.5 p-3.5 text-left hover:-translate-y-0.5", selected ? "bg-forest-50" : "bg-paper", s.client.archived && "opacity-60")}>
-      {selected && <span aria-hidden="true" className="pointer-events-none absolute inset-0 border-2 border-forest-700" />}
-      <ClientMark client={s.client} />
+    <div className="glass rise flex min-w-0 items-center gap-3.5 rounded-[22px] p-4" style={{ "--i": index } as CSSProperties}>
+      <GlassIcon hue={hue} size={42}>
+        {icon}
+      </GlassIcon>
+      <span className="min-w-0">
+        <span className="block text-[11.5px] font-semibold tracking-wide text-ink-3 uppercase">{label}</span>
+        <span className="block font-display text-[30px] leading-none text-ink">
+          <Odometer value={value} />
+        </span>
+        <span className="mt-1 block text-[12px] text-ink-3">{detail}</span>
+      </span>
+    </div>
+  );
+}
+
+/** SLAs met as a ring that sweeps in, the figure in the middle. */
+function SlaRing({ pct, size = 46 }: { pct: number | null; size?: number }) {
+  const tone = pct === null ? "#5e6a64" : metTone(pct);
+  return (
+    <span className="grid shrink-0 justify-items-center gap-0.5" aria-label={pct === null ? "No SLA result yet" : `${pct}% of SLAs met`}>
+      <span className="relative grid place-items-center" style={{ width: size, height: size }} aria-hidden="true">
+        <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90">
+          <circle cx="20" cy="20" r="16" fill="none" stroke="rgb(16 36 31 / 0.08)" strokeWidth="3.5" />
+          {pct !== null && pct > 0 && (
+            <circle cx="20" cy="20" r="16" fill="none" stroke={tone} strokeWidth="3.5" strokeLinecap="round" pathLength={1} strokeDasharray={`${pct / 100} 2`} className="[animation:ring-sweep_1.2s_var(--ease-soft)_0.25s_both]" />
+          )}
+        </svg>
+        <span className="code-tag text-[11px] font-semibold" style={{ color: pct === null ? undefined : tone }}>
+          {pct === null ? "—" : pct}
+          {pct !== null && <span className="text-[8.5px]">%</span>}
+        </span>
+      </span>
+      <span className="print-label text-[8.5px] text-ink-3">SLA met</span>
+    </span>
+  );
+}
+
+function StatusTag({ status }: { status: ClientStatus }) {
+  const s = CLIENT_STATUS[status];
+  return <ToneTag tone={s.tone}>{s.label}</ToneTag>;
+}
+
+/** A client in the list: their kit, who they are, how much is open, the SLA ring. */
+function ClientCard({ s, selected, onPick, index }: { s: Summary; selected: boolean; onPick: () => void; index: number }) {
+  const contact = primaryContact(s.client);
+  const hue = kitFor(s.client.id).bg;
+  const details = [s.client.industry, contact?.name].filter(Boolean).join(" · ");
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      aria-pressed={selected}
+      className={cn("glass rise client-card group relative flex w-full items-center gap-3.5 overflow-hidden rounded-[22px] p-3.5 pl-4 text-left outline-none transition-[translate,box-shadow] duration-300 hover:-translate-y-0.5", s.client.archived && "opacity-60")}
+      style={{ "--hue": hue, "--i": index, boxShadow: selected ? `inset 0 0 0 2px ${hue}, 0 20px 40px -24px ${hue}` : undefined } as CSSProperties}
+    >
+      {/* Their kit down the side while chosen */}
+      <span aria-hidden="true" className={cn("absolute inset-y-3 left-0 w-[4px] origin-center rounded-r-full transition-transform duration-500", selected ? "scale-y-100" : "scale-y-0")} style={{ background: `linear-gradient(180deg, ${kitFor(s.client.id).away}, ${hue})` }} />
+      <KitMark id={s.client.id} name={s.client.name} size={46} className="transition-transform duration-500 group-hover:scale-105 group-hover:-rotate-3" />
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <span className="truncate text-[14.5px] font-semibold text-ink">{s.client.name}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-[15px] leading-snug font-semibold tracking-[-0.01em] text-ink">{s.client.name}</span>
           {s.client.status !== "active" && <StatusTag status={s.client.status} />}
         </span>
-        <span className="mt-0.5 block truncate text-xs text-ink-3">{[s.client.industry, contact?.name].filter(Boolean).join(" · ") || "No details yet"}</span>
+        <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-3">{details || "No details yet"}</span>
         <span className="code-tag mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-ink-3">
           <span>
             {s.client.sites.length} {s.client.sites.length === 1 ? "site" : "sites"}
@@ -91,17 +128,15 @@ function ClientRow({ s, selected, onPick }: { s: Summary; selected: boolean; onP
           {s.breached > 0 && <span className="font-semibold text-breach">{s.breached} breached</span>}
         </span>
       </span>
-      <span className="shrink-0 text-right">
-        <span className="print-label block text-ink-3">SLA met</span>
-        <span className={cn("code-tag mt-1 block text-[15px] font-semibold", s.slaMet === null ? "text-ink-3" : s.slaMet >= 90 ? "text-forest-700" : "text-risk")}>{s.slaMet === null ? "—" : `${s.slaMet}%`}</span>
-      </span>
+      <SlaRing pct={s.slaMet} />
+      <span className="shine" aria-hidden="true" />
     </button>
   );
 }
 
 type EventRow = { id: number; ticket_id: string; kind: string; actor: string | null; detail: Record<string, unknown>; at: string };
 
-/** What happened with this client lately: their tickets' history, newest first. */
+/** What happened with this client lately: their tickets' history, newest first, on a line. */
 function Activity({ tickets }: { tickets: Ticket[] }) {
   const { people, now, live } = useLive();
   const ids = tickets.map((t) => t.id).filter((x) => !x.startsWith("t-"));
@@ -138,18 +173,24 @@ function Activity({ tickets }: { tickets: Ticket[] }) {
     if (e.kind === "status") return d.reopened ? "reopened it" : d.to === "done" ? "closed it" : `moved it to ${String(d.to).replace("_", " ")}`;
     return e.kind;
   };
-  if (!list.length) return <p className="mt-3 text-sm text-ink-3">Nothing yet. Their tickets&rsquo; history shows up here.</p>;
+  const tone = (kind: string) => (kind === "sla_breached" ? "#b3261e" : kind === "sla_risk" ? "#b45309" : kind === "customer_message" ? "#b8873a" : undefined);
+  if (!list.length) return <p className="text-[13.5px] text-ink-3">Nothing yet. Their tickets&rsquo; history shows up here.</p>;
   return (
-    <ol className="mt-3 space-y-3">
+    <ol className="relative space-y-3.5 before:absolute before:top-3 before:bottom-3 before:left-[13px] before:w-px before:bg-[linear-gradient(180deg,rgb(16_36_31/0.14),rgb(16_36_31/0.04))]">
       {list.map((e, i) => (
-        <li key={e.id} className="rise flex gap-3" style={{ "--i": i } as CSSProperties}>
-          {e.actor ? <Avatar id={e.actor} size={24} /> : <span className="size-6 shrink-0 bg-sand-200" />}
-          <div className="min-w-0 flex-1 text-[13px] leading-snug">
+        <li key={e.id} className="rise relative flex gap-3" style={{ "--i": Math.min(i, 10) } as CSSProperties}>
+          <span className="relative grid size-[27px] shrink-0 place-items-center rounded-[9px] bg-paper shadow-[0_0_0_1px_rgb(16_36_31/0.06),0_4px_10px_-6px_rgb(16_36_31/0.4)]">
+            {e.actor ? <Avatar id={e.actor} size={23} /> : <span className="size-2 rounded-full" style={{ background: tone(e.kind) ?? "#1a4f43" }} />}
+          </span>
+          <div className="min-w-0 flex-1 pt-0.5 text-[13px] leading-snug">
             <p>
-              <span className="font-semibold text-ink">{e.actor ? (people[e.actor]?.name.split(" ")[0] ?? "Someone") : "Snaglist"}</span> <span className="text-ink-2">{say(e)}</span>
+              <span className="font-semibold text-ink">{e.actor ? (people[e.actor]?.name.split(" ")[0] ?? "Someone") : "Snaglist"}</span>{" "}
+              <span className="text-ink-2" style={{ color: tone(e.kind) }}>
+                {say(e)}
+              </span>
             </p>
             <p className="code-tag mt-0.5 text-[10.5px] text-ink-3">
-              <Link href={`/tickets?ticket=${code(e.ticket_id)}`} className="hover:text-forest-700 hover:underline">
+              <Link href={`/tickets?ticket=${code(e.ticket_id)}`} className="rounded-sm hover:text-forest-700 hover:underline">
                 {code(e.ticket_id)}
               </Link>{" "}
               · {formatWhen(localTime(e.at), now)}
@@ -161,6 +202,33 @@ function Activity({ tickets }: { tickets: Ticket[] }) {
   );
 }
 
+/** A way to reach them: an icon tile and the number or address, lifting under the pointer. */
+function ReachLink({ href, icon, label, value, mono }: { href: string; icon: ReactNode; label: string; value: string; mono?: boolean }) {
+  return (
+    <a href={href} className="glass-inset group flex min-w-0 items-center gap-2.5 rounded-2xl py-1.5 pr-3.5 pl-1.5 outline-none focus-visible:shadow-[0_0_0_2px_var(--color-forest-700)]">
+      <span className="grid size-[34px] shrink-0 place-items-center rounded-[11px] bg-forest-700/8 text-forest-700 transition-[background-color,color,transform] duration-300 group-hover:-rotate-6 group-hover:bg-forest-700 group-hover:text-paper">{icon}</span>
+      <span className="min-w-0 leading-tight">
+        <span className="block text-[10.5px] font-semibold tracking-wide text-ink-3 uppercase">{label}</span>
+        <span className={cn("block text-ink group-hover:text-forest-800", mono ? "font-mono text-[12.5px]" : "text-[13.5px] break-all")}>{value}</span>
+      </span>
+    </a>
+  );
+}
+
+/** A figure inside the profile header. */
+function Stat({ label, value, tone, index, children }: { label: string; value?: string; tone?: string; index: number; children?: ReactNode }) {
+  return (
+    <div className="glass-inset rise min-w-0 rounded-2xl px-3.5 py-3" style={{ "--i": index } as CSSProperties}>
+      <p className="text-[10.5px] font-semibold tracking-wide text-ink-3 uppercase">{label}</p>
+      {children ?? (
+        <p className="mt-1 font-display text-[26px] leading-none text-ink" style={{ color: tone }}>
+          <Odometer value={value ?? ""} />
+        </p>
+      )}
+    </div>
+  );
+}
+
 type Sheet =
   | { kind: "client"; client?: ClientRecord }
   | { kind: "contact"; contact?: ClientContact }
@@ -169,227 +237,273 @@ type Sheet =
   | { kind: "asset"; site: ClientSite; asset?: SiteAsset }
   | null;
 
+/* ── The profile ───────────────────────────────────────────── */
+
 function Profile({ s, isAdmin, canAdd, onSheet, workspaceSla, staff }: { s: Summary; isAdmin: boolean; canAdd: boolean; onSheet: (sheet: Sheet) => void; workspaceSla: Partial<Record<Level, number>>; staff: Person[] }) {
   const { client } = s;
   const { people, now } = useLive();
   const [siteId, setSiteId] = useState<string | null>(null);
+  const [allTickets, setAllTickets] = useState(false);
+  const kit = kitFor(client.id);
   const manager = client.manager ? people[client.manager] : undefined;
   const openBySite = (id: string) => s.tickets.filter((t) => t.siteId === id && !isClosed(t.status));
   const points: MapPoint[] = client.sites
     .filter((x) => x.lat !== null && x.lng !== null)
     .map((x) => ({ id: x.id, lat: x.lat!, lng: x.lng!, title: x.name, subtitle: x.suburb ?? undefined, health: healthOf(openBySite(x.id)), open: openBySite(x.id).length }));
   const ordered = s.tickets.toSorted((a, b) => Number(isClosed(a.status)) - Number(isClosed(b.status)) || b.openedAt.localeCompare(a.openedAt));
+  const ticketsShown = allTickets ? ordered : ordered.slice(0, TICKETS_SHOWN);
+  const details = [client.industry, client.since ? `client since ${client.since.slice(0, 4)}` : null, client.address].filter(Boolean).join(" · ");
+  const addable = canAdd && !client.archived;
 
   return (
-    <div className="space-y-5">
-      <section key={`head-${client.id}`} className="paper-edge panel-in bg-paper">
-        <div className="flex flex-wrap items-start gap-4 p-5 sm:p-6">
-          <ClientMark client={client} size={60} />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
+    <div className="grid min-w-0 gap-5">
+      {/* Who they are, lit in their kit */}
+      <section aria-labelledby="client-name" className="glass panel-in relative overflow-hidden rounded-[30px]">
+        <span aria-hidden="true" className="pointer-events-none absolute -top-40 -left-32 -z-[1] size-[520px] rounded-full" style={{ background: `radial-gradient(closest-side, color-mix(in oklab, ${kit.bg} 26%, transparent), transparent)` }} />
+        <span aria-hidden="true" className="pointer-events-none absolute -right-24 -bottom-48 -z-[1] size-[420px] rounded-full" style={{ background: `radial-gradient(closest-side, color-mix(in oklab, ${kit.away} 16%, transparent), transparent)` }} />
+        <div className="flex flex-wrap items-start gap-x-5 gap-y-4 p-5 sm:p-7">
+          <KitMark id={client.id} name={client.name} size={68} className="pop-in" />
+          <div className="min-w-0 flex-1 basis-[260px]">
+            <div className="flex flex-wrap items-center gap-1.5">
               <StatusTag status={client.status} />
-              {client.archived && <span className="print-label border border-sand-400 px-1.5 py-0.5 text-ink-3">Archived</span>}
+              {client.archived && <ToneTag tone="#5e6a64">Archived</ToneTag>}
               {client.tags.map((t) => (
-                <span key={t} className="print-label border border-sand-300 bg-sand-50 px-1.5 py-0.5 text-ink-2">
+                <span key={t} className="inline-flex h-6 items-center rounded-md bg-paper/80 px-2 text-[11.5px] font-medium text-ink-2 shadow-[inset_0_0_0_1px_rgb(16_36_31/0.08)]">
                   {t}
                 </span>
               ))}
             </div>
-            <h2 className="mt-2 font-display text-[30px] leading-[1.1] font-[440] text-ink">{client.name}</h2>
-            <p className="mt-1 text-[13.5px] text-ink-3">{[client.industry, client.since ? `client since ${client.since.slice(0, 4)}` : null, client.address].filter(Boolean).join(" · ") || "No details yet"}</p>
+            <h2 id="client-name" className="mt-2.5 font-display text-[clamp(28px,2.6vw,36px)] leading-[1.05] font-[440] tracking-[-0.015em] text-ink">
+              {client.name}
+            </h2>
+            <p className="mt-1.5 text-[14px] leading-snug text-ink-3">{details || "No details yet"}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {isAdmin && (
-              <button type="button" onClick={() => onSheet({ kind: "client", client })} className="inline-flex h-9 items-center gap-2 border border-sand-300 px-3.5 text-[13px] font-medium text-ink transition hover:border-forest-700">
+              <SoftButton onClick={() => onSheet({ kind: "client", client })} size="lg" tone="ink">
                 <IconSliders size={15} className="text-forest-700" />
                 Edit
-              </button>
+              </SoftButton>
             )}
-            {canAdd && !client.archived && (
-              <Link href={`/tickets/new?client=${client.id}`} className="inline-flex h-9 items-center gap-2 bg-forest-700 px-3.5 text-[13px] font-semibold text-paper transition hover:bg-forest-800">
-                <IconPlus size={15} strokeWidth={2} />
+            {addable && (
+              <Link href={`/tickets/new?client=${client.id}`} className={cn(goCls, "h-10 rounded-xl px-4 text-[13px]")} style={goStyle}>
+                <IconPlus size={16} strokeWidth={2.2} className="transition-transform duration-500 group-hover:rotate-90" />
                 Log a call
+                <span className="shine" aria-hidden="true" />
               </Link>
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-sand-300/70 px-5 py-3.5 sm:px-6">
-          <span className="flex items-center gap-2.5">
-            {manager ? <Avatar id={manager.id} size={28} /> : <span className="size-7 border border-dashed border-sand-400" />}
-            <span className="leading-tight">
-              <span className="print-label block text-ink-3">Account manager</span>
+
+        <div className="grid gap-2 px-5 sm:grid-cols-[repeat(auto-fit,minmax(210px,1fr))] sm:px-7">
+          <div className="glass-inset flex min-w-0 items-center gap-2.5 rounded-2xl py-1.5 pr-3.5 pl-1.5">
+            {manager ? <Avatar id={manager.id} size={34} /> : <span className="size-[34px] shrink-0 rounded-[11px] border border-dashed border-sand-400" />}
+            <span className="min-w-0 leading-tight">
+              <span className="block text-[10.5px] font-semibold tracking-wide text-ink-3 uppercase">Account manager</span>
               <span className="block text-[13.5px] font-semibold text-ink">{manager?.name ?? "Nobody yet"}</span>
             </span>
-          </span>
-          {client.phone && (
-            <a href={`tel:${client.phone.replace(/\s+/g, "")}`} className="inline-flex items-center gap-2 font-mono text-[12.5px] text-ink hover:text-forest-700">
-              <IconPhone size={15} className="text-forest-700" />
-              {client.phone}
-            </a>
-          )}
-          {client.email && (
-            <a href={`mailto:${client.email}`} className="inline-flex items-center gap-2 text-[13px] text-ink hover:text-forest-700">
-              <IconMail size={15} className="text-forest-700" />
-              {client.email}
-            </a>
-          )}
-        </div>
-        <div className="grid grid-cols-2 divide-sand-300/70 border-t border-sand-300/70 max-sm:divide-y sm:grid-cols-5 sm:divide-x">
-          <Kpi label="Open tickets" value={String(s.open)} tone={s.breached ? "text-breach" : undefined} />
-          <Kpi label="SLAs met" value={s.slaMet === null ? "—" : `${s.slaMet}%`} tone="text-forest-700" />
-          <Kpi label="All tickets" value={String(s.tickets.length)} />
-          <Kpi label="Sites" value={String(client.sites.length)} />
-          <div className="px-4 py-3.5">
-            <p className="print-label text-ink-3">Last call</p>
-            <p className="mt-1.5 font-mono text-[13px] leading-tight text-ink">{s.lastMs ? formatWhen(localTime(s.lastMs), now) : "Never"}</p>
           </div>
+          {client.phone && <ReachLink href={`tel:${client.phone.replace(/\s+/g, "")}`} icon={<IconPhone size={16} />} label="Call" value={client.phone} mono />}
+          {client.email && <ReachLink href={`mailto:${client.email}`} icon={<IconMail size={16} />} label="Email" value={client.email} />}
         </div>
-        {client.notes && <p className="border-t border-sand-300/70 px-5 py-3.5 text-[13.5px] leading-relaxed whitespace-pre-line text-ink-2 sm:px-6">{client.notes}</p>}
+
+        <div className="grid grid-cols-2 gap-2 p-5 sm:grid-cols-3 sm:px-7 lg:grid-cols-5">
+          <Stat index={1} label="Open tickets" value={String(s.open)} tone={s.breached ? "#b3261e" : undefined} />
+          <Stat index={2} label="SLAs met" value={s.slaMet === null ? "—" : `${s.slaMet}%`} tone={s.slaMet === null ? undefined : metTone(s.slaMet)} />
+          <Stat index={3} label="All tickets" value={String(s.tickets.length)} />
+          <Stat index={4} label="Sites" value={String(client.sites.length)} />
+          <Stat index={5} label="Last call">
+            <p className="mt-1.5 font-mono text-[13px] leading-tight text-ink">{s.lastMs ? formatWhen(localTime(s.lastMs), now) : "Never"}</p>
+          </Stat>
+        </div>
+        {client.notes && (
+          <div className="mx-5 mb-5 rounded-2xl bg-paper/55 px-4 py-3.5 shadow-[inset_0_0_0_1px_rgb(16_36_31/0.06)] sm:mx-7 sm:mb-7">
+            <p className="text-[10.5px] font-semibold tracking-wide text-ink-3 uppercase">Notes</p>
+            <p className="mt-1 text-[13.5px] leading-relaxed whitespace-pre-line text-ink-2">{client.notes}</p>
+          </div>
+        )}
       </section>
 
       {/* Their sites */}
-      <section className="paper-edge rise overflow-hidden bg-paper [--i:1]" aria-label={`${client.name}'s sites`}>
-        {points.length === 0 && client.sites.length > 0 && <p className="border-b border-sand-300/70 bg-sand-50 px-5 py-3 text-[12.5px] text-ink-3">None of their sites is on the map yet. {isAdmin ? "Edit a site and find its address to drop the pin." : "An admin can find each address to drop the pin."}</p>}
-        {points.length > 0 && <SiteMap points={points} selectedId={siteId} onSelect={setSiteId} className="h-[280px] sm:h-[320px]" label={`Map of ${client.name}'s sites`} padding={{ top: 70, right: 60, bottom: 50, left: 60 }} />}
-        <div className="flex items-baseline justify-between border-t border-sand-300/70 px-5 pt-4 first:border-t-0">
-          <h3 className="font-display text-[20px] font-[450] text-ink">Sites</h3>
-          {canAdd && !client.archived && (
-            <button type="button" onClick={() => onSheet({ kind: "site" })} className="text-[12.5px] font-semibold text-forest-700 underline-offset-4 hover:underline">
-              Add a site
-            </button>
+      <section aria-labelledby="sites-title" className="glass rise overflow-hidden rounded-[28px] [--i:1]">
+        {points.length > 0 && (
+          <div className="relative">
+            <SiteMap points={points} selectedId={siteId} onSelect={setSiteId} className="h-[280px] sm:h-[320px]" label={`Map of ${client.name}'s sites`} padding={{ top: 70, right: 60, bottom: 50, left: 60 }} />
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-[linear-gradient(180deg,transparent,rgb(255_253_249/0.5))]" />
+          </div>
+        )}
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 pt-5 sm:px-6">
+          <h3 id="sites-title" className="font-display text-[21px] leading-tight font-[460] tracking-[-0.01em] text-ink">
+            Sites
+          </h3>
+          <span className="code-tag pt-1 text-[11px] text-ink-3">
+            {client.sites.length} · {points.length} on the map
+          </span>
+          {addable && (
+            <span className="ml-auto">
+              <SoftButton onClick={() => onSheet({ kind: "site" })}>
+                <IconPlus size={14} strokeWidth={2.2} />
+                Add a site
+              </SoftButton>
+            </span>
+          )}
+        </header>
+        <div className="px-5 pt-3.5 pb-5 sm:px-6 sm:pb-6">
+          {points.length === 0 && client.sites.length > 0 && (
+            <Note tone="risk" className="mb-3">
+              None of their sites is on the map yet. {isAdmin ? "Edit a site and find its address to drop the pin." : "An admin can find each address to drop the pin."}
+            </Note>
+          )}
+          {client.sites.length ? (
+            <ul className="grid gap-2">
+              {client.sites.map((site) => {
+                const open = openBySite(site.id);
+                const health = healthOf(open);
+                const active = siteId === site.id;
+                const tone = HEALTH_TONE[health];
+                return (
+                  <li
+                    key={site.id}
+                    className={cn("glass-inset flex items-start gap-2 rounded-2xl p-1.5 pr-2", active && "bg-forest-50/90")}
+                    style={active ? { boxShadow: "inset 0 0 0 1.5px var(--color-forest-700), 0 14px 28px -18px var(--color-forest-700)" } : undefined}
+                  >
+                    <button type="button" onClick={() => setSiteId(active ? null : site.id)} aria-pressed={active} className="group flex min-w-0 flex-1 items-start gap-3 rounded-xl px-2.5 py-2 text-left outline-none focus-visible:shadow-[0_0_0_2px_var(--color-forest-700)]">
+                      <span className="mt-1.5 size-2.5 shrink-0 rounded-full transition-transform duration-300 group-hover:scale-125" style={{ background: tone, boxShadow: `0 0 0 3px color-mix(in oklab, ${tone} 18%, transparent)` }} aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[14px] leading-snug font-semibold text-ink">{site.name}</span>
+                        <span className="block text-[12.5px] leading-snug text-ink-3">{[site.address, site.suburb].filter(Boolean).join(", ") || "No address yet"}</span>
+                        {(site.hours || site.access) && <span className="mt-1 block text-[12px] leading-snug text-ink-3">{[site.hours, site.access].filter(Boolean).join(" · ")}</span>}
+                      </span>
+                      {open.length ? <ToneTag tone={tone}>{open.length} open</ToneTag> : <span className="code-tag pt-1 text-[11px] text-ink-3">clear</span>}
+                    </button>
+                    {site.lat === null && (
+                      <span className="mt-2.5 grid size-6 shrink-0 place-items-center text-sand-500" title="Not on the map yet">
+                        <IconPin size={15} aria-label="Not on the map yet" />
+                      </span>
+                    )}
+                    {isAdmin && (
+                      <span className="mt-1">
+                        <RowEdit onClick={() => onSheet({ kind: "site", site })} label={`Edit ${site.name}`}>
+                          <IconSliders size={15} />
+                        </RowEdit>
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="text-[13.5px] text-ink-3">No sites yet. Add where the work happens, with the gate code.</p>
           )}
         </div>
-        {client.sites.length ? (
-          <ul className="mt-2 divide-y divide-sand-300/70 border-t border-sand-300/70">
-            {client.sites.map((site) => {
-              const open = openBySite(site.id);
-              const health = healthOf(open);
-              const active = siteId === site.id;
-              return (
-                <li key={site.id} className={cn("flex items-start gap-3 px-5 py-3 transition-colors", active && "bg-forest-50")}>
-                  <button type="button" onClick={() => setSiteId(active ? null : site.id)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
-                    <span className={cn("mt-1.5 size-2.5 shrink-0", health === "fault" ? "bg-breach" : health === "watch" ? "bg-risk" : "bg-forest-600")} aria-hidden="true" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-semibold text-ink">{site.name}</span>
-                      <span className="block truncate text-xs text-ink-3">{[site.address, site.suburb].filter(Boolean).join(", ") || "No address yet"}</span>
-                      {(site.hours || site.access) && <span className="mt-1 block text-[11.5px] text-ink-3">{[site.hours, site.access].filter(Boolean).join(" · ")}</span>}
-                    </span>
-                    <span className="code-tag shrink-0 pt-0.5 text-[11px] text-ink-3">{open.length ? `${open.length} open` : "clear"}</span>
-                  </button>
-                  {site.lat === null && <IconPin size={15} className="mt-1 shrink-0 text-sand-500" aria-label="Not on the map yet" />}
-                  {isAdmin && (
-                    <button type="button" onClick={() => onSheet({ kind: "site", site })} aria-label={`Edit ${site.name}`} className="grid size-8 shrink-0 place-items-center text-ink-3 transition hover:bg-sand-100 hover:text-forest-700">
-                      <IconSliders size={15} />
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="px-5 pt-2 pb-5 text-sm text-ink-3">No sites yet. Add where the work happens, with the gate code.</p>
-        )}
       </section>
 
       <ServiceCard client={client} isAdmin={isAdmin} workspaceSla={workspaceSla} onContract={(contract) => onSheet({ kind: "contract", contract })} />
 
       {/* The people there */}
-      <section className="paper-edge rise bg-paper p-5 [--i:2]" aria-labelledby="contacts-title">
-        <div className="flex items-baseline justify-between">
-          <h3 id="contacts-title" className="font-display text-[20px] font-[450] text-ink">
-            Who we talk to
-          </h3>
-          {canAdd && !client.archived && (
-            <button type="button" onClick={() => onSheet({ kind: "contact" })} className="text-[12.5px] font-semibold text-forest-700 underline-offset-4 hover:underline">
+      <Section
+        id="contacts"
+        index={2}
+        title="Who we talk to"
+        meta={client.contacts.length ? `${client.contacts.length} ${client.contacts.length === 1 ? "person" : "people"}` : undefined}
+        action={
+          addable && (
+            <SoftButton onClick={() => onSheet({ kind: "contact" })}>
+              <IconPlus size={14} strokeWidth={2.2} />
               Add a contact
-            </button>
-          )}
-        </div>
+            </SoftButton>
+          )
+        }
+      >
         {client.contacts.length ? (
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          <ul className="grid gap-2.5 sm:grid-cols-2">
             {client.contacts.map((k, i) => (
-              <li key={k.id} className="pop-in flex gap-3 border border-sand-300/80 p-3" style={{ "--d": `${0.05 + i * 0.05}s` } as CSSProperties}>
-                <span className="grid size-9 shrink-0 place-items-center text-[12.5px] font-semibold" style={{ background: kitFor(k.id).bg, color: kitFor(k.id).fg }}>
-                  {monogramOf(k.name)}
-                </span>
+              <li key={k.id} className="glass-inset lift pop-in flex gap-3 rounded-2xl p-3.5" style={{ "--d": `${0.05 + i * 0.05}s` } as CSSProperties}>
+                <KitMark id={k.id} name={k.name} size={40} />
                 <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2">
-                    <span className="truncate text-[13.5px] font-semibold text-ink">{k.name}</span>
-                    {k.isPrimary && <span className="print-label border border-forest-700 px-1 text-[9px] text-forest-700">Primary</span>}
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-[14px] leading-snug font-semibold text-ink">{k.name}</span>
+                    {k.isPrimary && <ToneTag tone="#1a4f43">Primary</ToneTag>}
                   </p>
-                  {k.role && <p className="truncate text-xs text-ink-3">{k.role}</p>}
-                  <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[12px]">
-                    {k.phone && (
-                      <a href={`tel:${k.phone.replace(/\s+/g, "")}`} className="font-mono text-ink-2 hover:text-forest-700">
-                        {k.phone}
-                      </a>
-                    )}
-                    {k.email && (
-                      <a href={`mailto:${k.email}`} className="truncate text-ink-2 hover:text-forest-700">
-                        {k.email}
-                      </a>
-                    )}
-                  </p>
-                  {k.notes && <p className="mt-1 text-[11.5px] text-ink-3">{k.notes}</p>}
+                  {k.role && <p className="text-[12.5px] leading-snug text-ink-3">{k.role}</p>}
+                  {(k.phone || k.email) && (
+                    <p className="mt-2 grid gap-1 text-[12.5px]">
+                      {k.phone && (
+                        <a href={`tel:${k.phone.replace(/\s+/g, "")}`} className="inline-flex items-center gap-1.5 justify-self-start rounded-md font-mono text-[12px] text-ink-2 hover:text-forest-700">
+                          <IconPhone size={13} className="text-forest-700" />
+                          {k.phone}
+                        </a>
+                      )}
+                      {k.email && (
+                        <a href={`mailto:${k.email}`} className="inline-flex items-start gap-1.5 justify-self-start rounded-md break-all text-ink-2 hover:text-forest-700">
+                          <IconMail size={13} className="mt-0.5 shrink-0 text-forest-700" />
+                          {k.email}
+                        </a>
+                      )}
+                    </p>
+                  )}
+                  {k.notes && <p className="mt-1.5 text-[12px] leading-snug text-ink-3">{k.notes}</p>}
                 </div>
                 {isAdmin && (
-                  <button type="button" onClick={() => onSheet({ kind: "contact", contact: k })} aria-label={`Edit ${k.name}`} className="grid size-8 shrink-0 place-items-center self-start text-ink-3 transition hover:bg-sand-100 hover:text-forest-700">
-                    <IconSliders size={15} />
-                  </button>
+                  <span className="-mt-1 -mr-1 self-start">
+                    <RowEdit onClick={() => onSheet({ kind: "contact", contact: k })} label={`Edit ${k.name}`}>
+                      <IconSliders size={15} />
+                    </RowEdit>
+                  </span>
                 )}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-3 text-sm text-ink-3">No contacts yet. Add the person who usually calls.</p>
+          <p className="text-[13.5px] text-ink-3">No contacts yet. Add the person who usually calls.</p>
         )}
-      </section>
+      </Section>
 
       <RelationshipLog key={`log-${client.id}`} client={client} people={staff} readOnly={!canAdd} />
-      <EquipmentSection client={client} canAdd={canAdd && !client.archived} onAsset={(site, asset) => onSheet({ kind: "asset", site, asset })} />
+      <EquipmentSection client={client} canAdd={addable} onAsset={(site, asset) => onSheet({ kind: "asset", site, asset })} />
 
-      <div className="grid gap-5 2xl:grid-cols-2">
-        <section className="paper-edge rise bg-paper p-5 [--i:3]" aria-labelledby="client-tickets-title">
-          <div className="flex items-baseline justify-between">
-            <h3 id="client-tickets-title" className="font-display text-[20px] font-[450] text-ink">
-              Tickets
-            </h3>
-            <span className="code-tag text-[11px] text-ink-3">
-              {s.open} open · {s.tickets.length} in all
-            </span>
-          </div>
+      <div className="grid items-start gap-5 2xl:grid-cols-2">
+        <Section id="client-tickets" index={5} title="Tickets" meta={`${s.open} open · ${s.tickets.length} in all`}>
           {ordered.length ? (
-            <ul className="mt-3 max-h-[420px] divide-y divide-sand-300/70 overflow-y-auto">
-              {ordered.map((t) => (
-                <li key={t.id}>
-                  <Link href={`/tickets?ticket=${t.code}`} className="group flex items-center gap-3 py-2.5">
-                    <span className="min-w-0 flex-1">
-                      <span className="code-tag block text-[10.5px] font-semibold text-ink-3">
-                        {t.code} · {formatWhen(t.openedAt, now)}
-                        {t.site ? ` · ${t.site}` : ""}
+            <>
+              <ul className="grid gap-1.5">
+                {ticketsShown.map((t) => (
+                  <li key={t.id}>
+                    <Link href={`/tickets?ticket=${t.code}`} className="glass-inset group flex items-center gap-3 rounded-xl py-2.5 pr-2.5 pl-3 outline-none focus-visible:shadow-[0_0_0_2px_var(--color-forest-700)]">
+                      <span className="w-[3px] self-stretch rounded-full" style={{ background: isClosed(t.status) ? "rgb(16 36 31 / 0.14)" : deskHue[t.desk] }} aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="code-tag block text-[10.5px] font-semibold text-ink-3">
+                          {t.code} · {formatWhen(t.openedAt, now)}
+                          {t.site ? ` · ${t.site}` : ""}
+                        </span>
+                        <span className="block text-[13.5px] leading-snug font-semibold text-ink group-hover:text-forest-800">{t.title}</span>
                       </span>
-                      <span className="block truncate text-[13.5px] font-semibold text-ink group-hover:underline group-hover:decoration-sand-400 group-hover:underline-offset-4">{t.title}</span>
-                    </span>
-                    <StatusChip status={t.status} />
-                    {t.assignee ? <Avatar id={t.assignee} size={24} /> : <span className="size-6" />}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                      <StatusChip status={t.status} />
+                      {t.assignee ? <Avatar id={t.assignee} size={24} /> : <span className="size-6 shrink-0" />}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {ordered.length > TICKETS_SHOWN && (
+                <button type="button" onClick={() => setAllTickets((v) => !v)} className="mt-3 inline-flex items-center gap-1.5 rounded-lg px-1 text-[12.5px] font-semibold text-forest-700 outline-none hover:underline hover:underline-offset-4 focus-visible:shadow-[0_0_0_2px_var(--color-forest-700)]">
+                  {allTickets ? "Show fewer" : `Show all ${ordered.length}`}
+                  <IconArrowRight size={13} className={cn("transition-transform duration-300", allTickets ? "-rotate-90" : "rotate-90")} />
+                </button>
+              )}
+            </>
           ) : (
-            <p className="mt-3 text-sm text-ink-3">No tickets yet.</p>
+            <p className="text-[13.5px] text-ink-3">No tickets yet.</p>
           )}
-        </section>
-        <section className="paper-edge rise bg-paper p-5 [--i:4]" aria-labelledby="client-activity-title">
-          <h3 id="client-activity-title" className="font-display text-[20px] font-[450] text-ink">
-            Lately
-          </h3>
+        </Section>
+        <Section id="client-activity" index={6} title="Lately">
           <Activity tickets={s.tickets} />
-        </section>
+        </Section>
       </div>
     </div>
   );
 }
+
+/* ── The page ─────────────────────────────────────────────── */
 
 export function ClientsBook({ records, isAdmin, readOnly, orgId, workspaceSla }: { records: ClientRecord[]; isAdmin: boolean; readOnly: boolean; orgId: string; workspaceSla: Partial<Record<Level, number>> }) {
   const router = useRouter();
@@ -463,103 +577,155 @@ export function ClientsBook({ records, isAdmin, readOnly, orgId, workspaceSla }:
   const rated = live.filter((s) => s.slaMet !== null);
   const avgMet = rated.length ? Math.round(rated.reduce((n, s) => n + (s.slaMet ?? 0), 0) / rated.length) : null;
   const unlinked = tickets.filter((t) => !t.clientId && t.client && !t.id.startsWith("t-")).length;
+  const archived = summaries.filter((s) => s.client.archived);
+
+  // The figures across the top.
+  const activeCount = live.filter((s) => s.client.status === "active").length;
+  const prospects = live.filter((s) => s.client.status === "prospect").length;
+  const onHold = live.filter((s) => s.client.status === "on_hold").length;
+  const siteCount = live.reduce((n, s) => n + s.client.sites.length, 0);
+  const pinned = live.reduce((n, s) => n + s.client.sites.filter((x) => x.lat !== null && x.lng !== null).length, 0);
+  const openCount = live.reduce((n, s) => n + s.open, 0);
+  const breachedCount = live.reduce((n, s) => n + s.breached, 0);
 
   const open = (next: Sheet) => {
     setSheetKey((k) => k + 1);
     setSheet(next);
   };
   const peopleList = Object.values(people).filter((p) => /^[0-9a-f-]{36}$/.test(p.id));
+  const title = ["Our", "clients."];
 
   return (
-    <div className="mx-auto max-w-[1480px] space-y-6">
-      <header className="rise flex flex-wrap items-end justify-between gap-4">
+    <SheenRoot className="mx-auto grid max-w-[1480px] gap-5">
+      {/* Title */}
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow mb-2 text-ink-3">Records</p>
-          <h1 className="font-display text-[38px] leading-[1.05] font-[420] text-ink sm:text-[44px]">
-            Our <span className="display-italic text-forest-700">clients.</span>
+          <p className="text-[12px] font-semibold tracking-[0.18em] text-ink-3 uppercase [animation:rise_.5s_var(--ease-soft)_both]">Records</p>
+          <h1 className="mt-1 font-display text-[clamp(36px,4vw,50px)] leading-[1.02] font-[420] tracking-[-0.02em] text-ink">
+            {title.map((w, i) => (
+              <Fragment key={w}>
+                <span className="inline-block overflow-hidden pb-[0.12em] align-bottom">
+                  <span className={cn("word-in", i === 1 && "display-italic text-forest-700")} style={{ "--i": i, "--d": "0.05s" } as CSSProperties}>
+                    {w}
+                  </span>
+                </span>
+                {i === 0 && " "}
+              </Fragment>
+            ))}
           </h1>
-          <p className="mt-2 text-[15px] text-ink-2">Who we look after, who we talk to there, where their sites are, and how we&rsquo;re doing for them.</p>
+          <p className="mt-1.5 max-w-[62ch] text-[14.5px] text-ink-2 [animation:rise_.6s_var(--ease-soft)_.2s_both]">Who we look after, who we talk to there, where their sites are, and how we&rsquo;re doing for them.</p>
         </div>
         {isAdmin && (
-          <button type="button" onClick={() => open({ kind: "client" })} className="inline-flex h-11 items-center gap-2 bg-forest-700 px-5 text-sm font-semibold text-paper shadow-[inset_0_1px_0_rgb(255_255_255/0.14)] transition hover:bg-forest-800">
-            <IconPlus size={18} strokeWidth={2} />
+          <button type="button" onClick={() => open({ kind: "client" })} className={cn(goCls, "h-12 rounded-2xl px-6 text-[15px] [animation:rise_.6s_var(--ease-soft)_.15s_both]")} style={{ ...goStyle, boxShadow: "inset 0 1px 0 rgb(255 255 255 / 0.3), 0 18px 36px -16px #1a4f43" }}>
+            <IconPlus size={18} strokeWidth={2.2} className="transition-transform duration-500 group-hover:rotate-90" />
             Add a client
+            <span className="shine" aria-hidden="true" />
           </button>
         )}
       </header>
 
-      <section aria-label="At a glance" className="paper-edge rise grid grid-cols-2 divide-sand-300/70 bg-paper max-lg:divide-y lg:grid-cols-4 lg:divide-x [--i:1]">
-        <Kpi label="Active clients" value={String(live.filter((s) => s.client.status === "active").length)} />
-        <Kpi label="Sites" value={String(live.reduce((n, s) => n + s.client.sites.length, 0))} />
-        <Kpi label="Open tickets" value={String(live.reduce((n, s) => n + s.open, 0))} />
-        <Kpi label="SLAs met, average" value={avgMet === null ? "—" : `${avgMet}%`} tone="text-forest-700" />
+      {/* At a glance */}
+      <section aria-label="At a glance" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Tile index={1} label="Active clients" value={String(activeCount)} detail={prospects || onHold ? [prospects ? `${prospects} prospect${prospects === 1 ? "" : "s"}` : null, onHold ? `${onHold} on hold` : null].filter(Boolean).join(" · ") : "Everyone we look after"} hue={HUE.forest} icon={<IconBuilding size={19} />} />
+        <Tile index={2} label="Sites" value={String(siteCount)} detail={siteCount ? `${pinned} on the map` : "None added yet"} hue={HUE.teal} icon={<IconPin size={19} />} />
+        <Tile index={3} label="Open tickets" value={String(openCount)} detail={breachedCount ? `${breachedCount} past their SLA` : "Nothing over"} hue={breachedCount ? HUE.brick : HUE.harbour} icon={breachedCount ? <IconAlert size={19} /> : <IconTicket size={19} />} />
+        <Tile index={4} label="SLAs met" value={avgMet === null ? "—" : `${avgMet}%`} detail={avgMet === null ? "No closed tickets yet" : "Average across clients"} hue={HUE.olive} icon={<IconCheck size={19} strokeWidth={2.2} />} />
       </section>
+
       {!readOnly && <MyFollowUps orgId={orgId} />}
       {unlinked > 0 && (
-        <p className="rise border-l-2 border-risk bg-[#fbf4e1] px-4 py-2.5 text-[13px] text-[#5c4510]">
+        <Note tone="risk" className="rise [--i:5]">
           {unlinked} ticket{unlinked === 1 ? " names a client" : "s name clients"} not on the list yet. {isAdmin ? "Add the client with the same name and they link themselves." : "They link themselves once an admin adds the client."}
-        </p>
+        </Note>
       )}
 
       {records.length === 0 ? (
-        <div className="paper-edge rise grid place-items-center gap-3 bg-paper px-6 py-16 text-center">
-          <p className="font-display text-[24px] text-ink">No clients yet.</p>
-          <p className="max-w-md text-sm text-ink-3">{isAdmin ? "Add the companies you look after, the people who call, and their sites. Tickets that already name them link up." : "An admin adds the companies you look after. You can still log tickets for anyone who calls."}</p>
+        <div className="glass rise grid place-items-center rounded-[28px] px-6 py-16 text-center [--i:5]">
+          <GlassIcon hue={HUE.forest} size={56}>
+            <IconBuilding size={26} />
+          </GlassIcon>
+          <p className="mt-5 font-display text-[26px] text-ink">No clients yet.</p>
+          <p className="mt-1 max-w-md text-[14px] text-ink-3">{isAdmin ? "Add the companies you look after, the people who call, and their sites. Tickets that already name them link up." : "An admin adds the companies you look after. You can still log tickets for anyone who calls."}</p>
           {isAdmin && (
-            <button type="button" onClick={() => open({ kind: "client" })} className="mt-2 inline-flex h-10 items-center gap-2 bg-forest-700 px-4 text-[13px] font-semibold text-paper hover:bg-forest-800">
-              <IconPlus size={16} />
+            <button type="button" onClick={() => open({ kind: "client" })} className={cn(goCls, "mt-6 h-11 rounded-xl px-5 text-[13.5px]")} style={goStyle}>
+              <IconPlus size={16} strokeWidth={2.2} className="transition-transform duration-500 group-hover:rotate-90" />
               Add your first client
+              <span className="shine" aria-hidden="true" />
             </button>
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
-          <section aria-label="Clients" className="rise space-y-3 [--i:2] xl:sticky xl:top-24">
-            <label className="group relative flex h-11 items-center border border-sand-300 bg-paper transition-colors focus-within:border-forest-700 hover:border-sand-500">
-              <span className="sr-only">Search clients</span>
-              <span className="grid w-11 shrink-0 place-items-center text-ink-3 group-focus-within:text-forest-700">
-                <IconSearch size={18} />
-              </span>
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, contact, phone, suburb, tag…" className="h-full min-w-0 flex-1 bg-transparent pr-3 text-[14px] text-ink outline-none placeholder:text-ink-3/80" />
-            </label>
-            <div role="tablist" aria-label="Status" className="flex overflow-x-auto border-b border-sand-300">
-              {STATUS_TABS.map((t) => {
-                const active = tab === t;
-                const count = t === "all" ? live.length : live.filter((s) => s.client.status === t).length;
-                return (
-                  <button key={t} type="button" role="tab" aria-selected={active} onClick={() => setTab(t)} className={cn("relative flex h-10 shrink-0 items-center gap-1.5 px-3 text-[13px] font-medium whitespace-nowrap transition-colors first:pl-0", active ? "text-ink" : "text-ink-3 hover:text-ink")}>
-                    {t === "all" ? "All" : CLIENT_STATUS[t].label}
-                    <span className={cn("code-tag text-[10.5px]", active ? "text-forest-700" : "text-ink-3")}>{count}</span>
-                    <span aria-hidden="true" className={cn("absolute right-3 bottom-[-1px] h-[2px] origin-left bg-forest-700 transition-transform duration-300", active ? "scale-x-100" : "scale-x-0", t === "all" ? "left-0" : "left-3")} />
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[420px_minmax(0,1fr)]">
+          <section aria-label="Clients" className="grid gap-3 xl:sticky xl:top-[100px]">
+            <div className="glass rise relative z-10 grid gap-3 rounded-[26px] p-3 [--i:5]">
+              <label className="group glass-inset relative flex h-12 items-center rounded-2xl transition-shadow focus-within:shadow-[0_0_0_2px_var(--color-forest-700),0_14px_30px_-18px_var(--color-forest-700)]">
+                <span className="sr-only">Search clients</span>
+                <span className="grid w-12 shrink-0 place-items-center text-ink-3 transition-[color,transform] duration-300 group-focus-within:scale-110 group-focus-within:text-forest-700">
+                  <IconSearch size={19} />
+                </span>
+                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, contact, phone, suburb, tag…" className="h-full min-w-0 flex-1 bg-transparent pr-3 text-[14.5px] text-ink outline-none placeholder:text-ink-3/75 [&::-webkit-search-cancel-button]:hidden" />
+                {query && (
+                  <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="pop-in mr-2 grid size-8 place-items-center rounded-lg text-ink-3 transition hover:bg-[rgb(16_36_31/0.06)] hover:text-ink">
+                    <IconClose size={16} />
                   </button>
-                );
-              })}
+                )}
+              </label>
+              <GlassSegmented
+                label="Status"
+                value={tab}
+                onChange={setTab}
+                fill
+                options={STATUS_TABS.map((t) => ({ value: t, label: t === "all" ? "All" : CLIENT_STATUS[t].label, count: t === "all" ? live.length : live.filter((s) => s.client.status === t).length }))}
+                className="w-full"
+              />
             </div>
             {shown.length ? (
-              <ol className="flex flex-col gap-2">
-                {shown.map((s) => (
+              <ol className="flex flex-col gap-2.5" aria-live="polite">
+                {shown.map((s, i) => (
                   <li key={s.client.id} ref={flipRef(s.client.id)}>
-                    <ClientRow s={s} selected={s.client.id === selected?.client.id} onPick={() => setSelectedId(s.client.id)} />
+                    <ClientCard s={s} index={6 + Math.min(i, 8)} selected={s.client.id === selected?.client.id} onPick={() => setSelectedId(s.client.id)} />
                   </li>
                 ))}
               </ol>
             ) : (
-              <p className="pop-in border border-dashed border-sand-400 bg-paper/60 px-5 py-8 text-center text-sm text-ink-3">No clients match that.</p>
+              <div className="glass pop-in grid place-items-center rounded-[22px] px-6 py-10 text-center">
+                <GlassIcon hue={HUE.harbour} size={46}>
+                  <IconSearch size={21} />
+                </GlassIcon>
+                <p className="mt-4 font-display text-[20px] text-ink">No clients match that.</p>
+                <p className="mt-1 text-[13px] text-ink-3">{query ? <>Nobody here mentions &ldquo;{query}&rdquo;.</> : "Try another status."}</p>
+                {(query || tab !== "all") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery("");
+                      setTab("all");
+                    }}
+                    className="mt-4 h-9 rounded-xl px-3.5 text-[13px] font-semibold text-forest-700 transition hover:bg-forest-50"
+                  >
+                    Show everyone
+                  </button>
+                )}
+              </div>
             )}
-            {isAdmin && summaries.some((s) => s.client.archived) && (
-              <details className="border border-sand-300 bg-paper/60 px-3.5 py-2.5 text-[13px]">
-                <summary className="cursor-pointer font-medium text-ink-2">Archived · {summaries.filter((s) => s.client.archived).length}</summary>
-                <ul className="mt-2 space-y-1">
-                  {summaries
-                    .filter((s) => s.client.archived)
-                    .map((s) => (
-                      <li key={s.client.id}>
-                        <button type="button" onClick={() => setSelectedId(s.client.id)} className="flex w-full items-center justify-between py-1 text-left text-ink-2 hover:text-forest-700">
-                          {s.client.name}
-                          <IconArrowRight size={14} />
-                        </button>
-                      </li>
-                    ))}
+            {isAdmin && archived.length > 0 && (
+              <details className="glass-inset group rounded-2xl px-4 py-3 text-[13px]">
+                <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-ink-2 [&::-webkit-details-marker]:hidden">
+                  <span>
+                    Archived <span className="code-tag text-[11px] text-ink-3">· {archived.length}</span>
+                  </span>
+                  <IconArrowRight size={14} className="rotate-90 text-ink-3 transition-transform duration-300 group-open:-rotate-90" />
+                </summary>
+                <ul className="mt-2 grid gap-0.5">
+                  {archived.map((s) => (
+                    <li key={s.client.id}>
+                      <button type="button" onClick={() => setSelectedId(s.client.id)} className="group/row flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-ink-2 transition-colors hover:bg-paper/80 hover:text-forest-700">
+                        <KitMark id={s.client.id} name={s.client.name} size={26} className="opacity-70" />
+                        <span className="min-w-0 flex-1">{s.client.name}</span>
+                        <IconArrowRight size={14} className="transition-transform duration-300 group-hover/row:translate-x-0.5" />
+                      </button>
+                    </li>
+                  ))}
                 </ul>
               </details>
             )}
@@ -574,6 +740,6 @@ export function ClientsBook({ records, isAdmin, readOnly, orgId, workspaceSla }:
       {sheet?.kind === "asset" && <AssetSheet key={sheetKey} open site={sheet.site} asset={sheet.asset} isAdmin={isAdmin} onClose={() => setSheet(null)} />}
       {sheet?.kind === "site" && selected && <SiteSheet key={sheetKey} open clientId={selected.client.id} clientName={selected.client.name} site={sheet.site} isAdmin={isAdmin} onClose={() => setSheet(null)} />}
       <span className="sr-only">{viewer.isAdmin ? "You can edit clients." : "Admins edit clients."}</span>
-    </div>
+    </SheenRoot>
   );
 }

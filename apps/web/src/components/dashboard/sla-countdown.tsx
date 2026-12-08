@@ -27,10 +27,11 @@ export function urgencyOf(leftSec: number, totalSec: number): Urgency {
 }
 
 const LOOK: Record<Urgency, { label: string; text: string; fill: string; wash: string; ring: string; Icon: typeof IconAlert }> = {
-  ok: { label: "On track", text: "text-forest-700", fill: "bg-forest-600", wash: "bg-paper", ring: "border-forest-600/50", Icon: IconTimer },
-  risk: { label: "At risk", text: "text-risk", fill: "bg-risk", wash: "bg-[linear-gradient(115deg,#fdf3e8_0%,var(--color-paper)_45%)]", ring: "border-risk/50", Icon: IconTimer },
-  critical: { label: "Critical", text: "text-breach", fill: "bg-breach", wash: "bg-[linear-gradient(115deg,#fbe9e6_0%,var(--color-paper)_45%)]", ring: "border-breach/50", Icon: IconAlert },
-  breach: { label: "Breached", text: "text-breach", fill: "bg-breach", wash: "bg-[linear-gradient(115deg,#f8dcd7_0%,var(--color-paper)_50%)]", ring: "border-breach/60", Icon: IconAlert },
+  // Washes stay translucent: the glass still shows through, tinted by how urgent it is.
+  ok: { label: "On track", text: "text-forest-700", fill: "bg-forest-600", wash: "", ring: "border-forest-600/50", Icon: IconTimer },
+  risk: { label: "At risk", text: "text-risk", fill: "bg-risk", wash: "bg-[linear-gradient(115deg,rgb(253_240_224/0.9)_0%,rgb(255_253_249/0.68)_50%)]", ring: "border-risk/50", Icon: IconTimer },
+  critical: { label: "Critical", text: "text-breach", fill: "bg-breach", wash: "bg-[linear-gradient(115deg,rgb(251_229_225/0.9)_0%,rgb(255_253_249/0.68)_50%)]", ring: "border-breach/50", Icon: IconAlert },
+  breach: { label: "Breached", text: "text-breach", fill: "bg-breach", wash: "bg-[linear-gradient(115deg,rgb(248_218_212/0.92)_0%,rgb(255_253_249/0.68)_55%)]", ring: "border-breach/60", Icon: IconAlert },
 };
 
 /** Whole seconds since mount, measured against the clock so a throttled tab doesn't drift. */
@@ -102,18 +103,18 @@ function Clock({ seconds, className }: { seconds: number; className?: string }) 
 
 const SEGMENTS = 32;
 
-/** The SLA as a row of sharp segments that charge up on arrival, then drain as time runs out. */
+/** The SLA as a row of segments that charge up on arrival, then drain as time runs out. */
 function Meter({ leftSec, totalSec, urgency }: { leftSec: number; totalSec: number; urgency: Urgency }) {
   const lit = leftSec <= 0 ? 0 : Math.max(1, Math.ceil((leftSec / totalSec) * SEGMENTS));
   return (
-    <div className="flex h-2 gap-[2px]" aria-hidden="true">
+    <div className="flex h-2 gap-[3px]" aria-hidden="true">
       {Array.from({ length: SEGMENTS }, (_, i) => (
         <span
           key={i}
-          className={cn("grow-up relative h-full flex-1 transition-colors duration-500", i < lit ? LOOK[urgency].fill : urgency === "breach" ? "bg-breach/15" : "bg-sand-200")}
+          className={cn("grow-up relative h-full flex-1 rounded-full transition-colors duration-500", i < lit ? LOOK[urgency].fill : urgency === "breach" ? "bg-breach/15" : "bg-[rgb(16_36_31/0.08)]")}
           style={{ "--i": i } as CSSProperties}
         >
-          {i === lit - 1 && <span className="blink absolute inset-0 bg-paper/70 [--dur:1.2s]" />}
+          {i === lit - 1 && <span className="blink absolute inset-0 rounded-full bg-paper/70 [--dur:1.2s]" />}
         </span>
       ))}
     </div>
@@ -150,23 +151,25 @@ export function SlaCountdown({ index = 0 }: { index?: number }) {
   const minutesLeft = Math.max(0, Math.ceil(leftSec / 60));
 
   return (
-    <div className="sla-ticket-depth rise" style={{ "--i": index } as CSSProperties}>
-      <section aria-labelledby="sla-next-title" className={cn("sla-ticket relative isolate overflow-hidden transition-[background] duration-700", look.wash)}>
-        <span className="sla-perf" aria-hidden="true" />
+    // Masks clip box-shadows, so the ticket's depth is a soft blurred shadow behind it (a filter on a wrapper would stop the glass blurring the page).
+    <div className="relative isolate @container/sla">
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-8 top-8 -bottom-1 -z-10 rounded-[32px] bg-forest-950/20 blur-2xl [animation:fade-in_1s_ease_0.4s_both]" />
+      <section aria-labelledby="sla-next-title" className={cn("glass sla-glass rise overflow-hidden transition-[background] duration-700", look.wash)} style={{ "--i": index } as CSSProperties}>
+        <span className="sla-glass-perf" aria-hidden="true" />
         {(urgency === "critical" || urgency === "breach") && (
-          <span aria-hidden="true" className="breathe pointer-events-none absolute -top-24 -left-24 -z-10 size-[420px] bg-[radial-gradient(closest-side,rgb(179_38_30/0.14),transparent)]" />
+          <span aria-hidden="true" className="breathe pointer-events-none absolute -top-24 -left-24 -z-10 size-[420px] rounded-full bg-[radial-gradient(closest-side,rgb(179_38_30/0.16),transparent)]" />
         )}
 
-        <div className="grid lg:grid-cols-[360px_minmax(0,1fr)]">
+        <div className="grid @[44rem]/sla:grid-cols-[300px_minmax(0,1fr)]">
           {/* Stub: the countdown */}
-          <div className="flex h-[214px] flex-col justify-between p-5 lg:h-auto lg:pr-7">
+          <div className="flex h-[206px] flex-col justify-between p-5 @[44rem]/sla:h-auto @[44rem]/sla:pr-7">
             <h2 id="sla-next-title" className={cn("flex items-center gap-2 text-[12.5px] font-semibold", look.text)}>
               <span className="relative grid size-6 place-items-center">
-                {urgency !== "ok" && <span className={cn("ring-out absolute inset-0 border", look.ring)} />}
+                {urgency !== "ok" && <span className={cn("ring-out absolute inset-0 rounded-full border", look.ring)} />}
                 <look.Icon size={15} />
               </span>
               {urgency === "breach" ? "SLA breached" : "Next SLA breach"}
-              <span className={cn("print-label border px-1.5 py-0.5", look.ring)}>{look.label}</span>
+              <span className={cn("print-label rounded-md border px-1.5 py-0.5", look.ring)}>{look.label}</span>
             </h2>
 
             <p className="sr-only">
@@ -191,7 +194,7 @@ export function SlaCountdown({ index = 0 }: { index?: number }) {
           </div>
 
           {/* Body: the job, who's on it, and what's next */}
-          <div className="grid gap-5 p-5 lg:pl-8 xl:grid-cols-[minmax(0,1fr)_220px]">
+          <div className="grid gap-5 p-5 @[44rem]/sla:pl-8 @[62rem]/sla:grid-cols-[minmax(0,1fr)_220px]">
             <div className="flex min-w-0 flex-col">
               <div className="flex items-start gap-3">
                 <span className="shrink-0">
@@ -230,33 +233,33 @@ export function SlaCountdown({ index = 0 }: { index?: number }) {
               <div className="mt-auto flex flex-wrap gap-2 pt-4">
                 <Link
                   href={`/tickets?ticket=${lead.code}`}
-                  className="group inline-flex h-9 items-center gap-2 bg-forest-700 px-3.5 text-[12.5px] font-semibold text-paper shadow-[inset_0_1px_0_rgb(255_255_255/0.14)] transition hover:bg-forest-800"
+                  className="group inline-flex h-10 items-center gap-2 rounded-xl bg-forest-700 px-4 text-[12.5px] font-semibold text-paper shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_10px_22px_-12px_rgb(26_79_67/0.9)] transition hover:-translate-y-px hover:bg-forest-800"
                 >
                   Open ticket
                   <IconArrowRight size={15} className="transition-transform duration-300 group-hover:translate-x-0.5" />
                 </Link>
-                <button
-                  type="button"
-                  className="inline-flex h-9 items-center gap-2 border border-sand-300 bg-paper px-3.5 text-[12.5px] font-medium text-ink transition hover:border-forest-700"
-                >
-                  <IconPhone size={15} className="text-forest-700" />
-                  Call {lead.client}
-                </button>
+                {/* Call whoever phoned it in, when we have their number */}
+                {lead.contactInfo?.phone && (
+                  <a href={`tel:${lead.contactInfo.phone.replace(/s+/g, "")}`} className="glass-inset inline-flex h-10 items-center gap-2 rounded-xl px-4 text-[12.5px] font-medium text-ink">
+                    <IconPhone size={15} className="text-forest-700" />
+                    Call {lead.contactInfo.name.split(" ")[0]}
+                  </a>
+                )}
               </div>
             </div>
 
             {rest.length > 0 && (
-              <div className="hidden xl:block xl:border-l xl:border-sand-300/70 xl:pl-5">
+              <div className="hidden @[62rem]/sla:block @[62rem]/sla:border-l @[62rem]/sla:border-[rgb(16_36_31/0.08)] @[62rem]/sla:pl-5">
                 <p className="print-label mb-2 text-ink-3">Up next</p>
-                <ul className="divide-y divide-sand-300/60">
+                <ul className="space-y-1">
                   {rest.slice(0, 3).map((t) => {
                     const left = secondsLeft(t);
                     const u = urgencyOf(left, t.slaTotal * 60);
                     const m = Math.max(0, Math.ceil(left / 60));
                     return (
                       <li key={t.id}>
-                        <Link href={`/tickets?ticket=${t.code}`} className="flex items-center gap-2.5 py-2 text-xs transition-colors hover:text-ink">
-                          <span className={cn("size-2 shrink-0", LOOK[u].fill)} aria-hidden="true" />
+                        <Link href={`/tickets?ticket=${t.code}`} className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-xs transition-colors hover:bg-paper/70 hover:text-ink">
+                          <span className={cn("size-2 shrink-0 rounded-full", LOOK[u].fill)} aria-hidden="true" />
                           <span className="min-w-0 flex-1">
                             <span className="code-tag block text-[10.5px] font-semibold text-ink">{t.code}</span>
                             <span className="block truncate text-ink-3">{t.client}</span>

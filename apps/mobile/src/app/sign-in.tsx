@@ -9,6 +9,7 @@ import { Button, Icon, T } from "@/components/ui";
 import { KITS } from "@/lib/kits";
 import { supabase } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
+import { glassBackdrop } from "@/components/glass";
 
 /** The kit bands that sweep in behind the logo: one per kit, alternating sides. */
 const STRIPES = [KITS[1], KITS[2], KITS[3], KITS[4], KITS[5], KITS[6]];
@@ -18,7 +19,7 @@ function Field({ label, icon, onFocus, ...p }: React.ComponentProps<typeof TextI
   return (
     <View style={{ gap: 6 }}>
       <T v="label">{label}</T>
-      <View style={{ flexDirection: "row", alignItems: "center", minHeight: 52, borderWidth: 1, borderColor: focus ? color.forest700 : color.sand300, backgroundColor: color.paper }}>
+      <View style={{ flexDirection: "row", alignItems: "center", minHeight: 52, borderWidth: 1, borderColor: focus ? color.forest700 : color.sand300, backgroundColor: color.paper, borderRadius: 16, overflow: "hidden" }}>
         <View style={{ width: 44, alignItems: "center" }}>
           <Icon name={icon} size={19} color={focus ? color.forest700 : color.ink3} />
         </View>
@@ -77,7 +78,7 @@ export default function SignIn() {
 
   const stripeH = 14;
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200 }}>
+    <View style={{ flex: 1, ...glassBackdrop }}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
           {/* Brand panel: forest, kit bands sweeping in, the logo drawing itself */}
@@ -114,7 +115,7 @@ export default function SignIn() {
             <Field label="Work email" icon="Mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="username" placeholder="name@company.com" returnKeyType="next" onFocus={reveal} autoCorrect={false} />
             <Field label="Password" icon="Key" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" textContentType="password" placeholder="Your password" returnKeyType="go" onSubmitEditing={submit} onFocus={reveal} autoCapitalize="none" autoCorrect={false} />
             {error && (
-              <Animated.View key={error} entering={FadeInDown.duration(250)} style={{ borderLeftWidth: 2, borderLeftColor: color.breach, backgroundColor: "#fbe9e6", paddingHorizontal: 12, paddingVertical: 9 }}>
+              <Animated.View key={error} entering={FadeInDown.duration(250)} style={{ borderLeftWidth: 2, borderLeftColor: color.breach, backgroundColor: "#fbe9e6", paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12 }}>
                 <Text style={{ fontFamily: font.uiMedium, fontSize: 14, color: color.breach }}>{error}</Text>
               </Animated.View>
             )}

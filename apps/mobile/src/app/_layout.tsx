@@ -17,6 +17,7 @@ import { ensureChannel } from "@/lib/notifications";
 import { AuthProvider, useAuth } from "@/lib/session";
 import { color } from "@/lib/theme";
 import { useUserPrefs } from "@/lib/user-prefs";
+import { glassBackdrop } from "@/components/glass";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -50,7 +51,7 @@ function Root() {
 
   if (!ready) return null;
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200 }}>
+    <View style={{ flex: 1, ...glassBackdrop }}>
       <ReducedMotionConfig mode={prefs.motion === "reduced" ? ReduceMotion.Always : ReduceMotion.System} />
       {/* Light icons over the forest sign-in panel, dark ones on sand inside the app */}
       <StatusBar style={session ? "dark" : "light"} />
@@ -80,6 +81,9 @@ function Root() {
           <Stack.Screen name="clients" options={{ animation: "slide_from_right" }} />
           <Stack.Screen name="client/[id]" options={{ animation: "slide_from_right" }} />
           <Stack.Screen name="pipeline" options={{ animation: "slide_from_right" }} />
+          <Stack.Screen name="diary" options={{ animation: "slide_from_right" }} />
+          <Stack.Screen name="notes" options={{ animation: "slide_from_right" }} />
+          <Stack.Screen name="operations" options={{ animation: "slide_from_right" }} />
           <Stack.Screen name="ai" options={{ animation: "slide_from_bottom", presentation: "modal" }} />
         </Stack.Protected>
       </Stack>

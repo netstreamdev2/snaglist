@@ -8,6 +8,7 @@ import { loadSupport, type Grant, type Request } from "@/lib/data";
 import { useAuth } from "@/lib/session";
 import { supabase, topic } from "@/lib/supabase";
 import { color } from "@/lib/theme";
+import { glassBackdrop } from "@/components/glass";
 
 /** Support access, for admins: answer Snaglist support's request, or watch and end live access. */
 export default function Support() {
@@ -36,7 +37,7 @@ export default function Support() {
   }, [orgId]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
+    <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 6 }}>
       <ScreenHeader eyebrow="Admins only" title="Support access" onBack={() => goBack()} />
       <ScrollView
         contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}

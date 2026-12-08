@@ -3,6 +3,7 @@ import { cn } from "@/lib/cn";
 import type { Ticket } from "@/lib/mock-data";
 import { IconMerge, IconRoute } from "@/components/icons";
 import { Avatar, DeskBadge, DeskTag, PriorityMark, SlaChip, StatusChip, Tag } from "@/components/ui/primitives";
+import { PrivateTag } from "@/components/tickets/private-picker";
 
 /**
  * A ticket: a plain sharp card with the desk badge on the left, the code and
@@ -36,6 +37,7 @@ export function TicketCard({
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2 text-xs">
                 <span className="code-tag shrink-0 text-[11px] font-semibold text-ink">{ticket.code}</span>
+                {ticket.private && <PrivateTag className="h-5 text-[10.5px]" />}
                 <span className="text-sand-500" aria-hidden="true">
                   /
                 </span>

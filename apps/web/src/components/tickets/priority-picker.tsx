@@ -47,9 +47,9 @@ export function PriorityPicker({ value, onChange }: { value: Level; onChange: (l
         className="flex items-center pl-1 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-700"
       >
         {/* The bulb */}
-        <span className="relative grid size-11 shrink-0 place-items-center border-2 border-sand-400 bg-paper p-[3px]">
-          <span className="block size-full transition-colors duration-300" style={{ background: tone }} />
-          {value === "immediate" && <span aria-hidden="true" className="absolute -inset-[6px] border-[3px] [animation:pulse-ring_1.4s_ease-out_infinite] motion-reduce:hidden" style={{ borderColor: tone }} />}
+        <span className="relative grid size-11 shrink-0 place-items-center rounded-full border-2 border-sand-400 bg-paper p-[3px]">
+          <span className="block size-full rounded-full transition-colors duration-300" style={{ background: tone }} />
+          {value === "immediate" && <span aria-hidden="true" className="absolute -inset-[6px] rounded-full border-[3px] [animation:pulse-ring_1.4s_ease-out_infinite] motion-reduce:hidden" style={{ borderColor: tone }} />}
         </span>
         {/* The tube */}
         <div
@@ -61,8 +61,8 @@ export function PriorityPicker({ value, onChange }: { value: Level; onChange: (l
           }}
           onPointerMove={(e) => e.buttons && fromX(e.clientX)}
         >
-          <div className="absolute inset-x-0 top-1/2 -ml-[2px] h-6 -translate-y-1/2 border-2 border-l-0 border-sand-400 bg-sand-50 p-[3px]">
-            <div className="h-full transition-[width,background-color] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${((at + 0.5) / 5) * 100}%`, background: tone }} />
+          <div className="absolute inset-x-0 top-1/2 -ml-[2px] h-6 -translate-y-1/2 rounded-r-full border-2 border-l-0 border-sand-400 bg-sand-50 p-[3px]">
+            <div className="h-full rounded-full transition-[width,background-color] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${((at + 0.5) / 5) * 100}%`, background: tone }} />
           </div>
           <div aria-hidden="true" className="absolute inset-x-0 top-0 flex">
             {PRIORITY_ORDER.map((l, i) => (

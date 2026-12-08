@@ -31,11 +31,11 @@ export function TicketStub({ t, onPress }: { t: Ticket; onPress: () => void }) {
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`SNG-${t.number}: ${t.title}. Show the ticket`} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))} style={({ pressed }) => [{ height: h, minWidth: 200, maxWidth: 260, justifyContent: "center" }, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}>
       {w > 0 && <TicketShape width={w} height={h} fill={color.paper} notch={6} />}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 12, paddingRight: 10 }}>
-        <View style={{ width: 8, height: 8, backgroundColor: DESKS[t.desk].kit.bg }} />
+        <View style={{ width: 8, height: 8, backgroundColor: DESKS[t.desk].kit.bg, borderRadius: 2 }} />
         <Text style={{ fontFamily: font.monoMedium, fontSize: 12, color: color.ink }}>SNG-{t.number}</Text>
         {/* the stub's tear line */}
         <View style={{ width: 1, alignSelf: "stretch", marginVertical: 8, borderLeftWidth: 1, borderStyle: "dashed", borderColor: color.sand400 }} />
-        <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.ui, fontSize: 13, color: color.ink2 }}>
+        <Text style={{ flex: 1, fontFamily: font.ui, fontSize: 13, color: color.ink2 }}>
           {t.title}
         </Text>
         <Icon name="ChevronRight" size={14} color={color.ink3} />
@@ -65,17 +65,17 @@ export function TicketPeek({ ticket, me, people, onClose, onOpen }: { ticket: Ti
       <Pressable onPress={onClose} style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(10,33,28,0.45)" }} accessibilityLabel="Close">
         {t && desk && s && (
           <Animated.View entering={SlideInDown.duration(280).easing(Easing.out(Easing.cubic))} exiting={SlideOutDown.duration(180)}>
-            <Pressable onPress={() => {}} style={{ backgroundColor: color.paper, paddingBottom: insets.bottom + 12, borderTopWidth: 4, borderTopColor: desk.kit.bg }}>
-              <View style={{ alignSelf: "center", width: 36, height: 4, backgroundColor: color.sand300, marginTop: 8 }} />
+            <Pressable onPress={() => {}} style={{ backgroundColor: color.paper, paddingBottom: insets.bottom + 12, borderTopWidth: 4, borderTopColor: desk.kit.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}>
+              <View style={{ alignSelf: "center", width: 36, height: 4, backgroundColor: color.sand300, marginTop: 8, borderRadius: 2 }} />
               <View style={{ paddingHorizontal: 18, paddingTop: 12, gap: 10 }}>
                 {/* Desk · priority · status */}
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: desk.kit.bg, paddingHorizontal: 7, paddingVertical: 3 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: desk.kit.bg, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 7 }}>
                     <Text style={{ fontFamily: font.uiSemibold, fontSize: 11.5, color: desk.kit.fg }}>{desk.label}</Text>
                   </View>
-                  <Text style={{ fontFamily: font.uiSemibold, fontSize: 11.5, color: PRIORITY[t.priority].tone, borderWidth: 1, borderColor: PRIORITY[t.priority].tone, paddingHorizontal: 6, paddingVertical: 2 }}>{PRIORITY[t.priority].label}</Text>
-                  <Text style={{ fontFamily: font.ui, fontSize: 12, color: color.ink2, borderWidth: 1, borderColor: color.sand300, paddingHorizontal: 6, paddingVertical: 2 }}>{STATUS[t.status]}</Text>
-                  {isOn(t, me) && <Text style={{ fontFamily: font.monoMedium, fontSize: 10, color: color.forest700, borderWidth: 1, borderColor: color.forest700, paddingHorizontal: 5, paddingVertical: 2 }}>YOURS</Text>}
+                  <Text style={{ fontFamily: font.uiSemibold, fontSize: 11.5, color: PRIORITY[t.priority].tone, borderWidth: 1, borderColor: PRIORITY[t.priority].tone, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 7 }}>{PRIORITY[t.priority].label}</Text>
+                  <Text style={{ fontFamily: font.ui, fontSize: 12, color: color.ink2, borderWidth: 1, borderColor: color.sand300, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 7 }}>{STATUS[t.status]}</Text>
+                  {isOn(t, me) && <Text style={{ fontFamily: font.monoMedium, fontSize: 10, color: color.forest700, borderWidth: 1, borderColor: color.forest700, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 7 }}>YOURS</Text>}
                 </View>
 
                 <View style={{ gap: 2 }}>
@@ -85,8 +85,8 @@ export function TicketPeek({ ticket, me, people, onClose, onOpen }: { ticket: Ti
                 </View>
 
                 {/* The SLA, live */}
-                <Animated.View entering={FadeIn.duration(300)} style={{ flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderColor: color.sand300, paddingHorizontal: 12, paddingVertical: 10 }}>
-                  <View style={{ width: 10, height: 10, backgroundColor: SLA_COLOR[s.state] }} />
+                <Animated.View entering={FadeIn.duration(300)} style={{ flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderColor: color.sand300, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12 }}>
+                  <View style={{ width: 10, height: 10, backgroundColor: SLA_COLOR[s.state], borderRadius: 3 }} />
                   <Text style={{ flex: 1, fontFamily: font.uiSemibold, fontSize: 14.5, color: SLA_COLOR[s.state] }}>{slaText}</Text>
                   {t.status !== "done" && <Text style={{ fontFamily: font.mono, fontSize: 11.5, color: color.ink3 }}>due {new Date(t.slaDueAt).toTimeString().slice(0, 5)}</Text>}
                 </Animated.View>
@@ -111,10 +111,10 @@ export function TicketPeek({ ticket, me, people, onClose, onOpen }: { ticket: Ti
                 </View>
 
                 <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
-                  <Pressable onPress={onClose} style={({ pressed }) => [{ height: 48, paddingHorizontal: 18, justifyContent: "center", borderWidth: 1, borderColor: color.sand300 }, pressed && { backgroundColor: color.sand100 }]}>
+                  <Pressable onPress={onClose} style={({ pressed }) => [{ height: 48, paddingHorizontal: 18, justifyContent: "center", borderWidth: 1, borderColor: color.sand300, borderRadius: 12 }, pressed && { backgroundColor: color.sand100 }]}>
                     <Text style={{ fontFamily: font.uiSemibold, fontSize: 15, color: color.ink2 }}>Close</Text>
                   </Pressable>
-                  <Pressable onPress={() => onOpen(t)} style={({ pressed }) => [{ flex: 1, height: 48, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700 }, pressed && { opacity: 0.85 }]}>
+                  <Pressable onPress={() => onOpen(t)} style={({ pressed }) => [{ flex: 1, height: 48, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700, borderRadius: 12 }, pressed && { opacity: 0.85 }]}>
                     <Text style={{ fontFamily: font.uiSemibold, fontSize: 15, color: color.paper }}>View ticket</Text>
                     <Icon name="ChevronRight" size={16} color={color.paper} />
                   </Pressable>

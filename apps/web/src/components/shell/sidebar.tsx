@@ -5,11 +5,11 @@ import { usePathname } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { cn } from "@/lib/cn";
 import { tenant } from "@/lib/mock-data";
-import { PLATFORM_LABEL, canOpen, pertains, roleLabels } from "@/lib/roles";
+import { PLATFORM_LABEL, roleLabels } from "@/lib/roles";
 import type { Viewer } from "@/lib/viewer";
 import { Logo } from "@/components/brand/logo";
 import { IconChevronsUpDown, IconLogout } from "@/components/icons";
-import { navGroups } from "./nav";
+import { hrefFor, navGroups, shows } from "./nav";
 
 /** The sidebar body, shared by the desktop rail and the mobile drawer. */
 export function SidebarContent({ viewer, onNavigate }: { viewer: Viewer; onNavigate?: () => void }) {
@@ -26,8 +26,7 @@ export function SidebarContent({ viewer, onNavigate }: { viewer: Viewer; onNavig
     .filter((g) => viewer.workspace || g.label === "Platform")
     .map((g) => ({
       ...g,
-      // Support sees chat only if the grant includes it.
-      items: g.items.filter((item) => (!item.access || canOpen(item.access, viewer)) && (!item.pertains || pertains(item.pertains, viewer)) && !(item.href === "/chat" && viewer.support && !viewer.support.includeChat)),
+      items: g.items.filter((item) => shows(item, viewer)),
     }))
     .filter((g) => g.items.length > 0);
 
@@ -44,9 +43,9 @@ export function SidebarContent({ viewer, onNavigate }: { viewer: Viewer; onNavig
       <div className="px-4 pb-3">
         <button
           type="button"
-          className="flex w-full items-center gap-3 border border-on-dark/12 bg-on-dark/[0.05] p-2 text-left transition hover:border-on-dark/25 hover:bg-on-dark/[0.08]"
+          className="flex w-full items-center gap-3 border border-on-dark/12 in-data-[look=glass]:rounded-[18px] bg-on-dark/[0.05] p-2 text-left transition hover:border-on-dark/25 hover:bg-on-dark/[0.08]"
         >
-          <span className="grid size-9 place-items-center bg-sand-400 font-display text-[15px] font-semibold text-forest-950">
+          <span className="grid size-9 place-items-center bg-sand-400 in-data-[look=glass]:rounded-xl font-display text-[15px] font-semibold text-forest-950">
             {workspace.name.charAt(0).toUpperCase()}
           </span>
           <span className="min-w-0 flex-1 leading-tight">
@@ -62,17 +61,19 @@ export function SidebarContent({ viewer, onNavigate }: { viewer: Viewer; onNavig
           <div key={group.label}>
             <p className="eyebrow px-3 pb-1.5 text-on-dark-3">{group.label}</p>
             <ul className="space-y-px">
-              {group.items.map(({ href, label, icon: Icon }) => {
-                const active = pathname === href;
+              {group.items.map((item) => {
+                const { label, icon: Icon, tabs } = item;
+                const href = hrefFor(item, viewer);
+                const active = pathname === item.href || pathname === href || Boolean(tabs?.some((t) => t.href === pathname));
                 return (
-                  <li key={href}>
+                  <li key={item.href}>
                     <Link
                       href={href}
                       onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "group relative flex h-10 items-center gap-3 px-3 text-[14px] font-medium transition-colors",
-                        active ? "bg-paper text-forest-900" : "text-on-dark-2 hover:bg-on-dark/[0.06] hover:text-paper",
+                        "group relative flex h-10 items-center gap-3 px-3 text-[14px] font-medium transition-colors in-data-[look=glass]:rounded-[14px]",
+                        active ? "bg-paper text-forest-900 in-data-[look=glass]:shadow-[inset_0_1px_0_white,0_8px_20px_-10px_rgb(0_0_0/0.5)]" : "text-on-dark-2 hover:bg-on-dark/[0.06] hover:text-paper",
                       )}
                     >
                       <Icon size={19} className={cn(active ? "text-forest-700" : "text-on-dark-3 group-hover:text-sand-400")} />
@@ -88,7 +89,7 @@ export function SidebarContent({ viewer, onNavigate }: { viewer: Viewer; onNavig
 
       <div className="border-t border-on-dark/10 p-3">
         <div className="flex items-center gap-3 p-2">
-          <span className="grid size-9 shrink-0 place-items-center bg-forest-100 text-[13px] font-semibold text-forest-800">{viewer.initials}</span>
+          <span className="grid size-9 shrink-0 place-items-center bg-forest-100 in-data-[look=glass]:rounded-xl text-[13px] font-semibold text-forest-800">{viewer.initials}</span>
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-[13.5px] font-semibold text-paper">{viewer.name}</span>
             <span className="block truncate text-[11.5px] text-on-dark-3">{roleLine}</span>
@@ -98,7 +99,7 @@ export function SidebarContent({ viewer, onNavigate }: { viewer: Viewer; onNavig
               type="submit"
               aria-label="Sign out"
               title="Sign out"
-              className="grid size-9 place-items-center text-on-dark-3 transition hover:bg-on-dark/[0.07] hover:text-paper"
+              className="grid size-9 place-items-center text-on-dark-3 transition in-data-[look=glass]:rounded-xl hover:bg-on-dark/[0.07] hover:text-paper"
             >
               <IconLogout size={18} />
             </button>
@@ -111,7 +112,7 @@ export function SidebarContent({ viewer, onNavigate }: { viewer: Viewer; onNavig
 
 export function Sidebar({ viewer }: { viewer: Viewer }) {
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[272px] lg:block">
+    <aside className="shell-sidebar fixed inset-y-0 left-0 z-30 hidden w-[272px] lg:block">
       <SidebarContent viewer={viewer} />
     </aside>
   );

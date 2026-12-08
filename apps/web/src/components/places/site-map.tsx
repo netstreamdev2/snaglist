@@ -296,7 +296,7 @@ export function SiteMap({
 
       {/* Our own controls: sharp, joined, top-right */}
       {status === "ready" && (
-        <div className="pop-in absolute right-3 bottom-8 z-10 flex flex-col border border-sand-300 bg-paper shadow-[0_8px_18px_rgb(16_36_31/0.1)]">
+        <div className="map-controls pop-in absolute right-3 bottom-8 z-10 flex flex-col border border-sand-300 bg-paper shadow-[0_8px_18px_rgb(16_36_31/0.1)]">
           <button type="button" onClick={() => zoom(1)} aria-label="Zoom in" className="grid size-9 place-items-center text-ink-2 transition hover:bg-sand-100 hover:text-ink">
             <IconPlus size={17} />
           </button>

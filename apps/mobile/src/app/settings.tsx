@@ -18,6 +18,7 @@ import { useAuth } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
 import { setUserPref, useUserPrefs } from "@/lib/user-prefs";
+import { glassBackdrop, frostedPaper } from "@/components/glass";
 
 /*
  * Settings on the phone: the same as the console's (Settings), saved to
@@ -48,15 +49,15 @@ function Group({ title, icon, hint, locked, children, delay = 0 }: { title: stri
           {title}
         </T>
         {locked && (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 6, height: 20, borderWidth: 1, borderColor: color.sand300, backgroundColor: color.sand50 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 6, height: 20, borderWidth: 1, borderColor: "rgba(255,255,255,0.85)", backgroundColor: "rgba(255,253,249,0.55)", borderRadius: 6 }}>
             <Icon name="Lock" size={11} color={color.ink3} />
             <Text style={{ fontFamily: font.mono, fontSize: 9, color: color.ink3 }}>{locked.toUpperCase()}</Text>
           </View>
         )}
       </View>
-      <View style={{ backgroundColor: color.paper, borderWidth: 1, borderColor: color.sand300 }}>
+      <View style={{ ...frostedPaper, borderWidth: 1, borderRadius: 16, overflow: "hidden" }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.sand200 }}>
-          <View style={{ width: 30, height: 30, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700 }}>
+          <View style={{ width: 30, height: 30, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700, borderRadius: 10 }}>
             <Icon name={icon} size={16} color={color.paper} />
           </View>
           <Text style={{ flex: 1, fontFamily: font.ui, fontSize: 12.5, color: color.ink3 }}>{hint}</Text>
@@ -81,11 +82,11 @@ function Line({ label, hint, children, last }: { label: string; hint?: string; c
 
 function Segments<V extends string>({ value, options, onChange }: { value: V; options: { value: V; label: string }[]; onChange: (v: V) => void }) {
   return (
-    <View style={{ flexDirection: "row", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.sand50 }}>
+    <View style={{ flexDirection: "row", borderWidth: 1, borderColor: "rgba(255,255,255,0.85)", backgroundColor: "rgba(255,253,249,0.55)", borderRadius: 16, overflow: "hidden" }}>
       {options.map((o) => {
         const on = value === o.value;
         return (
-          <Pressable key={o.value} onPress={() => (void Haptics.selectionAsync(), onChange(o.value))} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ flex: 1, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.forest700 : "transparent" }}>
+          <Pressable key={o.value} onPress={() => (void Haptics.selectionAsync(), onChange(o.value))} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ flex: 1, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.forest700 : "transparent", borderRadius: 12 }}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: font.uiSemibold, fontSize: 13, color: on ? color.paper : color.ink2 }}>
               {o.label}
             </Text>
@@ -96,7 +97,7 @@ function Segments<V extends string>({ value, options, onChange }: { value: V; op
   );
 }
 
-const input = { height: 44, borderWidth: 1, borderColor: color.sand300, backgroundColor: color.sand50, paddingHorizontal: 12, fontFamily: font.ui, fontSize: 15, color: color.ink } as const;
+const input = { height: 44, borderWidth: 1, borderColor: color.sand300, backgroundColor: "rgba(255,253,249,0.8)", paddingHorizontal: 12, fontFamily: font.ui, fontSize: 15, color: color.ink, borderRadius: 12 } as const;
 
 function Saved({ n }: { n: Note }) {
   if (!n) return null;
@@ -105,7 +106,7 @@ function Saved({ n }: { n: Note }) {
 
 function SmallButton({ label, onPress, disabled, busy }: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled || busy} style={({ pressed }) => [{ height: 44, minWidth: 72, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700 }, (disabled || busy) && { opacity: 0.45 }, pressed && { opacity: 0.85 }]}>
+    <Pressable onPress={onPress} disabled={disabled || busy} style={({ pressed }) => [{ height: 44, minWidth: 72, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", backgroundColor: color.forest700, borderRadius: 12 }, (disabled || busy) && { opacity: 0.45 }, pressed && { opacity: 0.85 }]}>
       {busy ? <ActivityIndicator color={color.paper} size="small" /> : <Text style={{ fontFamily: font.uiBold, fontSize: 14, color: color.paper }}>{label}</Text>}
     </Pressable>
   );
@@ -114,7 +115,7 @@ function SmallButton({ label, onPress, disabled, busy }: { label: string; onPres
 function PhotoButton({ icon, label, onPress, disabled, busy, quiet }: { icon?: IconName; label: string; onPress: () => void; disabled?: boolean; busy?: boolean; quiet?: boolean }) {
   const ink = quiet ? color.ink2 : color.paper;
   return (
-    <Pressable onPress={onPress} disabled={disabled || busy} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 7, height: 42, paddingHorizontal: 13, backgroundColor: quiet ? color.sand50 : color.forest700, borderWidth: 1, borderColor: quiet ? color.sand300 : color.forest700 }, disabled && !busy && { opacity: 0.5 }, pressed && { opacity: 0.85 }]}>
+    <Pressable onPress={onPress} disabled={disabled || busy} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 7, height: 42, paddingHorizontal: 13, backgroundColor: quiet ? color.sand50 : color.forest700, borderWidth: 1, borderColor: quiet ? color.sand300 : color.forest700, borderRadius: 12 }, disabled && !busy && { opacity: 0.5 }, pressed && { opacity: 0.85 }]}>
       {busy ? <ActivityIndicator color={ink} size="small" /> : icon ? <Icon name={icon} size={16} color={ink} /> : null}
       <Text style={{ fontFamily: font.uiBold, fontSize: 13.5, color: ink }}>{label}</Text>
     </Pressable>
@@ -234,7 +235,7 @@ export default function SettingsScreen() {
   const locked = isAdmin ? undefined : "Admins change these";
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
+    <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 6 }}>
       <ScreenHeader eyebrow="Me" title="Settings" onBack={() => goBack()} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: insets.bottom + 40 }}>
@@ -243,14 +244,14 @@ export default function SettingsScreen() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 14, borderBottomWidth: 1, borderBottomColor: color.sand200 }}>
               <Square person={{ id: viewer.id, name: viewer.name, role: viewer.role, title: viewer.title, management: false, joined: "" }} size={60} />
               <View style={{ flex: 1, gap: 3 }}>
-                <Text numberOfLines={1} style={{ fontFamily: font.display, fontSize: 22, color: color.ink }}>{viewer.name}</Text>
+                <Text style={{ fontFamily: font.display, fontSize: 22, color: color.ink }}>{viewer.name}</Text>
                 <Text style={{ fontFamily: font.ui, fontSize: 12.5, color: color.ink3 }}>
                   {viewer.title ?? "No job title"} · {isAdmin ? "Admin" : "User"}
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <View style={{ flexDirection: "row" }}>
-                    <View style={{ width: 12, height: 12, backgroundColor: kit.bg }} />
-                    <View style={{ width: 12, height: 12, backgroundColor: kit.away }} />
+                    <View style={{ width: 12, height: 12, backgroundColor: kit.bg, borderRadius: 4 }} />
+                    <View style={{ width: 12, height: 12, backgroundColor: kit.away, borderRadius: 4 }} />
                   </View>
                   <Text style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>Your colour: {kit.name}</Text>
                 </View>
@@ -417,7 +418,7 @@ export default function SettingsScreen() {
                   const hours = draft ?? String(minutes / 60);
                   return (
                     <View key={p.key} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                      <View style={{ width: 5, height: 30, backgroundColor: p.tone }} />
+                      <View style={{ width: 5, height: 30, backgroundColor: p.tone, borderRadius: 2.5 }} />
                       <Text style={{ width: 88, fontFamily: font.uiSemibold, fontSize: 14, color: p.tone }}>{p.label}</Text>
                       {isAdmin ? (
                         <>
@@ -459,7 +460,7 @@ export default function SettingsScreen() {
               <Line label="Ticket categories" hint={isAdmin ? "Tap ✕ to remove one no ticket uses." : "The list people pick from when they log a ticket."}>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                   {(ws?.categories ?? []).map((c) => (
-                    <View key={c} style={{ flexDirection: "row", alignItems: "center", height: 36, borderWidth: 1, borderColor: color.sand300, backgroundColor: color.sand50 }}>
+                    <View key={c} style={{ flexDirection: "row", alignItems: "center", height: 36, borderWidth: 1, borderColor: "rgba(255,255,255,0.85)", backgroundColor: "rgba(255,253,249,0.55)", borderRadius: 12, overflow: "hidden" }}>
                       <Text style={{ fontFamily: font.uiMedium, fontSize: 13.5, color: color.ink, paddingHorizontal: 10 }}>{c}</Text>
                       {isAdmin && (
                         <Pressable
@@ -512,7 +513,7 @@ export default function SettingsScreen() {
                   <View key={c.id} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                     <Icon name="Hash" size={15} color={color.forest700} />
                     <Text style={{ fontFamily: font.uiSemibold, fontSize: 14, color: color.ink }}>{c.name}</Text>
-                    <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.ui, fontSize: 12.5, color: color.ink3 }}>
+                    <Text style={{ flex: 1, fontFamily: font.ui, fontSize: 12.5, color: color.ink3 }}>
                       {c.topic ?? ""}
                     </Text>
                   </View>

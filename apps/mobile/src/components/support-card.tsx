@@ -5,6 +5,7 @@ import Animated, { FadeInDown, LinearTransition, useReducedMotion } from "react-
 import { answerRequest, endAccess, type Grant, type Request } from "@/lib/data";
 import { color, font } from "@/lib/theme";
 import { Button, Card, Icon, T } from "./ui";
+import { frostedPaper } from "@/components/glass";
 
 /* Support access for admins (answer a request, watch or end live access), and the counting stat tile. */
 
@@ -34,7 +35,7 @@ export function Stat({ label, value, swatch, index }: { label: string; value: nu
     <Animated.View entering={FadeInDown.delay(200 + index * 70).duration(420)} style={{ flex: 1 }}>
       <Card style={{ padding: 12, gap: 6 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <View style={{ width: 8, height: 8, backgroundColor: swatch }} />
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: swatch }} />
           <T v="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flex: 1 }}>
             {label}
           </T>
@@ -78,10 +79,10 @@ export function SupportCard({ orgId, me, live, request, onChange }: { orgId: str
 
   if (live) {
     return (
-      <Animated.View entering={FadeInDown.duration(400)} style={{ backgroundColor: color.forest900 }}>
+      <Animated.View entering={FadeInDown.duration(400)} style={{ backgroundColor: color.forest900, borderRadius: 20, overflow: "hidden" }}>
         <View style={{ padding: 16, gap: 8 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <View style={{ width: 36, height: 36, backgroundColor: color.sand400, alignItems: "center", justifyContent: "center" }}>
+            <View style={{ width: 36, height: 36, backgroundColor: color.sand400, alignItems: "center", justifyContent: "center", borderRadius: 12 }}>
               <Icon name="Shield" size={20} color={color.forest950} />
             </View>
             <View style={{ flex: 1 }}>
@@ -100,8 +101,8 @@ export function SupportCard({ orgId, me, live, request, onChange }: { orgId: str
 
   if (request) {
     return (
-      <Animated.View entering={FadeInDown.duration(400)} style={{ backgroundColor: color.amberBg, borderWidth: 1, borderColor: color.amberEdge }}>
-        <View style={{ height: 3, backgroundColor: color.amberLine }} />
+      <Animated.View entering={FadeInDown.duration(400)} style={{ backgroundColor: color.amberBg, borderWidth: 1, borderColor: color.amberEdge, borderRadius: 16, overflow: "hidden" }}>
+        <View style={{ height: 3, backgroundColor: color.amberLine, borderRadius: 1.5 }} />
         <View style={{ padding: 16, gap: 10 }}>
           <Text style={{ fontFamily: font.mono, fontSize: 9.5, letterSpacing: 1, color: "#8a6a1c", textTransform: "uppercase" }}>Support is asking</Text>
           <T v="title" style={{ fontSize: 20, lineHeight: 25 }}>
@@ -109,7 +110,7 @@ export function SupportCard({ orgId, me, live, request, onChange }: { orgId: str
           </T>
           <Text style={{ fontFamily: font.ui, fontSize: 14, fontStyle: "italic", color: color.ink2, borderLeftWidth: 2, borderLeftColor: color.amberLine, paddingLeft: 10 }}>“{request.reason}”</Text>
           <T v="label">How long · up to what they asked</T>
-          <View style={{ flexDirection: "row", borderWidth: 1, borderColor: color.sand300 }}>
+          <View style={{ flexDirection: "row", borderWidth: 1, borderColor: color.sand300, borderRadius: 16, overflow: "hidden" }}>
             {HOURS.map((h, i) => {
               const allowed = h <= request.hours;
               const on = hours === h;
@@ -118,7 +119,7 @@ export function SupportCard({ orgId, me, live, request, onChange }: { orgId: str
                   key={h}
                   disabled={!allowed}
                   onPress={() => setHours(h)}
-                  style={{ flex: 1, height: 44, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.forest800 : color.paper, borderLeftWidth: i ? 1 : 0, borderLeftColor: color.sand300 }}
+                  style={{ flex: 1, height: 44, alignItems: "center", justifyContent: "center", backgroundColor: on ? color.forest800 : color.paper, borderLeftWidth: i ? 1 : 0, borderLeftColor: color.sand300, borderRadius: 12 }}
                 >
                   <Text style={{ fontFamily: font.monoMedium, fontSize: 13, color: on ? color.paper : allowed ? color.ink : "#b9bfbc" }}>{short(h)}</Text>
                 </Pressable>
@@ -126,11 +127,11 @@ export function SupportCard({ orgId, me, live, request, onChange }: { orgId: str
             })}
           </View>
           {request.includeChat ? (
-            <Pressable onPress={() => setChat(!chat)} style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: color.paper, borderWidth: 1, borderColor: color.sand300, padding: 12 }}>
+            <Pressable onPress={() => setChat(!chat)} style={{ flexDirection: "row", alignItems: "center", gap: 10, ...frostedPaper, borderWidth: 1, padding: 12, borderRadius: 12 }}>
               <Icon name="Chat" size={19} color={chat ? color.forest700 : color.ink3} />
               <Text style={{ flex: 1, fontFamily: font.uiMedium, fontSize: 14, color: color.ink }}>{chat ? "Chat included" : "Chat left out"}</Text>
-              <View style={{ width: 44, height: 26, borderWidth: 1, borderColor: chat ? color.forest700 : color.sand400, backgroundColor: chat ? color.forest700 : color.sand200, justifyContent: "center", paddingHorizontal: 2 }}>
-                <Animated.View layout={LinearTransition.springify()} style={{ width: 20, height: 20, backgroundColor: color.paper, alignSelf: chat ? "flex-end" : "flex-start" }} />
+              <View style={{ width: 44, height: 26, borderWidth: 1, borderColor: chat ? color.forest700 : color.sand400, backgroundColor: chat ? color.forest700 : color.sand200, justifyContent: "center", paddingHorizontal: 2, borderRadius: 8 }}>
+                <Animated.View layout={LinearTransition.springify()} style={{ width: 20, height: 20, backgroundColor: color.paper, alignSelf: chat ? "flex-end" : "flex-start", borderRadius: 6 }} />
               </View>
             </Pressable>
           ) : (
@@ -148,7 +149,7 @@ export function SupportCard({ orgId, me, live, request, onChange }: { orgId: str
 
   return (
     <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14 }}>
-      <View style={{ width: 36, height: 36, backgroundColor: color.forest50, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: 36, height: 36, backgroundColor: color.forest50, alignItems: "center", justifyContent: "center", borderRadius: 12 }}>
         <Icon name="Lock" size={18} color={color.forest700} />
       </View>
       <View style={{ flex: 1 }}>

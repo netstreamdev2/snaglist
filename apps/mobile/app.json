@@ -2,7 +2,7 @@
   "expo": {
     "name": "Snaglist",
     "slug": "snaglist",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "snaglist",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "app.snaglist.mobile",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#1a4f43",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

@@ -49,6 +49,9 @@ export type Ticket = {
   clientId: string | null;
   siteId: string | null;
   contactId: string | null;
+  /** Private: only whoever logged it, the people on it and `viewers` can open it (not even other admins). */
+  private: boolean;
+  viewers: string[];
 };
 
 /** A Postgres interval as PostgREST prints it ("2 days 01:02:03.4", "00:41:10"), in minutes. */
@@ -160,6 +163,8 @@ export function fromRow(r: Record<string, unknown>): Ticket {
     client: (r.client as string | null) ?? null,
     site: (r.site as string | null) ?? null,
     assignee: (r.assignee as string | null) ?? null,
+    private: r.private === true,
+    viewers: ((r.ticket_viewers as { user_id: string }[] | undefined) ?? []).map((v) => v.user_id),
     assignees: ((r.ticket_assignees as { user_id: string; is_lead: boolean }[] | undefined) ?? [])
       .slice()
       .sort((a, b) => Number(b.is_lead) - Number(a.is_lead))

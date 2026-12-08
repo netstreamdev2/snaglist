@@ -26,7 +26,7 @@ function said(error: { code?: string; message?: string } | null, fallback: strin
 }
 
 export async function saveDeal(input: Record<string, unknown>): Promise<DealResult> {
-  const gate = await checkArea("management");
+  const gate = await checkArea("operations");
   if ("error" in gate) return { ok: false, error: gate.error };
   const orgId = gate.viewer.workspace!.id;
   const editing = id(input.id);
@@ -74,7 +74,7 @@ export async function saveDeal(input: Record<string, unknown>): Promise<DealResu
 
 /** Move a deal to another stage (drag, arrows). Losing needs a reason. */
 export async function moveDeal(input: { id: unknown; stage: unknown; lostReason?: unknown }): Promise<DealResult> {
-  const gate = await checkArea("management");
+  const gate = await checkArea("operations");
   if ("error" in gate) return { ok: false, error: gate.error };
   const target = id(input.id);
   const stage = STAGES.find((s) => s === input.stage);
@@ -90,7 +90,7 @@ export async function moveDeal(input: { id: unknown; stage: unknown; lostReason?
 }
 
 export async function archiveDeal(input: { id: unknown }): Promise<DealResult> {
-  const gate = await checkArea("management");
+  const gate = await checkArea("operations");
   if ("error" in gate) return { ok: false, error: gate.error };
   const target = id(input.id);
   if (!target) return { ok: false, error: "That deal isn't valid." };

@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/session";
 import { contactName, signOff } from "@/lib/signoff";
 import { color, font } from "@/lib/theme";
 import { code, DESKS, type Ticket } from "@/lib/tickets";
+import { glassBackdrop } from "@/components/glass";
 
 /*
  * Client sign-off on site, on the technician's phone.
@@ -27,7 +28,7 @@ type Step = "work" | "client" | "why" | "done";
 const STARS = ["Poor", "Fair", "Good", "Very good", "Excellent"];
 const WHY = ["Nobody there to sign", "Client didn't want to sign", "Signed on paper", "Signed on their own system"];
 
-const input = { borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper, paddingHorizontal: 12, fontFamily: font.ui, fontSize: 16, color: color.ink } as const;
+const input = { borderWidth: 1, borderColor: color.sand300, backgroundColor: "rgba(255,253,249,0.86)", paddingHorizontal: 12, fontFamily: font.ui, fontSize: 16, color: color.ink, borderRadius: 12 } as const;
 const today = () => new Date().toLocaleString("en-GB", { timeZone: "Africa/Johannesburg", weekday: "short", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 export default function SignOff() {
@@ -88,7 +89,7 @@ export default function SignOff() {
 
   if (!ticket) {
     return (
-      <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
+      <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 6 }}>
         <ScreenHeader eyebrow="Sign off" title="Loading…" onBack={goBack} />
         <ActivityIndicator style={{ marginTop: 40 }} color={color.forest700} />
       </View>
@@ -101,7 +102,7 @@ export default function SignOff() {
   if (step === "done") {
     return (
       <View style={{ flex: 1, backgroundColor: color.forest700, alignItems: "center", justifyContent: "center", padding: 28, gap: 18 }}>
-        <Animated.View entering={ZoomIn.duration(380)} style={{ width: 92, height: 92, borderWidth: 3, borderColor: color.paper, alignItems: "center", justifyContent: "center", transform: [{ rotate: "-6deg" }] }}>
+        <Animated.View entering={ZoomIn.duration(380)} style={{ width: 92, height: 92, borderWidth: 3, borderColor: color.paper, borderRadius: 26, alignItems: "center", justifyContent: "center", transform: [{ rotate: "-6deg" }] }}>
           <Icon name="Check" size={52} color={color.paper} />
         </Animated.View>
         <Animated.Text entering={FadeInDown.delay(180).duration(360)} style={{ fontFamily: font.display, fontSize: 34, color: color.paper, textAlign: "center" }}>
@@ -112,7 +113,7 @@ export default function SignOff() {
         </Animated.Text>
         <Animated.View entering={FadeIn.delay(420).duration(300)} style={{ alignSelf: "stretch", marginTop: 12 }}>
           {/* Back to the ticket screen underneath (it refreshes itself live); open it only if we came from elsewhere. */}
-          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace({ pathname: "/ticket/[id]", params: { id: ticket.id } }))} style={({ pressed }) => ({ height: 52, alignItems: "center", justifyContent: "center", backgroundColor: color.paper, opacity: pressed ? 0.85 : 1 })}>
+          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace({ pathname: "/ticket/[id]", params: { id: ticket.id } }))} style={({ pressed }) => ({ height: 52, alignItems: "center", justifyContent: "center", backgroundColor: color.paper, opacity: pressed ? 0.85 : 1, borderRadius: 16 })}>
             <Text style={{ fontFamily: font.uiBold, fontSize: 16, color: color.forest800 }}>Back to the ticket</Text>
           </Pressable>
         </Animated.View>
@@ -127,7 +128,7 @@ export default function SignOff() {
         <ScrollView scrollEnabled={!signing} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: insets.bottom + 40 }}>
           {step === "work" && (
             <Animated.View entering={FadeInDown.duration(280)} style={{ gap: 14 }}>
-              <View style={{ borderLeftWidth: 4, borderLeftColor: desk.kit.bg, backgroundColor: color.paper, padding: 14, gap: 4 }}>
+              <View style={{ borderLeftWidth: 4, borderLeftColor: desk.kit.bg, backgroundColor: color.paper, padding: 14, gap: 4, borderRadius: 12 }}>
                 <Text style={{ fontFamily: font.mono, fontSize: 11, color: color.ink3 }}>{code(ticket.number)}</Text>
                 <Text style={{ fontFamily: font.uiSemibold, fontSize: 17, color: color.ink }}>{ticket.title}</Text>
                 {where ? <Text style={{ fontFamily: font.ui, fontSize: 13.5, color: color.ink3 }}>{where}</Text> : null}
@@ -148,10 +149,10 @@ export default function SignOff() {
                 <Text style={{ fontFamily: font.ui, fontSize: 14, color: color.ink3 }}>{viewer?.workspace?.name} · {today()}</Text>
               </View>
 
-              <View style={{ borderWidth: 1, borderColor: color.sand300, backgroundColor: "#fffdf8" }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: desk.kit.bg }}>
+              <View style={{ borderWidth: 1, borderColor: color.sand300, backgroundColor: "#fffdf8", borderRadius: 16, overflow: "hidden" }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: desk.kit.bg, borderRadius: 16 }}>
                   <Text style={{ fontFamily: font.monoMedium, fontSize: 12, color: desk.kit.fg }}>{code(ticket.number)}</Text>
-                  <Text numberOfLines={1} style={{ flex: 1, fontFamily: font.uiSemibold, fontSize: 14, color: desk.kit.fg }}>{ticket.title}</Text>
+                  <Text style={{ flex: 1, fontFamily: font.uiSemibold, fontSize: 14, color: desk.kit.fg }}>{ticket.title}</Text>
                 </View>
                 <View style={{ padding: 14, gap: 12 }}>
                   {where ? (
@@ -191,7 +192,7 @@ export default function SignOff() {
                   {STARS.map((label, i) => {
                     const on = rating !== null && i < rating;
                     return (
-                      <Pressable key={label} onPress={() => (void Haptics.selectionAsync(), setRating(rating === i + 1 ? null : i + 1))} accessibilityLabel={`${i + 1} of 5: ${label}`} style={{ flex: 1, height: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.forest700 : color.sand300, backgroundColor: on ? color.forest700 : color.paper }}>
+                      <Pressable key={label} onPress={() => (void Haptics.selectionAsync(), setRating(rating === i + 1 ? null : i + 1))} accessibilityLabel={`${i + 1} of 5: ${label}`} style={{ flex: 1, height: 46, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: on ? color.forest700 : color.sand300, backgroundColor: on ? color.forest700 : color.paper, borderRadius: 12 }}>
                         <Text style={{ fontFamily: font.monoMedium, fontSize: 16, color: on ? color.paper : color.ink2 }}>{i + 1}</Text>
                       </Pressable>
                     );
@@ -214,8 +215,8 @@ export default function SignOff() {
                 {WHY.map((w) => {
                   const on = why === w;
                   return (
-                    <Pressable key={w} onPress={() => (void Haptics.selectionAsync(), setWhy(w))} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderWidth: 1, borderColor: on ? color.forest700 : color.sand300, backgroundColor: on ? color.forest50 : color.paper }}>
-                      <View style={{ width: 18, height: 18, borderWidth: 2, borderColor: on ? color.forest700 : color.sand400, alignItems: "center", justifyContent: "center" }}>{on && <View style={{ width: 8, height: 8, backgroundColor: color.forest700 }} />}</View>
+                    <Pressable key={w} onPress={() => (void Haptics.selectionAsync(), setWhy(w))} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderWidth: 1, borderColor: on ? color.forest700 : color.sand300, backgroundColor: on ? color.forest50 : color.paper, borderRadius: 16 }}>
+                      <View style={{ width: 18, height: 18, borderWidth: 2, borderColor: on ? color.forest700 : color.sand400, alignItems: "center", justifyContent: "center", borderRadius: 6 }}>{on && <View style={{ width: 8, height: 8, backgroundColor: color.forest700, borderRadius: 2 }} />}</View>
                       <Text style={{ fontFamily: font.ui, fontSize: 15, color: color.ink }}>{w}</Text>
                     </Pressable>
                   );

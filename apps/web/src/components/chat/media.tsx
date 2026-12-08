@@ -3,7 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { AiMark } from "@/components/brand/ai-mark";
-import { IconClose } from "@/components/icons";
+import { IconClose, IconPlus } from "@/components/icons";
 import { SNAG_AI } from "@/lib/ai-types";
 import { cn } from "@/lib/cn";
 import { fileKind, LIMITS, type ChatFile, type ChatTranscript } from "@/lib/chat-core";
@@ -188,7 +188,7 @@ function bars(seed: string, n = 36) {
   });
 }
 
-/** Our own voice-note player: square play button, bars that fill as it plays, time. */
+/** Our own voice-note player: a round play button, bars that fill as it plays, time. */
 export function VoicePlayer({ url, file, tone = "light" }: { url?: string; file: ChatFile; tone?: "light" | "dark" }) {
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -224,8 +224,8 @@ export function VoicePlayer({ url, file, tone = "light" }: { url?: string; file:
 
   return (
     <div className="grid w-[300px] max-w-full gap-1">
-    <div className={cn("flex items-center gap-3 border px-2.5 py-2", dark ? "border-forest-700 bg-forest-800" : "border-sand-300 bg-paper")}>
-      <button type="button" onClick={toggle} disabled={!url} aria-label={playing ? "Pause voice note" : "Play voice note"} className={cn("grid size-9 shrink-0 place-items-center", dark ? "bg-sand-400 text-forest-950" : "bg-forest-700 text-paper")}>
+    <div className={cn("flex items-center gap-3 rounded-2xl px-2.5 py-2", dark ? "bg-black/15" : "bg-paper/90 shadow-[inset_0_0_0_1px_rgb(16_36_31/0.1)]")}>
+      <button type="button" onClick={toggle} disabled={!url} aria-label={playing ? "Pause voice note" : "Play voice note"} className={cn("grid size-9 shrink-0 place-items-center rounded-full transition-transform hover:scale-105 active:scale-95", dark ? "bg-sand-300 text-forest-950" : "bg-forest-700 text-paper")}>
         {playing ? (
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
             <path d="M3 2h3v10H3zM8 2h3v10H8z" fill="currentColor" />
@@ -247,7 +247,7 @@ export function VoicePlayer({ url, file, tone = "light" }: { url?: string; file:
         aria-hidden="true"
       >
         {shape.map((h, i) => (
-          <span key={i} className={cn("w-[3px] flex-1 transition-colors", i / shape.length < progress ? (dark ? "bg-sand-400" : "bg-forest-700") : dark ? "bg-forest-600" : "bg-sand-300")} style={{ height: `${h * 100}%` }} />
+          <span key={i} className={cn("w-[3px] flex-1 rounded-full transition-colors", i / shape.length < progress ? (dark ? "bg-sand-400" : "bg-forest-700") : dark ? "bg-forest-600" : "bg-sand-300")} style={{ height: `${h * 100}%` }} />
         ))}
       </div>
       <span className={cn("w-10 shrink-0 text-right font-mono text-[11px]", dark ? "text-sand-300" : "text-ink-3")}>{fmt(playing || at ? at : total)}</span>
@@ -366,30 +366,43 @@ function VoiceTranscript({ path, dark }: { path: string; dark: boolean }) {
   );
 }
 
-export function Attachments({ files, urls, onOpen, mine }: { files: ChatFile[]; urls: Record<string, string>; onOpen: (items: Viewable[], index: number) => void; mine?: boolean }) {
+export function Attachments({ files, urls, onOpen, mine, onAddToTicket }: { files: ChatFile[]; urls: Record<string, string>; onOpen: (items: Viewable[], index: number) => void; mine?: boolean; /** Put one photo on a ticket (chat, not the phone's own viewer). */ onAddToTicket?: (file: ChatFile) => void }) {
   const images = files.filter((f) => f.kind === "image");
   const others = files.filter((f) => f.kind !== "image");
   const viewable = images.filter((f) => urls[f.path]).map((f) => ({ src: urls[f.path]!, name: f.name }));
   return (
     <div className="grid gap-1.5">
-      {/* Photos as small squares; click for the viewer */}
+      {/* Photos as rounded tiles; click for the viewer; under the pointer, "Add to ticket" */}
       {images.length > 0 && (
-        <div className={cn("flex max-w-[336px] flex-wrap gap-1", mine && "justify-end")}>
+        <div className={cn("flex max-w-[340px] flex-wrap gap-1", mine && "justify-end")}>
           {images.map((f) => {
             const src = urls[f.path];
             return (
-              <button key={f.path} type="button" onClick={() => src && onOpen(viewable, Math.max(0, viewable.findIndex((v) => v.src === src)))} className="group relative size-[104px] shrink-0 overflow-hidden border border-black/10 bg-sand-100" aria-label={`Open photo ${f.name ?? ""}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived links */}
-                {src ? <img src={src} alt={f.name ?? "Photo"} loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.06]" /> : <span className="block size-full animate-pulse bg-sand-200" />}
-                <span aria-hidden="true" className="absolute inset-0 bg-forest-950/0 transition-colors group-hover:bg-forest-950/15" />
-              </button>
+              <span key={f.path} className="group relative size-[104px] shrink-0 overflow-hidden rounded-[14px] bg-sand-100 shadow-[0_0_0_1px_rgb(0_0_0/0.06)]">
+                <button type="button" onClick={() => src && onOpen(viewable, Math.max(0, viewable.findIndex((v) => v.src === src)))} className="block size-full" aria-label={`Open photo ${f.name ?? ""}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived links */}
+                  {src ? <img src={src} alt={f.name ?? "Photo"} loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.06]" /> : <span className="block size-full animate-pulse bg-sand-200" />}
+                  <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-forest-950/55 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+                </button>
+                {onAddToTicket && (
+                  <button
+                    type="button"
+                    onClick={() => onAddToTicket(f)}
+                    title="Put this photo on a ticket"
+                    className="absolute inset-x-1.5 bottom-1.5 flex h-7 translate-y-2 items-center justify-center gap-1 rounded-lg bg-paper/95 text-[11.5px] font-semibold text-forest-800 opacity-0 shadow-[0_6px_14px_-6px_rgb(0_0_0/0.5)] transition-[opacity,translate] duration-300 group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100"
+                  >
+                    <IconPlus size={13} strokeWidth={2.2} aria-hidden="true" />
+                    Add to ticket
+                  </button>
+                )}
+              </span>
             );
           })}
         </div>
       )}
       {others.map((f) =>
         f.kind === "video" ? (
-          <video key={f.path} src={urls[f.path]} controls preload="metadata" className="max-h-[280px] max-w-[420px] border border-black/10 bg-forest-950" />
+          <video key={f.path} src={urls[f.path]} controls preload="metadata" className="max-h-[280px] max-w-[420px] rounded-[14px] bg-forest-950" />
         ) : (
           <VoicePlayer key={f.path} url={urls[f.path]} file={f} tone={mine ? "dark" : "light"} />
         ),

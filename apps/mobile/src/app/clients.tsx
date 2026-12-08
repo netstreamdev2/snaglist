@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
 import { isOpen } from "@/lib/tickets";
+import { glassBackdrop, frostedPaper } from "@/components/glass";
 
 /** Every client in the workspace: search by name, contact, site or suburb; busiest first. */
 export default function ClientsScreen() {
@@ -51,10 +52,10 @@ export default function ClientsScreen() {
     .sort((a, b) => (open.get(b.id) ?? 0) - (open.get(a.id) ?? 0) || a.name.localeCompare(b.name));
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
+    <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 6 }}>
       <ScreenHeader eyebrow="Records" title="Clients" onBack={() => goBack()} />
       <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper, paddingHorizontal: 12 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, ...frostedPaper, paddingHorizontal: 12, borderRadius: 12 }}>
           <Icon name="Search" size={17} color={color.ink3} />
           <TextInput value={q} onChangeText={setQ} placeholder="Name, contact, site or suburb" placeholderTextColor="#9aa39f" style={{ flex: 1, minHeight: 48, fontFamily: font.ui, fontSize: 16, color: color.ink }} />
         </View>
@@ -68,13 +69,13 @@ export default function ClientsScreen() {
           const n = open.get(c.id) ?? 0;
           return (
             <Animated.View entering={FadeInDown.delay(Math.min(index, 10) * 30).duration(260)}>
-              <Pressable onPress={() => router.push({ pathname: "/client/[id]", params: { id: c.id } })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, backgroundColor: pressed ? color.sand50 : color.paper, borderWidth: 1, borderColor: color.sand300 })}>
+              <Pressable onPress={() => router.push({ pathname: "/client/[id]", params: { id: c.id } })} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, ...frostedPaper, backgroundColor: pressed ? "rgba(255,253,249,0.96)" : frostedPaper.backgroundColor, borderWidth: 1, borderRadius: 12 })}>
                 <ClientMark id={c.id} name={c.name} size={42} />
                 <View style={{ flex: 1 }}>
-                  <Text numberOfLines={1} style={{ fontFamily: font.uiSemibold, fontSize: 15.5, color: color.ink }}>
+                  <Text style={{ fontFamily: font.uiSemibold, fontSize: 15.5, lineHeight: 20, color: color.ink }}>
                     {c.name}
                   </Text>
-                  <Text numberOfLines={1} style={{ fontFamily: font.ui, fontSize: 12.5, color: color.ink3 }}>
+                  <Text style={{ fontFamily: font.ui, fontSize: 12.5, lineHeight: 17, color: color.ink3 }}>
                     {[c.status !== "active" ? CLIENT_STATUS[c.status].label : null, c.industry, primaryContact(c)?.name, `${c.sites.length} site${c.sites.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
                   </Text>
                 </View>

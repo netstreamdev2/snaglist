@@ -11,18 +11,23 @@ import { drivesForWork, loadMyTrips, useTripsLive, type Trip } from "@/lib/trips
 import { Band, Card, Icon, T } from "@/components/ui";
 import { lastSeen } from "@/lib/alerts-seen";
 import { loadDirectory, loadHomeAlerts, loadSupport, loadTickets, type HomeAlert, type Person, type Request } from "@/lib/data";
-import { SnagAvatar } from "@/components/ai-mark";
+import { AiMark } from "@/components/ai-mark";
+import { glass, useTabBarSpace } from "@/components/glass";
+import { SNAG_AI } from "@/lib/ai-types";
 import { FollowUpsCard } from "@/components/crm";
 import { KITS, kitFor } from "@/lib/kits";
+import { useChatUnread } from "@/lib/chat-unread";
 import { useAuth } from "@/lib/session";
 import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
 import { isOn, isOpen, sla, type Ticket } from "@/lib/tickets";
+import { useModules } from "@/lib/workspace-modules";
 
 export default function Today() {
   const insets = useSafeAreaInsets();
   const { viewer } = useAuth();
   const orgId = viewer?.workspace?.id;
+  const chatUnread = useChatUnread(orgId);
   const me = viewer?.id;
   const isAdmin = viewer?.role === "admin";
   const now = useNow(1000);
@@ -32,7 +37,8 @@ export default function Today() {
   const [request, setRequest] = useState<Request | null>(null);
   const [seen, setSeen] = useState(0);
   const [trips, setTrips] = useState<Trip[] | null>(null);
-  const drives = drivesForWork(viewer);
+  const modules = useModules(viewer?.workspace?.id);
+  const drives = drivesForWork(viewer) && modules.field;
   useFocusEffect(
     useCallback(() => {
       if (me) setSeen(lastSeen(me));
@@ -45,6 +51,7 @@ export default function Today() {
   );
   useTripsLive(drives ? me : undefined, () => void (me && loadMyTrips(me).then(setTrips)));
   const [refreshing, setRefreshing] = useState(false);
+  const bottom = useTabBarSpace();
 
   const fetchAll = useCallback(async () => {
     if (!orgId || !me) return null;
@@ -91,7 +98,7 @@ export default function Today() {
     };
   }, [orgId, isAdmin, fetchAll]);
 
-  if (!viewer) return <View style={{ flex: 1, backgroundColor: color.sand200 }} />;
+  if (!viewer) return <View style={{ flex: 1 }} />;
 
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: "Africa/Johannesburg" }).format(new Date(now)));
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
@@ -119,8 +126,8 @@ export default function Today() {
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: color.sand200 }}
-      contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 32, gap: 16 }}
+      style={{ flex: 1, backgroundColor: "transparent" }}
+      contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: bottom, gap: 16 }}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -133,18 +140,26 @@ export default function Today() {
         />
       }
     >
-      {/* Top bar, Instagram-style: the logo, and the bell for alerts */}
+      {/* Top bar, Instagram-style: the logo, Snag AI, Chat (out of the tab bar since 2026-12-08) and the bell */}
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Logo width={118} color={color.forest700} />
         <View style={{ flex: 1 }} />
-        {/* Snag AI: its own face, one tap away */}
-        <Pressable onPress={() => router.push("/ai")} accessibilityRole="button" accessibilityLabel="Ask Snag AI" hitSlop={8} style={({ pressed }) => [{ marginRight: 8, opacity: pressed ? 0.8 : 1 }]}>
-          <SnagAvatar size={44} />
+        {/* Snag AI: its mark on round glass (no tile behind it, like the console), one tap away */}
+        <Pressable onPress={() => router.push("/ai")} accessibilityRole="button" accessibilityLabel="Ask Snag AI" hitSlop={8} style={({ pressed }) => [glass, { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", marginRight: 10 }, pressed && { transform: [{ scale: 0.94 }] }]}>
+          <AiMark size={26} color={SNAG_AI.bg} node={SNAG_AI.bg} />
         </Pressable>
-        <Pressable onPress={() => router.push("/alerts")} accessibilityRole="button" accessibilityLabel={unread ? `Alerts, ${unread} new` : "Alerts"} hitSlop={8} style={({ pressed }) => [{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }, pressed && { backgroundColor: color.sand100 }]}>
+        <Pressable onPress={() => router.navigate("/chat")} accessibilityRole="button" accessibilityLabel={chatUnread ? `Chat, ${chatUnread} unread` : "Chat"} hitSlop={8} style={({ pressed }) => [glass, { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", marginRight: 10 }, pressed && { transform: [{ scale: 0.94 }] }]}>
+          <Icon name="Chat" size={22} color={color.ink} />
+          {chatUnread > 0 && (
+            <Animated.View key={chatUnread} entering={ZoomIn.duration(220)} style={{ position: "absolute", top: -4, right: -4, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: color.forest700, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#f7f2e9" }}>
+              <Text style={{ fontFamily: font.monoMedium, fontSize: 10, color: color.paper }}>{chatUnread > 9 ? "9+" : chatUnread}</Text>
+            </Animated.View>
+          )}
+        </Pressable>
+        <Pressable onPress={() => router.push("/alerts")} accessibilityRole="button" accessibilityLabel={unread ? `Alerts, ${unread} new` : "Alerts"} hitSlop={8} style={({ pressed }) => [glass, { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" }, pressed && { transform: [{ scale: 0.94 }] }]}>
           <Icon name="Bell" size={22} color={color.ink} />
           {unread > 0 && (
-            <Animated.View key={unread} entering={ZoomIn.duration(220)} style={{ position: "absolute", top: -6, right: -6, minWidth: 20, height: 20, paddingHorizontal: 4, backgroundColor: color.breach, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: color.sand200 }}>
+            <Animated.View key={unread} entering={ZoomIn.duration(220)} style={{ position: "absolute", top: -4, right: -4, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: color.breach, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#f7f2e9" }}>
               <Text style={{ fontFamily: font.monoMedium, fontSize: 10, color: color.paper }}>{unread > 9 ? "9+" : unread}</Text>
             </Animated.View>
           )}

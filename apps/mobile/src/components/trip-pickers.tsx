@@ -8,6 +8,7 @@ import { color, font } from "@/lib/theme";
 import { code, DESKS, PRIORITY, STATUS, type Ticket } from "@/lib/tickets";
 import { SlaChip, useNow } from "./tickets";
 import { Icon, type IconName } from "./ui";
+import { frostedPaper, glassBackdrop } from "@/components/glass";
 
 /* ── What it's for: coloured tiles ─────────────────────────── */
 
@@ -38,7 +39,7 @@ export function PurposeGrid({ value, onChange }: { value: string; onChange: (p: 
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
               accessibilityLabel={`${p}: ${hint}`}
-              style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", minHeight: 58, borderWidth: 1, borderColor: on ? kit.bg : color.sand300, backgroundColor: on ? kit.bg : color.paper, overflow: "hidden" }, pressed && !on && { backgroundColor: color.sand100 }]}
+              style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", minHeight: 58, borderWidth: 1, borderColor: on ? kit.bg : color.sand300, backgroundColor: on ? kit.bg : color.paper, overflow: "hidden", borderRadius: 16 }, pressed && !on && { backgroundColor: color.sand100 }]}
             >
               <View style={{ width: 46, alignSelf: "stretch", alignItems: "center", justifyContent: "center", backgroundColor: on ? kit.away : kit.bg }}>
                 <Animated.View key={String(on)} entering={on ? ZoomIn.duration(240) : undefined}>
@@ -46,10 +47,10 @@ export function PurposeGrid({ value, onChange }: { value: string; onChange: (p: 
                 </Animated.View>
               </View>
               <View style={{ flex: 1, paddingHorizontal: 10, gap: 1 }}>
-                <Text numberOfLines={1} style={{ fontFamily: font.uiBold, fontSize: 14, color: on ? kit.fg : color.ink }}>
+                <Text style={{ fontFamily: font.uiBold, fontSize: 14, color: on ? kit.fg : color.ink }}>
                   {p}
                 </Text>
-                <Text numberOfLines={1} style={{ fontFamily: font.ui, fontSize: 11.5, color: on ? kit.sub : color.ink3 }}>
+                <Text style={{ fontFamily: font.ui, fontSize: 11.5, color: on ? kit.sub : color.ink3 }}>
                   {hint}
                 </Text>
               </View>
@@ -79,10 +80,10 @@ function TicketCard({ t, now, on, compact }: { t: Ticket; now: number; on?: bool
           <View style={{ flex: 1 }} />
           <SlaChip ticket={t} now={now} />
         </View>
-        <Text numberOfLines={1} style={{ fontFamily: font.uiSemibold, fontSize: 14.5, color: color.ink }}>
+        <Text style={{ fontFamily: font.uiSemibold, fontSize: 14.5, color: color.ink }}>
           {t.title}
         </Text>
-        <Text numberOfLines={1} style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
+        <Text style={{ fontFamily: font.ui, fontSize: 12, color: color.ink3 }}>
           {[t.client, t.site, STATUS[t.status]].filter(Boolean).join(" · ")}
         </Text>
       </View>
@@ -124,7 +125,7 @@ export function TicketSelect({ tickets, mine, value, onChange }: { tickets: Tick
         }}
         accessibilityRole="button"
         accessibilityLabel={chosen ? `Ticket ${code(chosen.number)}, ${chosen.title}. Change` : "Not for a ticket. Choose one"}
-        style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", minHeight: 64, borderWidth: chosen ? 2 : 1, borderStyle: chosen ? "solid" : "dashed", borderColor: chosen ? color.forest700 : color.sand500, backgroundColor: chosen ? color.paper : color.sand100 }, pressed && { opacity: 0.9 }]}
+        style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", minHeight: 64, borderWidth: chosen ? 2 : 1, borderStyle: chosen ? "solid" : "dashed", borderColor: chosen ? color.forest700 : color.sand500, backgroundColor: chosen ? color.paper : color.sand100, borderRadius: 16, overflow: "hidden" }, pressed && { opacity: 0.9 }]}
       >
         {chosen ? (
           <Animated.View key={chosen.id} entering={FadeIn.duration(200)} style={{ flex: 1, flexDirection: "row" }}>
@@ -132,7 +133,7 @@ export function TicketSelect({ tickets, mine, value, onChange }: { tickets: Tick
           </Animated.View>
         ) : (
           <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12 }}>
-            <View style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: color.paper, borderWidth: 1, borderColor: color.sand300 }}>
+            <View style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", ...frostedPaper, borderWidth: 1, borderRadius: 13 }}>
               <Icon name="Ticket" size={20} color={color.forest700} />
             </View>
             <View style={{ flex: 1 }}>
@@ -152,17 +153,17 @@ export function TicketSelect({ tickets, mine, value, onChange }: { tickets: Tick
             <Pressable style={{ flex: 1 }} onPress={() => setOpen(false)} accessibilityLabel="Close" />
           </Animated.View>
           <View style={{ flex: 1, justifyContent: "flex-end" }} pointerEvents="box-none">
-            <Animated.View entering={SlideInDown.duration(300).easing(Easing.out(Easing.cubic))} exiting={SlideOutDown.duration(200)} style={{ maxHeight: "86%", backgroundColor: color.sand200, paddingBottom: insets.bottom, borderTopWidth: 3, borderTopColor: color.forest700 }}>
+            <Animated.View entering={SlideInDown.duration(300).easing(Easing.out(Easing.cubic))} exiting={SlideOutDown.duration(200)} style={{ maxHeight: "86%", ...glassBackdrop, paddingBottom: insets.bottom, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.95)", borderTopLeftRadius: 28, borderTopRightRadius: 28 }}>
               <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 }}>
                 <Text style={{ flex: 1, fontFamily: font.display, fontSize: 22, color: color.ink }}>
                   Which <Text style={{ fontFamily: font.displayItalic, color: color.forest700 }}>ticket?</Text>
                 </Text>
-                <Pressable onPress={() => setOpen(false)} hitSlop={10} accessibilityLabel="Close" style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.sand300, backgroundColor: color.paper }}>
+                <Pressable onPress={() => setOpen(false)} hitSlop={10} accessibilityLabel="Close" style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center", borderWidth: 1, ...frostedPaper, borderRadius: 12 }}>
                   <Icon name="Close" size={16} color={color.ink} />
                 </Pressable>
               </View>
 
-              <View style={{ marginHorizontal: 16, flexDirection: "row", alignItems: "center", height: 48, borderWidth: 1, borderColor: color.forest700, backgroundColor: color.paper }}>
+              <View style={{ marginHorizontal: 16, flexDirection: "row", alignItems: "center", height: 48, borderWidth: 1, borderColor: color.forest700, backgroundColor: color.paper, borderRadius: 12, overflow: "hidden" }}>
                 <View style={{ width: 42, alignItems: "center" }}>
                   <Icon name="Search" size={18} color={color.forest700} />
                 </View>
@@ -180,7 +181,7 @@ export function TicketSelect({ tickets, mine, value, onChange }: { tickets: Tick
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={{ padding: 16, paddingTop: 10, gap: 6 }}
                 ListHeaderComponent={
-                  <Pressable onPress={() => choose(null)} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 12, marginBottom: 6, borderWidth: value === null ? 2 : 1, borderStyle: "dashed", borderColor: value === null ? color.forest700 : color.sand500, backgroundColor: color.sand100 }, pressed && { opacity: 0.85 }]}>
+                  <Pressable onPress={() => choose(null)} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 12, marginBottom: 6, borderWidth: value === null ? 2 : 1, borderStyle: "dashed", borderColor: value === null ? color.forest700 : color.sand500, backgroundColor: color.sand100, borderRadius: 12 }, pressed && { opacity: 0.85 }]}>
                     <Icon name="Navigate" size={18} color={color.forest700} />
                     <Text style={{ flex: 1, fontFamily: font.uiSemibold, fontSize: 14, color: color.ink }}>Not for a ticket</Text>
                     {value === null && <Icon name="Check" size={16} color={color.forest700} strokeWidth={2.4} />}
@@ -194,7 +195,7 @@ export function TicketSelect({ tickets, mine, value, onChange }: { tickets: Tick
                       {(index === 0 || index === firstOther) && (
                         <Text style={{ fontFamily: font.mono, fontSize: 9.5, letterSpacing: 1.1, color: color.ink3, marginTop: index ? 8 : 0, marginBottom: 6 }}>{mine.has(t.id) ? "YOURS" : "OTHER OPEN TICKETS"}</Text>
                       )}
-                      <Pressable onPress={() => choose(t)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={({ pressed }) => [{ flexDirection: "row", borderWidth: on ? 2 : 1, borderColor: on ? color.forest700 : color.sand300, backgroundColor: on ? color.forest50 : color.paper }, pressed && { backgroundColor: color.sand100 }]}>
+                      <Pressable onPress={() => choose(t)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={({ pressed }) => [{ flexDirection: "row", borderWidth: on ? 2 : 1, borderColor: on ? color.forest700 : color.sand300, backgroundColor: on ? color.forest50 : color.paper, borderRadius: 16, overflow: "hidden" }, pressed && { backgroundColor: color.sand100 }]}>
                         <TicketCard t={t} now={now} on={on} />
                       </Pressable>
                     </Animated.View>

@@ -13,6 +13,7 @@ import { KITS } from "@/lib/kits";
 import { useAuth } from "@/lib/session";
 import { supabase, topic } from "@/lib/supabase";
 import { color, font } from "@/lib/theme";
+import { glassBackdrop } from "@/components/glass";
 
 /** Alerts: what changed on tickets that concern you (admins: the whole desk, and support asking for access). */
 export default function Alerts() {
@@ -64,7 +65,7 @@ export default function Alerts() {
   }, [orgId, me, isAdmin, fetchAll]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.sand200, paddingTop: insets.top + 6 }}>
+    <View style={{ flex: 1, ...glassBackdrop, paddingTop: insets.top + 6 }}>
       <ScreenHeader eyebrow={isAdmin ? "Your desk" : "Your tickets"} title="Alerts" onBack={() => goBack()} />
       <FlatList
         data={alerts ?? []}
@@ -88,15 +89,15 @@ export default function Alerts() {
         ListHeaderComponent={
           isAdmin && request ? (
             <Animated.View entering={FadeInDown.duration(320)} style={{ marginBottom: 6 }}>
-              <Pressable onPress={() => router.push("/support")} style={{ flexDirection: "row", backgroundColor: color.amberBg, borderWidth: 1, borderColor: color.amberEdge }}>
+              <Pressable onPress={() => router.push("/support")} style={{ flexDirection: "row", backgroundColor: color.amberBg, borderWidth: 1, borderColor: color.amberEdge, borderRadius: 16, overflow: "hidden" }}>
                 <View style={{ width: 44, backgroundColor: KITS[2]!.bg, alignItems: "center", justifyContent: "center" }}>
                   <Icon name="Shield" size={18} color={color.paper} />
                 </View>
                 <View style={{ flex: 1, paddingHorizontal: 11, paddingVertical: 10 }}>
-                  <Text numberOfLines={1} style={{ fontFamily: font.uiSemibold, fontSize: 14, color: color.amberInk }}>
+                  <Text style={{ fontFamily: font.uiSemibold, fontSize: 14, color: color.amberInk }}>
                     Snaglist support is asking to look inside
                   </Text>
-                  <Text numberOfLines={2} style={{ fontFamily: font.ui, fontSize: 12.5, color: color.amberInk, opacity: 0.85 }}>
+                  <Text style={{ fontFamily: font.ui, fontSize: 12.5, color: color.amberInk, opacity: 0.85 }}>
                     {request.requesterName}: “{request.reason}” · tap to answer
                   </Text>
                 </View>

@@ -22,10 +22,13 @@ export async function logTicket(input: {
   details: unknown;
   category: unknown;
   priority: unknown;
-  /** Who it's for: a client from the list or a new one, a site, and who called (see ClientPicker). */
+  /** Who it's for: a client from the list or a new one, a site, and who called (see the ticket stage, components/tickets/intake/step-where.tsx). */
   where?: unknown;
   team: unknown;
   lead: unknown;
+  /** Private: only whoever logs it, its team and these people open it. */
+  private?: unknown;
+  viewers?: unknown;
 }): Promise<LogTicketResult> {
   const viewer = await getViewer();
   if (!viewer.workspace) return { ok: false, error: "Open your workspace first." };
@@ -119,6 +122,23 @@ export async function setTicketPriority(input: { ticket: unknown; priority: unkn
   const supabase = await createClient();
   const { data, error } = await supabase.from("tickets").update({ priority }).eq("id", input.ticket).select("id");
   if (error || !data?.length) return { ok: false, error: said(error?.message, "The priority didn't save.") };
+  revalidatePath("/tickets");
+  return { ok: true };
+}
+
+/**
+ * Make a ticket private or not, and choose who else may open it. Whoever
+ * logged it, or an admin who can open it; the database checks again
+ * (set_ticket_privacy) and records it in the ticket's history.
+ */
+export async function setTicketPrivacy(ticketId: unknown, makePrivate: unknown, viewers: unknown): Promise<TicketActionResult> {
+  const w = await workingViewer();
+  if ("error" in w) return { ok: false, error: w.error! };
+  if (typeof ticketId !== "string" || !UUID.test(ticketId)) return { ok: false, error: "That ticket wasn't found." };
+  const list = Array.isArray(viewers) ? [...new Set(viewers.filter((x): x is string => typeof x === "string" && UUID.test(x)))].slice(0, 30) : [];
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_ticket_privacy", { _ticket: ticketId, _private: makePrivate === true, _viewers: list });
+  if (error) return { ok: false, error: said(error.message, "That didn't save. Try again.") };
   revalidatePath("/tickets");
   return { ok: true };
 }

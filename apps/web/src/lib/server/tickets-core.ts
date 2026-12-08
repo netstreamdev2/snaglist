@@ -71,7 +71,7 @@ const withCaller = (details: string, caller?: string) => {
 export async function logTicketWith(
   supabase: SupabaseClient,
   orgId: string,
-  input: { desk: unknown; title: unknown; details: unknown; category: unknown; priority: unknown; where?: unknown; team: unknown; lead: unknown },
+  input: { desk: unknown; title: unknown; details: unknown; category: unknown; priority: unknown; where?: unknown; team: unknown; lead: unknown; private?: unknown; viewers?: unknown },
 ): Promise<LogTicketResult> {
   const desk = DESKS.find((d) => d === input.desk);
   if (!desk) return { ok: false, error: "Choose a desk." };
@@ -83,15 +83,22 @@ export async function logTicketWith(
   const category = clean(input.category, 60) || null;
   const team = Array.isArray(input.team) ? [...new Set(input.team.filter((x): x is string => typeof x === "string" && UUID.test(x)))].slice(0, 12) : [];
   const lead = typeof input.lead === "string" && team.includes(input.lead) ? input.lead : (team[0] ?? null);
+  // Private (2026-12-08): only whoever logs it, its team and the people picked open it (the database enforces it).
+  const isPrivate = input.private === true;
+  const viewers = isPrivate && Array.isArray(input.viewers) ? [...new Set(input.viewers.filter((x): x is string => typeof x === "string" && UUID.test(x)))].slice(0, 30) : [];
 
   const links = await linkWhere(supabase, orgId, input.where);
   if ("error" in links) return { ok: false, error: links.error };
   const { caller, ...where } = links;
-  const { data, error } = await supabase.from("tickets").insert({ org_id: orgId, desk, title, details: withCaller(details, caller), priority, category, ...where }).select("id, number").single();
+  const { data, error } = await supabase.from("tickets").insert({ org_id: orgId, desk, title, details: withCaller(details, caller), priority, category, private: isPrivate, ...where }).select("id, number").single();
   if (error || !data) {
     return { ok: false, error: error?.code === "23503" ? "That category isn't in this workspace's list." : error?.code === "23514" ? "Check the title and the other fields." : "That didn't save. Try again." };
   }
   let warning: string | undefined;
+  if (isPrivate && viewers.length) {
+    const { error: shareError } = await supabase.rpc("set_ticket_privacy", { _ticket: data.id, _private: true, _viewers: viewers });
+    if (shareError) warning = "The ticket is logged and private, but the people you picked weren't added. Add them from the ticket.";
+  }
   if (team.length) {
     const { error: teamError } = await supabase.rpc("set_ticket_assignees", { _ticket: data.id, _people: team, _lead: lead });
     if (teamError) warning = `${teamError.message?.includes("Only") ? teamError.message : "The team didn't save."} The ticket is logged; an admin can assign it.`;

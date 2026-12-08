@@ -27,21 +27,21 @@ export function AlertRow({ a, now, index, unread }: { a: HomeAlert; now: number;
   const { kit, icon } = look(a.kind);
   return (
     <Animated.View entering={FadeInDown.delay(Math.min(index, 10) * 45).duration(320)} layout={LinearTransition}>
-      <Pressable onPress={() => router.push({ pathname: "/ticket/[id]", params: { id: a.ticketId } })} style={({ pressed }) => [{ flexDirection: "row", backgroundColor: unread ? color.paper : color.sand50, borderWidth: 1, borderColor: color.sand300 }, pressed && { backgroundColor: color.sand100 }]}>
+      <Pressable onPress={() => router.push({ pathname: "/ticket/[id]", params: { id: a.ticketId } })} style={({ pressed }) => [{ flexDirection: "row", backgroundColor: unread ? color.paper : color.sand50, borderWidth: 1, borderColor: color.sand300, borderRadius: 16, overflow: "hidden" }, pressed && { backgroundColor: color.sand100 }]}>
         <View style={{ width: 44, backgroundColor: kit.bg, alignItems: "center", justifyContent: "center" }}>
           <Icon name={icon} size={18} color={kit.fg} />
         </View>
         <View style={{ flex: 1, paddingHorizontal: 11, paddingVertical: 10, gap: 2 }}>
-          <Text numberOfLines={2} style={{ fontFamily: font.ui, fontSize: 14, lineHeight: 19, color: color.ink2 }}>
+          <Text style={{ fontFamily: font.ui, fontSize: 14, lineHeight: 19, color: color.ink2 }}>
             <Text style={{ fontFamily: font.uiSemibold, color: color.ink }}>{a.who}</Text> {a.text}
           </Text>
-          <Text numberOfLines={1} style={{ fontFamily: font.ui, fontSize: 12.5, color: color.ink3 }}>
+          <Text style={{ fontFamily: font.ui, fontSize: 12.5, lineHeight: 17, color: color.ink3 }}>
             <Text style={{ fontFamily: font.monoMedium, fontSize: 11, color: color.ink }}>{code(a.number)}</Text> · {a.title}
           </Text>
         </View>
         <View style={{ alignItems: "flex-end", paddingTop: 10, paddingRight: 10, gap: 6 }}>
           <Text style={{ fontFamily: font.mono, fontSize: 10, color: color.ink3 }}>{ago(a.at, now)}</Text>
-          {unread && <View style={{ width: 7, height: 7, backgroundColor: color.forest700 }} />}
+          {unread && <View style={{ width: 7, height: 7, backgroundColor: color.forest700, borderRadius: 2 }} />}
         </View>
       </Pressable>
     </Animated.View>

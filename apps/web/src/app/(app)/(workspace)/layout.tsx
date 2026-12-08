@@ -6,6 +6,7 @@ import { loadLiveData } from "@/lib/live-data";
 import { getViewer, type Viewer } from "@/lib/viewer";
 import { Suspense } from "react";
 import { SnagAiHost } from "@/components/ai/snag-ai";
+import { SectionTabs } from "@/components/shell/section-tabs";
 
 // Membership is checked before anything inside a workspace renders.
 export const instant = false;
@@ -35,7 +36,12 @@ function snagFor(viewer: Viewer) {
   };
 }
 
-export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
+/**
+ * `modal`: the ticket stage when it's opened over a page (an intercepted
+ * /tickets/new, see @modal); empty otherwise. Inside the live data, so the
+ * stage knows the workspace's tickets and people.
+ */
+export default async function WorkspaceLayout({ children, modal }: { children: React.ReactNode; modal: React.ReactNode }) {
   const viewer = await getViewer();
   if (!viewer.workspace) {
     // Support access that has just closed goes back to Organisations with a note.
@@ -53,10 +59,12 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
     );
   }
   // Real tickets and people for every workspace page, kept live (see LiveDataProvider).
-  const data = await loadLiveData(viewer.workspace.id, viewer.id);
+  const data = await loadLiveData(viewer.workspace.id, viewer.id, viewer.role === "admin" && !viewer.support);
   return (
     <LiveDataProvider data={data} orgId={viewer.workspace.id} viewer={{ id: viewer.id, isAdmin: viewer.role === "admin" && !viewer.support, readOnly: Boolean(viewer.support) }}>
+      <SectionTabs viewer={viewer} />
       {children}
+      {modal}
       <TicketAnnouncer orgId={viewer.workspace.id} me={viewer.id} isAdmin={viewer.role === "admin" && !viewer.support} />
       {/* Snag AI: everyone in the workspace, never in a support session. */}
       {!viewer.support && (
