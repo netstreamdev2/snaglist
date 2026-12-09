@@ -16,7 +16,7 @@ async function TasksPage() {
       </div>
     );
   }
-  return <TaskBoard orgId={viewer.workspace!.id} me={viewer.id} firstName={viewer.name.split(" ")[0] ?? ""} isAdmin={viewer.role === "admin"} />;
+  return <TaskBoard orgId={viewer.workspace!.id} me={viewer.id} isAdmin={viewer.role === "admin"} />;
 }
 
 export default function Page() {
