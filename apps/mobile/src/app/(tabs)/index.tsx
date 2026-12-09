@@ -30,7 +30,8 @@ export default function Today() {
   const chatUnread = useChatUnread(orgId);
   const me = viewer?.id;
   const isAdmin = viewer?.role === "admin";
-  const now = useNow(1000);
+  // Every 15 s, not every second (2026-12-09): nothing here shows seconds, and each tick redrew the whole screen under the frosted tab bar.
+  const now = useNow(15000);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [alerts, setAlerts] = useState<HomeAlert[]>([]);
   const [people, setPeople] = useState<Map<string, Person>>(new Map());

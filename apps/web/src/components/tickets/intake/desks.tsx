@@ -146,16 +146,26 @@ function Portal({
   const look = DESK_LOOK[desk];
   const Icon = look.icon;
   const ref = useRef<HTMLButtonElement | null>(null);
+  // Once a frame with the latest pointer (2026-12-09), not on every move.
+  const leanAt = useRef({ x: 0, y: 0, frame: 0 });
   const lean = (e: React.PointerEvent) => {
-    if (e.pointerType !== "mouse" || !ref.current) return;
-    const el = ref.current;
-    const r = el.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5;
-    const y = (e.clientY - r.top) / r.height - 0.5;
-    el.style.setProperty("--rx", `${(-y * 9).toFixed(2)}deg`);
-    el.style.setProperty("--ry", `${(x * 12).toFixed(2)}deg`);
-    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    el.style.setProperty("--my", `${e.clientY - r.top}px`);
+    if (e.pointerType !== "mouse") return;
+    const at = leanAt.current;
+    at.x = e.clientX;
+    at.y = e.clientY;
+    if (at.frame) return;
+    at.frame = requestAnimationFrame(() => {
+      at.frame = 0;
+      const el = ref.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const x = (at.x - r.left) / r.width - 0.5;
+      const y = (at.y - r.top) / r.height - 0.5;
+      el.style.setProperty("--rx", `${(-y * 9).toFixed(2)}deg`);
+      el.style.setProperty("--ry", `${(x * 12).toFixed(2)}deg`);
+      el.style.setProperty("--mx", `${at.x - r.left}px`);
+      el.style.setProperty("--my", `${at.y - r.top}px`);
+    });
   };
   return (
     <button

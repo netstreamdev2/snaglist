@@ -129,47 +129,35 @@ const LIGHTS: Light[] = [
 ];
 
 /**
- * The lit world behind the glass: sand with slow, soft lights in house
- * colours (radial gradients, no blur needed). They drift; reduced motion
- * holds them still.
+ * The lit world behind the glass: sand with soft lights in house colours
+ * (radial gradients, no blur needed). Held still since 2026-12-09 (the user
+ * found the app sluggish): drifting lights made the tab bar's real frost blur
+ * the whole screen again on every frame, even while nothing else moved.
  */
 export function GlassWorld() {
   const { width, height } = useWindowDimensions();
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: "linear-gradient(180deg, #f7f2e9 0%, #efe6d5 55%, #e9dfcc 100%)" }]}>
-      {LIGHTS.map((l, i) => (
-        <Drift key={i} light={l} width={width} height={height} />
-      ))}
+      {LIGHTS.map((l, i) => {
+        const size = width * l.size;
+        // Where the drift used to rest halfway, so the look is the one people know.
+        return (
+          <View
+            key={i}
+            style={{
+              position: "absolute",
+              left: width * l.x + l.dx * width * 0.5,
+              top: height * l.y + l.dy * height * 0.5,
+              width: size,
+              height: size,
+              borderRadius: size / 2,
+              transform: [{ scale: 1.06 }],
+              backgroundImage: `radial-gradient(circle at center, ${l.color} 0%, transparent 68%)`,
+            }}
+          />
+        );
+      })}
     </View>
-  );
-}
-
-function Drift({ light, width, height }: { light: Light; width: number; height: number }) {
-  const reduced = useReducedMotion();
-  const t = useSharedValue(0);
-  useEffect(() => {
-    if (reduced) return;
-    t.set(withRepeat(withTiming(1, { duration: light.dur, easing: Easing.inOut(Easing.sin) }), -1, true));
-  }, [reduced, light.dur, t]);
-  const size = width * light.size;
-  const style = useAnimatedStyle(() => ({
-    transform: [{ translateX: t.get() * light.dx * width }, { translateY: t.get() * light.dy * height }, { scale: 1 + t.get() * 0.12 }],
-  }));
-  return (
-    <Animated.View
-      style={[
-        {
-          position: "absolute",
-          left: width * light.x,
-          top: height * light.y,
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundImage: `radial-gradient(circle at center, ${light.color} 0%, transparent 68%)`,
-        },
-        style,
-      ]}
-    />
   );
 }
 

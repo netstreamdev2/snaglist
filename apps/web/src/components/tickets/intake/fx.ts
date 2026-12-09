@@ -152,17 +152,34 @@ export const flyToId = (from: Element | DOMRect | null | undefined, targetId: st
   flyTo(from, document.getElementById(targetId), label, color);
 };
 
+/**
+ * Runs a pointer handler at most once a frame, with the latest event (2026-12-09):
+ * a mouse fires far more often than the screen draws, and each run measures the page.
+ */
+export function perFrame<E extends { clientX: number; clientY: number; pointerType: string }>(run: (e: E) => void) {
+  let last: E | null = null;
+  let frame = 0;
+  return (e: E) => {
+    last = e;
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (last) run(last);
+    });
+  };
+}
+
 /** A ref for a button that leans a little toward the pointer. */
 export function useMagnet(strength = 6) {
   return useCallback(
     (el: HTMLElement | null) => {
       if (!el || still()) return;
       el.classList.add("magnet");
-      const move = (e: PointerEvent) => {
+      const move = perFrame((e: PointerEvent) => {
         if (e.pointerType !== "mouse") return;
         const r = el.getBoundingClientRect();
         el.style.translate = `${((e.clientX - r.left) / r.width - 0.5) * strength * 2}px ${((e.clientY - r.top) / r.height - 0.5) * strength * 2}px`;
-      };
+      });
       const leave = () => {
         el.style.translate = "";
       };
@@ -182,7 +199,7 @@ export function useLean(max = 8) {
   return useCallback(
     (el: HTMLElement | null) => {
       if (!el || still()) return;
-      const move = (e: PointerEvent) => {
+      const move = perFrame((e: PointerEvent) => {
         if (e.pointerType !== "mouse") return;
         const r = el.getBoundingClientRect();
         const x = (e.clientX - r.left) / r.width;
@@ -193,7 +210,7 @@ export function useLean(max = 8) {
         el.style.setProperty("--py", (y * 100).toFixed(1));
         el.style.setProperty("--mx", `${e.clientX - r.left}px`);
         el.style.setProperty("--my", `${e.clientY - r.top}px`);
-      };
+      });
       const leave = () => {
         el.style.setProperty("--rx", "0deg");
         el.style.setProperty("--ry", "0deg");

@@ -9,7 +9,7 @@ import { LiveStatus, NotificationBell } from "./notification-bell";
 /** Desktop top bar. Press "/" anywhere to jump to search (there is none outside a workspace). */
 export function Topbar({ orgId }: { orgId?: string }) {
   return (
-    <header className="shell-topbar sticky top-0 z-20 hidden h-[72px] items-center gap-4 border-b border-sand-300/70 bg-sand-200/85 px-8 backdrop-blur-xl lg:flex">
+    <header className="shell-topbar sticky top-0 z-20 hidden h-[72px] items-center gap-4 border-b border-sand-300/70 bg-sand-200/85 px-8 backdrop-blur-md lg:flex">
       {orgId && <GlobalSearch orgId={orgId} />}
 
       <div className="ml-auto flex items-center gap-2">

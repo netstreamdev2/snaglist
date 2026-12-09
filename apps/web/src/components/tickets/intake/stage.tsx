@@ -58,6 +58,10 @@ export function StageShell({
 }) {
   const router = useRouter();
   const root = useRef<HTMLDivElement>(null);
+  // The spotlight's position goes on the spotlight alone, once a frame (2026-12-09): set on the
+  // stage, every element inside it had its style worked out again on each pointer move.
+  const spot = useRef<HTMLDivElement>(null);
+  const spotAt = useRef({ x: 0, y: 0, frame: 0 });
   const [leaving, setLeaving] = useState(false);
   const [asking, setAsking] = useState(false);
   const closeRef = useMagnet(5);
@@ -115,8 +119,15 @@ export function StageShell({
       style={{ "--stage-hue": hue } as CSSProperties}
       onPointerMove={(e) => {
         if (e.pointerType !== "mouse") return;
-        root.current?.style.setProperty("--sx", `${e.clientX}px`);
-        root.current?.style.setProperty("--sy", `${e.clientY}px`);
+        const at = spotAt.current;
+        at.x = e.clientX;
+        at.y = e.clientY;
+        if (at.frame) return;
+        at.frame = requestAnimationFrame(() => {
+          at.frame = 0;
+          spot.current?.style.setProperty("--sx", `${at.x}px`);
+          spot.current?.style.setProperty("--sy", `${at.y}px`);
+        });
       }}
     >
       <div className="stage-veil" aria-hidden="true" />
@@ -125,7 +136,7 @@ export function StageShell({
           <span key={i} style={{ "--x": l.x, "--y": l.y, "--w": l.w, "--o": l.o, "--mix": l.mix, "--tx": l.tx, "--ty": l.ty, "--dur": l.dur, "--d": l.d ?? "0s" } as CSSProperties} />
         ))}
       </div>
-      <div className="stage-spot" aria-hidden="true" />
+      <div ref={spot} className="stage-spot" aria-hidden="true" />
       <div className="stage-grain" aria-hidden="true" />
 
       <div className="stage-body" id="stage-body">

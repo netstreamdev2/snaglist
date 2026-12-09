@@ -27,6 +27,9 @@ export const deskHue: Record<Desk, string> = { support: "#0d7a57", field: "#b887
 
 /** Follows the pointer and tells the glass under it where to put its light (--mx / --my). */
 export function SheenRoot({ children, className }: { children: ReactNode; className?: string }) {
+  // At most once a frame (2026-12-09: a pointer fires far more often than the screen draws).
+  const pending = useRef<{ el: HTMLElement; x: number; y: number } | null>(null);
+  const frame = useRef(0);
   return (
     <div
       className={className}
@@ -34,9 +37,16 @@ export function SheenRoot({ children, className }: { children: ReactNode; classN
         if (e.pointerType !== "mouse") return;
         const el = (e.target as HTMLElement).closest<HTMLElement>(".glass");
         if (!el) return;
-        const r = el.getBoundingClientRect();
-        el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-        el.style.setProperty("--my", `${e.clientY - r.top}px`);
+        pending.current = { el, x: e.clientX, y: e.clientY };
+        if (frame.current) return;
+        frame.current = requestAnimationFrame(() => {
+          frame.current = 0;
+          const p = pending.current;
+          if (!p) return;
+          const r = p.el.getBoundingClientRect();
+          p.el.style.setProperty("--mx", `${p.x - r.left}px`);
+          p.el.style.setProperty("--my", `${p.y - r.top}px`);
+        });
       }}
     >
       {children}

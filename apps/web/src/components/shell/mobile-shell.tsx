@@ -36,7 +36,7 @@ export function MobileShell({ viewer }: { viewer: Viewer }) {
   return (
     <>
       {/* Top bar */}
-      <header className="shell-mobilebar sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-sand-300/70 bg-sand-200/90 px-3 backdrop-blur-xl lg:hidden">
+      <header className="shell-mobilebar sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-sand-300/70 bg-sand-200/90 px-3 backdrop-blur-md lg:hidden">
         <button
           type="button"
           onClick={() => drawer.current?.showModal()}
@@ -77,7 +77,7 @@ export function MobileShell({ viewer }: { viewer: Viewer }) {
       {/* Bottom tab bar */}
       <nav
         aria-label="Quick"
-        className="shell-tabbar fixed inset-x-0 bottom-0 z-30 border-t border-sand-300/80 bg-paper/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+        className="shell-tabbar fixed inset-x-0 bottom-0 z-30 border-t border-sand-300/80 bg-paper/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
       >
         <ul className="mx-auto grid h-16 max-w-md grid-cols-5 items-center">
           {tabs.map((tab) =>
