@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "app.snaglist.mobile",
-      "versionCode": 4,
+      "versionCode": 5,
       "adaptiveIcon": {
         "backgroundColor": "#1a4f43",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
